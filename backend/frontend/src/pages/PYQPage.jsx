@@ -8,6 +8,7 @@ import { contentAPI } from '../utils/api';
 import Card from '../components/Card';
 import Button from '../components/Button';
 import { useAuth } from '../context/AuthContext';
+import PYQQuestions from '../components/PYQQuestions';
 
 import {
   FileText,
@@ -3030,6 +3031,7 @@ export default function PYQPage() {
 
 
                   {/* DOWNLOAD */}
+                  <PYQQuestions paper={paper} />
 
                   <div
                     className="
@@ -3078,7 +3080,7 @@ export default function PYQPage() {
                           py-2
                         "
                       >
-                        No file attached
+                        {paper.questionCount ? 'Scanned questions available above' : 'No file attached'}
                       </Button>
 
                     )}
@@ -3449,6 +3451,7 @@ export default function PYQPage() {
 
 
                 {/* DOWNLOAD */}
+                <PYQQuestions paper={paper} />
 
                 <div
                   className="
@@ -3497,7 +3500,7 @@ export default function PYQPage() {
                         py-2
                       "
                     >
-                      No file attached
+                      {paper.questionCount ? 'Scanned questions available above' : 'No file attached'}
                     </Button>
 
                   )}
