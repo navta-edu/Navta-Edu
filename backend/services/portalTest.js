@@ -9,6 +9,7 @@ const portalTestEmailDomain = 'portal-test.example.net';
 // Public curriculum and content reads are handled by their existing routes.
 // Protected preview routes must be approved explicitly, including their method.
 const sharedRoutes = [
+  ['GET', /^\/api\/content\/pyqs\/[0-9a-fA-F]{24}\/questions$/],
   ['GET', '/api/auth/me'],
   ['GET', /^\/api\/content\/book-notes(?:\/[0-9a-fA-F]{24}(?:\/download)?)?$/],
   ['GET', /^\/api\/content\/tests\/[0-9a-fA-F]{24}$/]
