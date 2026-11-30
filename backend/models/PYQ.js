@@ -25,6 +25,36 @@ const PYQSchema = new mongoose.Schema({
   pdfUrl: {
     type: String
   },
+  scanJob: {
+    type: mongoose.Schema.ObjectId,
+    ref: 'NavtaAIImportJob',
+    index: { unique: true, sparse: true }
+  },
+  questionCount: { type: Number, min: 0, default: 0 },
+  importJobs: {
+    type: [mongoose.Schema.ObjectId],
+    default: undefined,
+    index: { unique: true, sparse: true }
+  },
+  questions: {
+    type: [{
+      question: { type: String, required: true, trim: true },
+      questionType: { type: String, enum: ['mcq', 'short', 'long'], required: true },
+      options: { type: [String], default: [] },
+      correctAnswer: { type: Number, min: 0, max: 3 },
+      modelAnswer: { type: String, default: '' },
+      explanation: { type: String, default: '' },
+      keyPoints: { type: [String], default: [] },
+      evaluationInstructions: { type: String, default: '' },
+      maxMarks: { type: Number, min: 0.01, required: true },
+      sourcePage: Number,
+      questionImages: { type: [{
+        url: String, altText: String, width: Number, height: Number
+      }], default: [] }
+    }],
+    default: undefined,
+    select: false
+  },
   uploadedBy: {
     type: mongoose.Schema.ObjectId,
     ref: 'User',

@@ -603,6 +603,7 @@ async function savePYQ(req, res, updating) {
     const fields = { subject, chapter, title: paperTitle, examName: exam, year: examYear, pdfUrl: url };
     if (paper) {
       paper.set(fields);
+      paper.increment();
       await paper.save();
     } else {
       paper = await PYQ.create({ ...fields, uploadedBy: req.user._id || req.user.id });

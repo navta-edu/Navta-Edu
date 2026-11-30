@@ -3,6 +3,8 @@ import { adminAPI } from '../utils/api';
 import AdminPagination from './AdminPagination';
 import Button from './Button';
 import Card from './Card';
+import PYQPdfImport from './PYQPdfImport';
+import PYQQuestions from './PYQQuestions';
 
 const fieldClass = 'w-full rounded-xl border border-slate-200 px-3 py-2 text-sm text-slate-800 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100';
 const labelClass = 'grid gap-1 text-sm font-semibold text-slate-700 dark:text-slate-300';
@@ -29,6 +31,7 @@ export default function AdminCatalog({ kind, subjects = [] }) {
   const [error, setError] = useState('');
   const [message, setMessage] = useState('');
   const [busy, setBusy] = useState(false);
+  const [scanMode, setScanMode] = useState(false);
   const subjectId = isPaper ? form.subjectId : '';
 
   useEffect(() => {
@@ -112,6 +115,7 @@ export default function AdminCatalog({ kind, subjects = [] }) {
 
   const save = async (event) => {
     event.preventDefault();
+    if (scanMode) return;
     setBusy(true);
     setError('');
     setMessage('');
@@ -158,6 +162,10 @@ export default function AdminCatalog({ kind, subjects = [] }) {
   return (
     <div className="grid gap-6 xl:grid-cols-2">
       <Card title={editingId ? (isPaper ? 'Edit PYQ' : 'Edit reward') : (isPaper ? 'Upload PYQ Paper' : 'Create reward')}>
+        {isPaper && <div className="mb-4 flex gap-2" role="group" aria-label="PYQ upload method">
+          <button type="button" disabled={busy} aria-pressed={!scanMode} className="rounded-lg border px-3 py-2 text-sm font-semibold disabled:opacity-50" onClick={() => setScanMode(false)}>PDF link</button>
+          <button type="button" disabled={busy} aria-pressed={scanMode} className="rounded-lg border px-3 py-2 text-sm font-semibold disabled:opacity-50" onClick={() => setScanMode(true)}>Scan PDF questions</button>
+        </div>}
         <form onSubmit={save} className="grid gap-4">
           <label className={labelClass}>
             Title
@@ -200,10 +208,10 @@ export default function AdminCatalog({ kind, subjects = [] }) {
                   <input required className={fieldClass} value={form.examName} onChange={(event) => updateField('examName', event.target.value)} />
                 </label>
               </div>
-              <label className={labelClass}>
+              {!scanMode && <label className={labelClass}>
                 PDF URL
                 <input required={!editingId} type="url" className={fieldClass} value={form.pdfUrl} onChange={(event) => updateField('pdfUrl', event.target.value)} />
-              </label>
+              </label>}
             </>
           ) : (
             <>
@@ -235,11 +243,15 @@ export default function AdminCatalog({ kind, subjects = [] }) {
             </>
           )}
           <div className="flex flex-wrap gap-2">
-            <Button type="submit" disabled={busy || (isPaper && (!subjectId || chaptersLoading))}>
+            {!scanMode && <Button type="submit" disabled={busy || (isPaper && (!subjectId || chaptersLoading))}>
               {editingId ? 'Save changes' : isPaper ? 'Add paper' : 'Create reward'}
-            </Button>
+            </Button>}
             {editingId && <Button variant="secondary" disabled={busy} onClick={resetForm}>Cancel edit</Button>}
           </div>
+          {isPaper && scanMode && <PYQPdfImport key={editingId || 'new-paper'} metadata={form} subjectName={currentSubject?.name || ''}
+            paperId={editingId} onBusy={setBusy} onSaved={count => {
+              resetForm(); setScanMode(false); setMessage(`${count} questions saved to PYQs.`); setStatus('all'); setPage(1); refresh();
+            }} />}
         </form>
       </Card>
       <Card title={isPaper ? 'PYQ catalogue' : 'Reward catalogue'}>
@@ -278,6 +290,7 @@ export default function AdminCatalog({ kind, subjects = [] }) {
                   <Button variant="outline" disabled={busy} onClick={() => archive(item)}>
                     {item.archivedAt ? 'Restore' : 'Archive'}
                   </Button>
+                  {isPaper && <PYQQuestions paper={item} admin />}
                 </div>
               </li>
             ))}
