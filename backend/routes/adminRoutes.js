@@ -27,6 +27,7 @@ const {
   deleteQuestion
 } = require('../controllers/adminController');
 const { protect, authorizeRoles } = require('../middleware/auth');
+const pyqImport = require('../controllers/pyqImportController');
 
 const router = express.Router();
 
@@ -49,6 +50,8 @@ router.delete('/chapters/:id', deleteChapter);
 
 router.delete('/notes/:id', deleteNote);
 router.get('/pyqs', getPYQs);
+router.post('/pyqs/import', pyqImport.saveImport);
+router.get('/pyqs/:id/questions', pyqImport.getQuestions);
 router.post('/pyqs', createPYQ);
 router.patch('/pyqs/:id', updatePYQ);
 router.patch('/pyqs/:id/archive', setPYQArchived);

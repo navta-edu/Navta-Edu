@@ -66,6 +66,7 @@ router.get(
   "/subjects/:subjectId/pyqs",
   getPYQs
 );
+router.get("/pyqs/:id/questions", protect, require("../controllers/pyqImportController").getQuestions);
 
 router.get(
   "/subjects/:subjectId/tests",
