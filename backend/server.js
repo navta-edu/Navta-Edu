@@ -220,6 +220,7 @@ app.use(
   "/api/navta-test",
   navtaTestRoutes
 );
+app.use("/api/chapter-revision", require("./routes/chapterRevisionRoutes"));
 app.use("/api/tocho", tochoRoutes.admin);
 app.use("/api/content/book-notes", tochoRoutes.notes);
 
