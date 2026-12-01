@@ -3032,6 +3032,8 @@ exports.getQuestionBank = async (req, res) => {
 
             questionType:
               type,
+            responseFormat: question.responseFormat || '',
+            matchColumns: question.matchColumns || null,
             answerMode: question.answerMode || 'single',
             caseStudy: question.caseStudy?.id ? question.caseStudy : null,
 

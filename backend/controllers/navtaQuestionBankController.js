@@ -61,6 +61,10 @@ function validMarks(value, minimum = 1) {
 function applyEditableFields(question, updates) {
   const written = ["short", "long"].includes(question.questionType);
   const answerMode = question.answerMode || "single";
+  if (Object.hasOwn(updates, "responseFormat")) {
+    try { question.responseFormat = require('../services/navtaResponseFormats').validateResponseFormat(updates.responseFormat, question.questionType); }
+    catch (error) { throw requestError(400, error.message); }
+  }
 
   const textFields = ["question", "explanation"];
   if (!question.caseStudy?.id) textFields.push("difficulty");
