@@ -1,6 +1,8 @@
 import { useEffect, useRef, useState } from "react";
 import QuestionAttachments, { getQuestionAttachments } from "./QuestionAttachments";
 
+import { questionFormat, compatibleFormats } from '../utils/questionFormats';
+
 const choices = ["A", "B", "C", "D"];
 const fieldClass = "w-full rounded-lg border border-slate-300 bg-white px-3 py-2 dark:border-slate-700 dark:bg-slate-900";
 
@@ -10,6 +12,7 @@ function EditField({ label, children }) {
 
 function makeDraft(question) {
   return {
+    responseFormat: questionFormat(question),
     question: question.question || "",
     explanation: question.explanation || "",
     difficulty: question.difficulty || "Medium",
@@ -49,6 +52,7 @@ export default function QuestionBankEditor({ question, mode, onClose, onSave, re
     setError("");
     setSaving(true);
     const changes = {
+      responseFormat: draft.responseFormat,
       question: draft.question,
       explanation: draft.explanation,
       difficulty: draft.difficulty,
@@ -134,6 +138,11 @@ export default function QuestionBankEditor({ question, mode, onClose, onSave, re
         </div>
       ) : (
         <form className="space-y-4" onSubmit={save}>
+          <EditField label="Response format">
+            <select className={fieldClass} value={draft.responseFormat} onChange={event => update('responseFormat', event.target.value)}>
+              {compatibleFormats(question).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
+            </select>
+          </EditField>
           <EditField label="Question text">
             <textarea rows={4} className={fieldClass} value={draft.question} onChange={event => update("question", event.target.value)} required />
           </EditField>
