@@ -1757,7 +1757,7 @@ return (
           {/* NOTE READER */}
 
           <div className="min-w-0 lg:col-span-3">
-            <ChapterRevision subject={selectedSubject?.name} classLevel={selectedClass} exam={selectedExam} chapter={chapters.find(item => String(item._id) === String(selectedChapter))?.title} />
+            <ChapterRevision subject={getSubjectConfigKey(selectedSubject?.name)} classLevel={selectedClass} exam={selectedExam} chapter={chapters.find(item => String(item._id) === String(selectedChapter))?.title} />
 
             {notesLoading ? (
               <div className="flex min-h-[350px] flex-col items-center justify-center rounded-3xl border-2 border-dashed border-slate-200 px-5 dark:border-slate-800 sm:min-h-[400px]">
