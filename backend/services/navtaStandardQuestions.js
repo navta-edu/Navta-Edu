@@ -4,6 +4,7 @@ const { selectQuestionUnits } = require("./navtaScoring");
 const questionProjection = {
   question: 1,
   questionType: 1,
+  responseFormat: 1,
   options: 1,
   difficulty: 1,
   maxMarks: 1,

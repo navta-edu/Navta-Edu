@@ -56,6 +56,15 @@ const navtaQuestionSchema = new mongoose.Schema(
     // QUESTION TYPE
     // =====================================================
 
+    responseFormat: {
+      type: String,
+      enum: Object.keys(require('../services/navtaResponseFormats').formats),
+      validate: { validator(value) {
+        if (!value) return true;
+        try { require('../services/navtaResponseFormats').validateResponseFormat(value, this.questionType); return true; }
+        catch { return false; }
+      }, message: 'Response format does not match the question type.' },
+    },
     questionType: {
       type: String,
       enum: [

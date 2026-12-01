@@ -1,3 +1,4 @@
+import { QUESTION_FORMATS } from '../utils/questionFormats';
 import React, {
   useEffect,
   useMemo,
@@ -207,7 +208,7 @@ const emptyForm = {
   classLevel: "",
   chapter: "",
   difficulty: "",
-  questionType: "mcq",
+  questionType: "mcq", responseFormat: "mcq",
   questionFormat: "standard",
   question: "",
   assertion: "",
@@ -2223,10 +2224,12 @@ export default function AdminNavtaTest() {
     }));
   };
 
-  const handleQuestionTypeChange = (questionType) => {
+  const handleQuestionTypeChange = (responseFormat) => {
+    const questionType = QUESTION_FORMATS.find(format => format[0] === responseFormat)?.[2] || 'mcq';
     setForm((previous) => ({
       ...previous,
       questionType,
+      responseFormat,
       questionFormat:
         questionType !== "mcq" && previous.questionFormat === "assertion-reason"
           ? "standard"
@@ -2243,7 +2246,7 @@ export default function AdminNavtaTest() {
       exam: "",
       classLevel: "",
       chapter: "",
-      questionType: "mcq",
+      questionType: "mcq", responseFormat: "mcq",
     }));
 
     setMessage("");
@@ -2265,7 +2268,7 @@ export default function AdminNavtaTest() {
     setForm((previous) => ({
       ...previous,
       exam: value,
-      questionType: "mcq",
+      questionType: "mcq", responseFormat: "mcq",
       optionA: "",
       optionB: "",
       optionC: "",
@@ -2345,6 +2348,7 @@ export default function AdminNavtaTest() {
                       ? form.questionType
                       : "mcq",
 
+                  responseFormat: form.questionFormat === 'assertion-reason' ? 'assertion-reason' : form.questionFormat === 'case-study' ? 'case-study' : (form.responseFormat || form.questionType),
                   question:
                     questionText,
 
@@ -7083,24 +7087,14 @@ export default function AdminNavtaTest() {
                         id="manual-question-response-type"
                         className="admin-navta-select"
                         value={
-                          form.questionType
+                          form.responseFormat || form.questionType
                         }
                         onChange={(event) =>
                           handleQuestionTypeChange(event.target.value)
                         }
                         required
                       >
-                        <option value="mcq">
-                          MCQ / Option — 1 min per question
-                        </option>
-
-                        <option value="short">
-                          Short Answer — 3 min per question
-                        </option>
-
-                        <option value="long">
-                          Long Answer — 6 min per question
-                        </option>
+                        {QUESTION_FORMATS.filter(([value]) => ['mcq','very-short','short','long','essay','fill-blank','true-false'].includes(value)).map(([value,label]) => <option key={value} value={value}>{label}</option>)}
                       </select>
                     </div>
                   )}

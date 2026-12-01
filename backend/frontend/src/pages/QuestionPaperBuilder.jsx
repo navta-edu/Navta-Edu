@@ -31,6 +31,7 @@ import 'katex/dist/katex.min.css';
 import 'katex/contrib/mhchem';
 import { getAuthenticatedHeaders } from '../utils/portalTest';
 import { getQuestionAttachments } from '../components/QuestionAttachments';
+import { QUESTION_FORMATS, questionFormat, formatLabel, sectionLetter, compatibleFormats, usedQuestionIds, canUseAlternative } from '../utils/questionFormats';
 
 // =====================================================
 // FILTER VALUES
@@ -577,6 +578,28 @@ export default function QuestionPaperBuilder() {
       'Attempt all questions. Read each question carefully before answering.'
   });
 
+  const [choosingFor, setChoosingFor] = useState(null);
+  const [replacementSearch, setReplacementSearch] = useState('');
+  const [showSections, setShowSections] = useState(true);
+  const chooserSlot = selectedQuestions.find(question => question._id === choosingFor?.id);
+  const candidates = chooserSlot ? questions.filter(candidate => canUseAlternative(chooserSlot, candidate, selectedQuestions) &&
+    (candidate.question || '').toLowerCase().includes(replacementSearch.toLowerCase())) : [];
+  function chooseQuestion(candidate) {
+    setSelectedQuestions(current => current.map(slot => {
+      if (slot._id !== choosingFor?.id || !canUseAlternative(slot, candidate, current)) return slot;
+      if (choosingFor.mode === 'or') return { ...slot, orQuestion: candidate };
+      return { ...candidate, paperMarks: slot.paperMarks, paperFormat: slot.paperFormat, orQuestion: slot.orQuestion };
+    }));
+    setChoosingFor(null);
+  }
+  function updatePaperFormat(id, value) {
+    setSelectedQuestions(current => current.map(slot => slot._id === id ? { ...slot, paperFormat: value } : slot));
+  }
+  function organiseSections() {
+    const order = value => QUESTION_FORMATS.findIndex(format => format[0] === questionFormat(value));
+    setSelectedQuestions(current => [...current].sort((a,b) => order(a) - order(b)));
+  }
+
   // ===================================================
   // LOAD QUESTION BANK
   // ===================================================
@@ -786,10 +809,7 @@ export default function QuestionPaperBuilder() {
   // ===================================================
 
   const isSelected = (id) =>
-    selectedQuestions.some(
-      (question) =>
-        question._id === id
-    );
+    usedQuestionIds(selectedQuestions).has(id);
 
   const toggleQuestion = (
     question
@@ -810,6 +830,7 @@ export default function QuestionPaperBuilder() {
           );
         }
 
+        if (usedQuestionIds(previous).has(question._id)) return previous;
         return [
           ...previous,
           {
@@ -829,12 +850,7 @@ export default function QuestionPaperBuilder() {
     setSelectedQuestions(
       (previous) => {
         const ids =
-          new Set(
-            previous.map(
-              (item) =>
-                item._id
-            )
-          );
+          usedQuestionIds(previous);
 
         const additional =
           questions
@@ -1028,7 +1044,8 @@ export default function QuestionPaperBuilder() {
         window.alert(`Question ${invalid + 1} needs question text and valid marks with up to two decimal places.`);
         return;
       }
-      const hasMath = selectedQuestions.some(question => [
+      const printQuestions = selectedQuestions.flatMap(question => [question, question.orQuestion].filter(Boolean));
+      const hasMath = printQuestions.some(question => [
         getQuestionDisplay(question).text,
         ...getQuestionDisplay(question).options,
         question.caseStudy?.passage,
@@ -1049,85 +1066,26 @@ export default function QuestionPaperBuilder() {
         return;
       }
 
-      const questionHtml =
-        selectedQuestions
-          .map(
-            (
-              question,
-              index
-            ) => {
-              const type =
-                normalizeQuestionType(
-                  question.questionType
-                );
-              const { text, images, imageOnly, options } = getQuestionDisplay(question);
-              const passage = question.caseStudy?.passage &&
-                selectedQuestions[index - 1]?.caseStudy?.id !== question.caseStudy.id
-                ? `<p class="case-passage"><strong>Case study</strong><br>${renderPaperText(question.caseStudy.passage)}</p>`
-                : '';
-
-              let optionsHtml =
-                '';
-
-              if (
-                type === 'mcq' &&
-                options.length > 0
-              ) {
-                optionsHtml = `
-                  ${question.answerMode === 'multiple' ? '<p class="answer-note">Select all correct choices.</p>' : ''}
-                  <div class="options${options.some(option => option.length > 75 || /[\r\n]|\$\$|\\\[/.test(option)) ? ' options-wide' : ''}">
-
-                    ${options
-                      .map(
-                        (
-                          option,
-                          optionIndex
-                        ) => `
-                          <div class="option"><strong>${String.fromCharCode(65 + optionIndex)}.</strong> ${renderPaperText(option)}</div>
-                        `
-                      )
-                      .join('')}
-
-                  </div>
-                `;
-              }
-              if (question.answerMode === 'numeric') {
-                optionsHtml = '<p>Numerical answer ____________________</p>';
-              }
-
-              return `
-                <div class="question">
-                  ${passage}
-
-                  <div class="question-row">
-
-                    <div class="question-text"><strong>${index + 1}.</strong> ${renderPaperText(text)}</div>
-
-                    <div class="marks">
-
-                      [${
-                        question.paperMarks
-                      } ${
-                        Number(
-                          question.paperMarks
-                        ) === 1
-                          ? 'Mark'
-                          : 'Marks'
-                      }]
-
-                    </div>
-
-                  </div>
-
-                  ${images.map((image, imageIndex) => `<div class="question-image-wrap${imageOnly && imageIndex === 0 ? ' question-crop' : ''}"><img class="question-image" src="${escapeHtml(image.url)}" alt="${escapeHtml(image.altText || 'Question diagram')}" /></div>`).join('')}
-
-                  ${optionsHtml}
-
-                </div>
-              `;
-            }
-          )
-          .join('');
+      const renderChoice = (question, label, marks, includePassage = true) => {
+        const { text, images, imageOnly, options } = getQuestionDisplay(question);
+        const passage = includePassage && question.caseStudy?.passage
+          ? '<p class="case-passage"><strong>Case study</strong><br>' + renderPaperText(question.caseStudy.passage) + '</p>' : '';
+        const optionsHtml = question.answerMode === 'numeric' ? '<p>Numerical answer ____________________</p>' :
+          normalizeQuestionType(question.questionType) === 'mcq' && options.length ?
+          (question.answerMode === 'multiple' ? '<p class="answer-note">Select all correct choices.</p>' : '') +
+          '<div class="options' + (options.some(option => option.length > 75 || /[\r\n]|\$\$|\\\[/.test(option)) ? ' options-wide' : '') + '">' +
+          options.map((option,i) => '<div class="option"><strong>' + String.fromCharCode(65+i) + '.</strong> ' + renderPaperText(option) + '</div>').join('') + '</div>' : '';
+        return '<div class="question">' + passage + '<div class="question-row"><div class="question-text"><strong>' + label + '.</strong> ' + renderPaperText(text) + '</div><div class="marks">[' + escapeHtml(String(marks)) + (Number(marks) === 1 ? ' Mark]' : ' Marks]') + '</div></div>' +
+          images.map((image,i) => '<div class="question-image-wrap' + (imageOnly && i === 0 ? ' question-crop' : '') + '"><img class="question-image" src="' + escapeHtml(image.url) + '" alt="' + escapeHtml(image.altText || 'Question diagram') + '" /></div>').join('') + optionsHtml + '</div>';
+      };
+      let sectionIndex = 0;
+      const questionHtml = selectedQuestions.map((question,index) => {
+        const newSection = showSections && (!index || questionFormat(selectedQuestions[index-1]) !== questionFormat(question));
+        const section = newSection ? '<h2 class="paper-section">Section ' + sectionLetter(sectionIndex++) + ' — ' + escapeHtml(formatLabel(questionFormat(question))) + '</h2>' : '';
+        const includePassage = !index || selectedQuestions[index-1]?.caseStudy?.id !== question.caseStudy?.id || newSection;
+        const primary = renderChoice(question, String(index+1) + (question.orQuestion ? ' (a)' : ''), question.paperMarks, includePassage);
+        return section + primary + (question.orQuestion ? '<p class="paper-or">OR</p>' + renderChoice(question.orQuestion, String(index+1) + ' (b)', question.paperMarks) : '');
+      }).join('');
 
       printWindow.document.write(`
         <!DOCTYPE html>
@@ -1137,6 +1095,7 @@ export default function QuestionPaperBuilder() {
         <head>
 
           <meta charset="UTF-8" />
+          <style>.paper-section{font-size:12pt;text-align:center;margin:18px 0 12px;break-after:avoid}.paper-or{text-align:center;font-weight:bold;margin:4px 0 10px;break-after:avoid}</style>
 
           <title>
             ${escapeHtml(
@@ -1452,7 +1411,7 @@ export default function QuestionPaperBuilder() {
                     General Instructions
                   </strong>
 
-                  <p>${escapeHtml(paperDetails.instructions)}</p>
+                  <p>${escapeHtml(paperDetails.instructions)}</p>${selectedQuestions.some(question => question.orQuestion) ? '<p>Attempt either alternative wherever OR is shown. Each OR pair carries the displayed marks once.</p>' : ''}
 
                 </div>
               `
@@ -2631,6 +2590,19 @@ export default function QuestionPaperBuilder() {
                 overflow-y-auto
               "
             >
+              <div className="mb-3 space-y-2 text-sm">
+                <label className="flex items-center gap-2"><input type="checkbox" checked={showSections} onChange={event => setShowSections(event.target.checked)} />Show section headings by question format</label>
+                <button type="button" className="rounded-lg border px-3 py-2" onClick={organiseSections}>Organise by question format</button>
+                <p className="text-slate-500">Each OR pair counts once towards total marks. Alternatives use the same response format.</p>
+              </div>
+              {choosingFor && chooserSlot && <div role="dialog" aria-label="Choose a question" className="mb-4 space-y-3 rounded-xl border-2 border-primary-500 bg-white p-3 dark:bg-slate-900">
+                <div className="flex justify-between gap-2"><h3 className="font-bold">{choosingFor.mode === 'or' ? 'Choose OR alternative' : 'Replace question'}</h3><button type="button" onClick={() => setChoosingFor(null)}>Close</button></div>
+                <p className="text-sm">{formatLabel(questionFormat(chooserSlot))} · {chooserSlot.subject} · {chooserSlot.classLevel}. Bank filters control the available questions.</p>
+                <input aria-label="Search replacement questions" className="w-full rounded border p-2 dark:bg-slate-800" value={replacementSearch} onChange={event => setReplacementSearch(event.target.value)} placeholder="Search question text" />
+                <div className="max-h-80 space-y-2 overflow-auto">{candidates.slice(0,100).map(candidate => <div key={candidate._id} className="rounded border p-2"><SelectedQuestionPreview question={candidate} /><p className="mt-2 text-xs">{candidate.chapter} · {candidate.difficulty}</p><button type="button" className="mt-2 rounded bg-primary-500 px-3 py-2 text-white" onClick={() => chooseQuestion(candidate)}>Use this question</button></div>)}</div>
+                {!candidates.length && <p>No matching unused questions. Adjust the question bank filters or create another question with this format.</p>}
+                {candidates.length > 100 && <p>Showing 100 matches. Search to narrow the results.</p>}
+              </div>}
               {selectedQuestions.map(
                 (
                   question,
@@ -2672,7 +2644,7 @@ export default function QuestionPaperBuilder() {
                         {index + 1}
                       </span>
 
-                      <SelectedQuestionPreview question={question} />
+                      <div className="min-w-0 flex-1"><p className="mb-2 text-xs font-bold text-primary-600">{formatLabel(questionFormat(question))}</p><SelectedQuestionPreview question={question} /></div>
 
                       <button
                         type="button"
@@ -2822,6 +2794,13 @@ export default function QuestionPaperBuilder() {
                         />
                       </div>
                     </div>
+                    <div className="mt-3 flex flex-wrap items-center gap-2 text-sm">
+                      <label>Paper format <select aria-label={"Format for question " + (index+1)} className="rounded border p-1 dark:bg-slate-900" value={questionFormat(question)} onChange={event => updatePaperFormat(question._id,event.target.value)} disabled={Boolean(question.orQuestion) || Boolean(question.caseStudy?.id)}>{compatibleFormats(question).map(([value,label]) => <option key={value} value={value}>{label}</option>)}</select></label>
+                      <button type="button" className="rounded border px-2 py-1 disabled:opacity-40" disabled={Boolean(question.caseStudy?.id)} onClick={() => {setReplacementSearch('');setChoosingFor({id:question._id,mode:'replace'});}}>Replace</button>
+                      <button type="button" className="rounded border px-2 py-1 disabled:opacity-40" disabled={Boolean(question.caseStudy?.id)} onClick={() => {setReplacementSearch('');setChoosingFor({id:question._id,mode:'or'});}}>{question.orQuestion ? 'Replace OR question' : 'Add OR question'}</button>
+                    </div>
+                    {question.caseStudy?.id && <p className="mt-2 text-xs text-slate-500">Grouped case study questions keep their shared passage. Choose individual questions for OR alternatives.</p>}
+                    {question.orQuestion && <div className="mt-3 space-y-2 rounded-lg border border-primary-300 p-3"><p className="text-center font-bold">OR</p><SelectedQuestionPreview question={question.orQuestion} /><p className="text-sm">Same question number · {question.paperMarks} marks</p><button type="button" className="text-sm text-red-600" onClick={() => setSelectedQuestions(current => current.map(slot => slot._id === question._id ? {...slot,orQuestion:null} : slot))}>Remove OR question</button></div>}
                     {!getQuestionDisplay(question).imageOnly && (
                       <details className="mt-2 text-sm">
                         <summary className="cursor-pointer">Edit text for this paper</summary>

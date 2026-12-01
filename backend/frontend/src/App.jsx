@@ -94,6 +94,7 @@ const AdminDashboard = lazy(() =>
 const AdminNavtaTest = lazy(() =>
   import('./pages/AdminNavtaTest')
 );
+const ChapterRevisionManager = lazy(() => import('./pages/ChapterRevisionManager'));
 const Tocho = lazy(() => import('./pages/Tocho'));
 
 const PDFQuestionCropper = lazy(() =>
@@ -591,6 +592,7 @@ export default function App() {
                     <AdminNavtaTest />
                   }
                 />
+                <Route path="/admin/chapter-revision" element={<ChapterRevisionManager />} />
                 <Route path="/admin/tocho" element={<Tocho />} />
 
                 <Route

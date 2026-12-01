@@ -2138,6 +2138,7 @@ exports.createQuestion = async (req, res) => {
       chapter: chapter.trim(),
       difficulty: difficulty.trim(),
       questionType: resolvedQuestionType,
+      ...(req.body.responseFormat ? { responseFormat: req.body.responseFormat } : {}),
       question: question.trim(),
 
       explanation: String(
