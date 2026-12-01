@@ -41,6 +41,7 @@ export function usedQuestionIds(questions) {
 }
 export function canUseAlternative(slot, candidate, questions) {
   return !slot.caseStudy?.id && !candidate.caseStudy?.id && !usedQuestionIds(questions).has(candidate._id) &&
+    (slot.questionType || 'mcq') === (candidate.questionType || 'mcq') && (slot.answerMode || 'single') === (candidate.answerMode || 'single') &&
     slot.subject === candidate.subject && (slot.exam || slot.preparation) === (candidate.exam || candidate.preparation) &&
     slot.classLevel === candidate.classLevel && questionFormat(slot) === questionFormat(candidate);
 }
