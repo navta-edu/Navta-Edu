@@ -1581,7 +1581,7 @@ exports.getStudentMetrics = async (req, res) => {
 
     const resultFilter = req.portalTest
       ? { user: { $in: students.map((student) => student.user?._id).filter(Boolean) } }
-      : { student: { $in: students.map((student) => student._id) } };
+      : { $or: [{ user: { $in: students.map(student => student.user?._id).filter(Boolean) } }, { student: { $in: students.map(student => student._id) } }] };
     const results =
       await Result.find(resultFilter)
         .populate(
@@ -1592,12 +1592,12 @@ exports.getStudentMetrics = async (req, res) => {
 
     const studentMetrics =
       students.map((student) => {
-        const studentId = String(req.portalTest ? student.user?._id : student._id);
+        const studentId = String(student.user?._id);
 
         const studentResults =
           results.filter(
             (result) =>
-              String(req.portalTest ? result.user : result.student) === studentId
+              (String(result.user) === studentId || String(result.student) === String(student._id))
           );
 
         const totalTests =
