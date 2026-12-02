@@ -1,3 +1,4 @@
+import { ADMIN_TOOLS, ADMIN_GROUPS, activeAdminTool } from '../utils/adminNavigation';
 import React, { useEffect, useState } from 'react';
 import { NavLink, useLocation } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
@@ -18,6 +19,7 @@ import {
   PanelLeftClose,
   PanelLeftOpen,
   Sparkles,
+  ChevronDown,
 } from 'lucide-react';
 
 /**
@@ -28,8 +30,16 @@ import {
 export default function Sidebar() {
   const { user } = useAuth();
   const location = useLocation();
-  const [collapsed, setCollapsed] = useState(false);
+  const [collapsed, setCollapsed] = useState(() => user?.role === 'admin' && window.matchMedia('(max-width: 767px)').matches);
   const [lightMode, setLightMode] = useState(false);
+  const [openAdminGroup, setOpenAdminGroup] = useState(null);
+  const currentTool = activeAdminTool(location.pathname, location.hash);
+  useEffect(() => {
+    if (user?.role === 'admin') setOpenAdminGroup(currentTool.group);
+  }, [user?.role, currentTool.group]);
+  useEffect(() => {
+    if (user?.role === 'admin' && window.matchMedia('(max-width: 767px)').matches) setCollapsed(true);
+  }, [user?.role, location.pathname, location.hash]);
 
   useEffect(() => {
     const isLightColor = (color) => {
@@ -144,19 +154,7 @@ export default function Sidebar() {
     { to: '/settings', label: 'Settings', icon: Settings },
   ];
 
-  const adminLinks = [
-    { to: '/admin', label: 'Platform Stats', icon: LayoutDashboard },
-    { to: '/admin', label: 'User Audits', icon: Users, hash: '#users' },
-    { to: '/admin', label: 'Study Material', icon: BookOpen, hash: '#studyMaterial' },
-    { to: '/admin', label: 'Study Notes', icon: BookOpen, hash: '#note' },
-    { to: '/admin/navta-test', label: 'Navta TEST', icon: Target },
-    { to: '/admin/chapter-revision', label: 'Flashcards & Flowcharts', icon: BookOpen },
-    { to: '/admin/tocho', label: 'Tocho', icon: BookOpen },
-    { to: '/admin/pdf-question-cropper', label: 'PDF Question Cropper', icon: Crop },
-    { to: '/admin/question-paper-builder', label: 'Question Paper Builder', icon: FilePlus2 },
-    { to: '/admin', label: 'Reward Store', icon: Award, hash: '#reward' },
-    { to: '/settings', label: 'Settings', icon: Settings },
-  ];
+  const adminLinks = ADMIN_TOOLS.map(tool => ({ ...tool, to: tool.to.split('#')[0], hash: tool.to.includes('#') ? '#' + tool.to.split('#')[1] : undefined }));
 
   const links = user.role === 'admin'
     ? adminLinks
@@ -167,11 +165,33 @@ export default function Sidebar() {
         : studentLinks;
 
   const isLinkActive = (link) => {
+    if (user.role === 'admin' && link.id === 'stats') return location.pathname === '/admin' && ['', '#stats'].includes(location.hash);
     if (link.hash) return location.pathname === link.to && location.hash === link.hash;
     if (['/admin', '/dashboard', '/teacher', '/external-teacher'].includes(link.to)) {
       return location.pathname === link.to && !location.hash;
     }
     return location.pathname === link.to || location.pathname.startsWith(`${link.to}/`);
+  };
+
+  const renderLink = (link, index) => {
+          const Icon = link.icon;
+          const targetUrl = `${link.to}${link.hash || ''}`;
+          const active = isLinkActive(link);
+          return (
+            <NavLink
+              key={`${link.to}-${link.hash || index}`}
+              to={targetUrl}
+              title={collapsed ? link.label : undefined}
+              aria-label={link.label}
+              aria-current={active ? 'page' : 'false'}
+              data-tone={ADMIN_GROUPS.find(group => group.id === link.group)?.tone}
+              className={`navta-sidebar-link ${active ? 'is-active' : ''} ${collapsed ? 'is-collapsed' : ''}`}
+            >
+              <span className="navta-sidebar-icon-wrap"><Icon size={19} strokeWidth={active ? 2.25 : 1.9} /></span>
+              {!collapsed && <span className="navta-sidebar-link-label">{link.label}</span>}
+              {!collapsed && active && <span className="navta-sidebar-active-dot" aria-hidden="true" />}
+            </NavLink>
+          );
   };
 
   return (
@@ -185,10 +205,10 @@ export default function Sidebar() {
         <div className="navta-sidebar-brand-mark" aria-hidden="true">
           <Sparkles size={19} strokeWidth={2.3} />
         </div>
-        {!collapsed && (
+        {(!collapsed || user.role === 'admin') && (
           <div className="navta-sidebar-brand-copy">
             <span className="navta-sidebar-brand-name">NAVTA</span>
-            <span className="navta-sidebar-brand-caption">LEARNING SPACE</span>
+            <span className="navta-sidebar-brand-caption">{user.role === 'admin' ? 'SYSTEM ADMIN' : 'LEARNING SPACE'}</span>
           </div>
         )}
         <button
@@ -207,28 +227,20 @@ export default function Sidebar() {
       </div>
 
       <nav className="navta-sidebar-nav">
-        {links.map((link, index) => {
-          const Icon = link.icon;
-          const targetUrl = `${link.to}${link.hash || ''}`;
-          const active = isLinkActive(link);
-          return (
-            <NavLink
-              key={`${link.to}-${link.hash || index}`}
-              to={targetUrl}
-              title={collapsed ? link.label : undefined}
-              aria-label={link.label}
-              aria-current={active ? 'page' : undefined}
-              className={`navta-sidebar-link ${active ? 'is-active' : ''} ${collapsed ? 'is-collapsed' : ''}`}
-            >
-              <span className="navta-sidebar-icon-wrap"><Icon size={19} strokeWidth={active ? 2.25 : 1.9} /></span>
-              {!collapsed && <span className="navta-sidebar-link-label">{link.label}</span>}
-              {!collapsed && active && <span className="navta-sidebar-active-dot" aria-hidden="true" />}
-            </NavLink>
-          );
-        })}
+        {user.role === 'admin' ? <>
+          {renderLink(adminLinks[0], 0)}
+          {!collapsed ? ADMIN_GROUPS.map(group => {
+            const isOpen = openAdminGroup === group.id;
+            const containsActive = currentTool.group === group.id;
+            return <div className="admin-sidebar-group" key={group.id}>
+              <button type="button" className="admin-sidebar-group-toggle" aria-expanded={isOpen} aria-controls={'admin-nav-'+group.id} onClick={() => setOpenAdminGroup(isOpen ? null : group.id)}><span>{group.label}</span>{containsActive && !isOpen && <span className="admin-group-current">Current</span>}<ChevronDown size={15} className={isOpen ? 'is-open' : ''} aria-hidden="true" /></button>
+              <div id={'admin-nav-'+group.id} hidden={!isOpen} className="admin-sidebar-group-links">{adminLinks.filter(link => link.group === group.id).map(renderLink)}</div>
+            </div>;
+          }) : adminLinks.slice(1).map(renderLink)}
+        </> : links.map(renderLink)}
       </nav>
 
-      {!collapsed && (
+      {!collapsed && user.role !== 'admin' && (
         <div className="navta-sidebar-bottom-card">
           <div className="navta-sidebar-bottom-icon"><Sparkles size={17} /></div>
           <div className="navta-sidebar-bottom-copy">

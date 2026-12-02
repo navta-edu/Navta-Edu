@@ -1,3 +1,5 @@
+import { useLocation, useNavigate } from 'react-router-dom';
+import { Database, PenLine, ListTree, FileUp, SlidersHorizontal } from 'lucide-react';
 import { QUESTION_FORMATS } from '../utils/questionFormats';
 import React, {
   useEffect,
@@ -1488,6 +1490,16 @@ function NavtaQuestionContent({
 // =====================================================
 
 export default function AdminNavtaTest() {
+  const studioLocation = useLocation();
+  const studioNavigate = useNavigate();
+  const studioViews = [
+    {id:'bank',label:'Question Bank',hash:'#navta-question-bank',icon:Database},
+    {id:'manual',label:'Create Question',hash:'#manual-question-entry',icon:PenLine},
+    {id:'advanced',label:'Advanced Formats',hash:'#advanced-question-entry',icon:ListTree},
+    {id:'import',label:'Scan & Import',hash:'#ai-import',icon:FileUp},
+    {id:'marking',label:'Marking Rules',hash:'#marking-rules',icon:SlidersHorizontal},
+  ];
+  const studioView = studioViews.find(view => view.hash === studioLocation.hash)?.id || 'bank';
   const bookImport = new URLSearchParams(window.location.search).get("bookImport") || "";
   const [adminNavtaIsDarkMode, setAdminNavtaIsDarkMode] =
     useState(() => {
@@ -5149,27 +5161,23 @@ export default function AdminNavtaTest() {
         <div className="admin-navta-test-container">
 
           <h1 className="admin-navta-test-title">
-            Navta TEST - Admin
+            Question Studio
           </h1>
 
           <p className="admin-navta-test-subtitle">
-            Add questions manually or upload a PDF, DOCX or TXT file and let NAVTA AI classify, explain and organise the questions automatically.
+            Manage NAVTA TEST questions, create new formats, and scan files in one workspace.
           </p>
-          <a href="#manual-question-entry" className="admin-navta-secondary-button mb-5 inline-block">
-            Add Question Manually
-          </a>
-          <a href="#advanced-question-entry" className="admin-navta-secondary-button mb-5 ml-2 inline-block">
-            Advanced Question Formats
-          </a>
-          <a href="#navta-question-bank" className="admin-navta-secondary-button mb-5 ml-2 inline-block">
-            Question Bank
-          </a>
+          <nav aria-label="Question Studio tools" className="admin-studio-navigation">
+            {studioViews.map(view => {const Icon=view.icon;return <button key={view.id} type="button" aria-pressed={studioView===view.id} onClick={() => studioNavigate({pathname:'/admin/navta-test',hash:view.hash})}><Icon size={16} aria-hidden="true" />{view.label}</button>;})}
+          </nav>
 
           {/* =================================================
               AI IMPORT
           ================================================= */}
 
-          <NavtaScoringSettings buildHeaders={buildAdminHeaders} />
+          <div hidden={studioView !== 'marking'}><NavtaScoringSettings buildHeaders={buildAdminHeaders} /></div>
+
+          <div hidden={studioView !== 'import'}>
 
           <div className="admin-navta-test-card admin-navta-ai-card">
 
@@ -6371,7 +6379,8 @@ export default function AdminNavtaTest() {
               MANAGE UPLOADED QUESTIONS
           ================================================= */}
 
-          <div id="navta-question-bank" className="admin-navta-test-card scroll-mt-24">
+          </div>
+          <div hidden={studioView !== 'bank'} id="navta-question-bank" className="admin-navta-test-card scroll-mt-24">
             <div className="admin-navta-form-section">
               <h2 className="admin-navta-section-title">
                 Question Bank
@@ -6824,19 +6833,15 @@ export default function AdminNavtaTest() {
               MANUAL ENTRY
           ================================================= */}
 
-          <div className="admin-navta-info">
-            Manual Entry: Select Subject → Preparation → Class → Chapter → Difficulty. For Boards, choose MCQ, Short Answer or Long Answer.
-          </div>
-
-          <AdvancedQuestionAuthoring
+          <div hidden={studioView !== 'advanced'}><AdvancedQuestionAuthoring
             subjects={SUBJECT_EXAMS}
             classes={CLASSES}
             chapters={CHAPTERS}
             difficulties={DIFFICULTIES}
             buildHeaders={buildAdminHeaders}
             onSaved={fetchSavedQuestions}
-          />
-          <div id="manual-question-entry" className="admin-navta-test-card scroll-mt-24" tabIndex={-1}>
+          /></div>
+          <div hidden={studioView !== 'manual'} id="manual-question-entry" className="admin-navta-test-card scroll-mt-24" tabIndex={-1}>
 
             <form
               onSubmit={
