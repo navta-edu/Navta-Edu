@@ -1,3 +1,4 @@
+import { can, canUseAdminTool } from '../utils/institutionAccess';
 import { Link } from 'react-router-dom';
 import { ADMIN_TOOLS, ADMIN_GROUPS, activeAdminTool } from '../utils/adminNavigation';
 import React, { useEffect, useRef, useState } from 'react';
@@ -426,7 +427,7 @@ const fetchData = async () => {
         questionsResult
       ] = await Promise.allSettled([
         withTimeout(
-          adminAPI.getDashboardStats(),
+          (can(user,'reports.view') ? adminAPI.getDashboardStats() : Promise.resolve({data:null})),
           'Dashboard stats'
         ),
         withTimeout(
@@ -434,7 +435,7 @@ const fetchData = async () => {
           'NAVTA Test subjects'
         ),
         withTimeout(
-          adminAPI.getQuestions(),
+          (can(user,'questions.manage') ? adminAPI.getQuestions() : Promise.resolve({data:[]})),
           'Questions'
         )
       ]);
@@ -2266,7 +2267,7 @@ const fetchData = async () => {
 
       {activeSection === 'stats' && <section className="admin-start-section" aria-labelledby="admin-quick-title">
         <div className="admin-section-heading"><div><h2 id="admin-quick-title">Start a task</h2><p>Choose what you want to work on.</p></div></div>
-        <div className="admin-quick-grid">{['studio','paper','tocho','note'].map(id => {
+        <div className="admin-quick-grid">{['institutions','studio','paper','note'].filter(id=>canUseAdminTool(user,ADMIN_TOOLS.find(tool=>tool.id===id))).map(id => {
           const tool=ADMIN_TOOLS.find(item => item.id===id), Icon=tool.icon;
           return <Link key={id} to={tool.to} className="admin-quick-card" data-tone={ADMIN_GROUPS.find(group => group.id===tool.group)?.tone}><span className="admin-tool-icon"><Icon size={21} aria-hidden="true" /></span><span><strong>{tool.label}</strong><small>{tool.description}</small></span></Link>;
         })}</div>

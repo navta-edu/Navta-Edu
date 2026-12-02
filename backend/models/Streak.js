@@ -25,4 +25,6 @@ const StreakSchema = new mongoose.Schema({
   }
 });
 
+StreakSchema.plugin(require('../services/institutionAccess').tenantPlugin, { shared: false });
+
 module.exports = mongoose.model('Streak', StreakSchema);

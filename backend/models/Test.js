@@ -47,4 +47,6 @@ const TestSchema = new mongoose.Schema({
   }
 });
 
+TestSchema.plugin(require('../services/institutionAccess').tenantPlugin, { shared: true });
+
 module.exports = mongoose.model('Test', TestSchema);

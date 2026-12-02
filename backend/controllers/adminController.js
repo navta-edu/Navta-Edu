@@ -98,6 +98,7 @@ exports.getAdminActivity = async (req, res) => {
 // @access  Private (Admin)
 exports.createUser = async (req, res) => {
   try {
+    if (req.body.role === 'admin') return res.status(400).json({ message: 'Create sub-admins from Institution Registry → Sub-admin Access.' });
     const { name, email, password, role } = req.body;
     const userExists = await User.findOne({ email });
     if (userExists) {
@@ -135,6 +136,7 @@ exports.updateUser = async (req, res) => {
       return res.status(404).json({ success: false, message: 'User not found' });
     }
 
+    if (user.adminTier === 'main' && req.body.role && req.body.role !== 'admin' || user.institution && req.body.role && req.body.role !== user.role) return res.status(403).json({ message: 'This account role is managed by the institution registry and Main Admin.' });
     if (name) user.name = name;
     if (schoolName !== undefined) user.schoolName = schoolName;
     if (department !== undefined) user.department = department;
@@ -202,6 +204,7 @@ exports.deleteUser = async (req, res) => {
       return res.status(404).json({ success: false, message: 'User not found' });
     }
 
+    if (user.adminTier === 'main') return res.status(403).json({ message: 'The Main Admin account cannot be deleted.' });
     // Remove profiles first
     await Student.deleteOne({ user: user._id });
     await Teacher.deleteOne({ user: user._id });

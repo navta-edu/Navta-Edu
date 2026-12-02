@@ -133,6 +133,8 @@ panicFixAttemptSchema.index({
   createdAt: -1,
 });
 
+panicFixAttemptSchema.plugin(require('../services/institutionAccess').tenantPlugin, { shared: false });
+
 module.exports = mongoose.model(
   "PanicFixAttempt",
   panicFixAttemptSchema

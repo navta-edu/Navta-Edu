@@ -3,6 +3,14 @@ const mongoose = require('mongoose');
 const bcrypt = require('bcryptjs');
 
 const UserSchema = new mongoose.Schema({
+  adminTier: { type: String, enum: ['main', 'sub'], default: 'sub' },
+  permissions: { type: [String], enum: require('../services/institutionAccess').PERMISSIONS, default: [] },
+  assignedInstitutions: [{ type: mongoose.Schema.Types.ObjectId, ref: 'Institution' }],
+  memberId: { type: String, trim: true, default: '' },
+  section: { type: String, trim: true, default: '' },
+  isActive: { type: Boolean, default: true },
+  mustChangePassword: { type: Boolean, default: false },
+  sessionVersion: { type: Number, default: 0 },
   name: {
     type: String,
     required: [true, 'Please add a name']
@@ -12,7 +20,7 @@ const UserSchema = new mongoose.Schema({
     required: [true, 'Please add an email'],
     unique: true,
     match: [
-      /^\w+([\.-]?\w+)*@\w+([\.-]?\w+)*(\.\w{2,3})+$/,
+      /^[^\s@]+@[^\s@]+\.[^\s@]+$/,
       'Please add a valid email'
     ]
   },
@@ -86,6 +94,8 @@ UserSchema.index(
     partialFilterExpression: { portalTestOwner: { $type: 'objectId' } }
   }
 );
+UserSchema.index({ adminTier: 1 }, { unique: true, partialFilterExpression: { adminTier: 'main' } });
+UserSchema.index({ institution: 1, role: 1, memberId: 1 }, { unique: true, partialFilterExpression: { institution: { $type: 'objectId' }, memberId: { $type: 'string' } }, collation: { locale: 'en', strength: 2 } });
 
 // Encrypt password using bcrypt
 UserSchema.pre('save', async function (next) {
@@ -96,6 +106,7 @@ UserSchema.pre('save', async function (next) {
 
   const salt = await bcrypt.genSalt(10);
   this.password = await bcrypt.hash(this.password, salt);
+  if (!this.isNew) this.sessionVersion = (this.sessionVersion || 0) + 1;
   next();
 });
 
@@ -104,6 +115,8 @@ UserSchema.methods.matchPassword = async function (enteredPassword) {
   if (!this.password) return false;
   return bcrypt.compare(enteredPassword, this.password);
 };
+
+UserSchema.plugin(require('../services/institutionAccess').tenantPlugin, { shared: false });
 
 module.exports =
   mongoose.models.User ||

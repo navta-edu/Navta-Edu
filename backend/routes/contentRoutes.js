@@ -30,6 +30,7 @@ const Chapter = require("../models/Chapter");
 
 const router =
   express.Router();
+router.use(require('../middleware/auth').optionalProtect);
 
 // =====================================================
 // HELPER

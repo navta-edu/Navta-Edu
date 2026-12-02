@@ -80,6 +80,8 @@ NoteSchema.index({
   className: 1
 });
 
+NoteSchema.plugin(require('../services/institutionAccess').tenantPlugin, { shared: true });
+
 module.exports = mongoose.model(
   'Note',
   NoteSchema

@@ -8,11 +8,12 @@ const { OAuth2Client } = require('google-auth-library');
 const { isPortalTestEmail, isPortalTestRole, provisionPortalTestUser } = require('../services/portalTest');
 
 const googleClient = new OAuth2Client(process.env.GOOGLE_CLIENT_ID);
+const institutionAccess = require('../services/institutionAccess');
 
 // Generate JWT
-const getSignedToken = (id) => {
+const getSignedToken = (id, version = 0) => {
   return jwt.sign(
-    { id },
+    { id, v: version },
     process.env.JWT_SECRET,
     { algorithm: 'HS256', expiresIn: '30d' }
   );
@@ -20,7 +21,7 @@ const getSignedToken = (id) => {
 
 // Send authentication response
 const sendTokenResponse = (user, statusCode, res) => {
-  const token = getSignedToken(user._id);
+  const token = getSignedToken(user._id, user.sessionVersion || 0);
 
   return res.status(statusCode).json({
     success: true,
@@ -30,6 +31,7 @@ const sendTokenResponse = (user, statusCode, res) => {
       name: user.name,
       email: user.email,
       role: user.role,
+      ...institutionAccess.accountFields(user),
       isVerified: user.isVerified,
       isProfileComplete: user.isProfileComplete,
       classLevel: user.classLevel || ''
@@ -40,6 +42,9 @@ const sendTokenResponse = (user, statusCode, res) => {
 // @route POST /api/auth/register
 exports.register = async (req, res) => {
   try {
+    if (typeof req.body.email !== 'string' || typeof req.body.name !== 'string' || typeof req.body.password !== 'string') return res.status(400).json({ message: 'Enter a name, email and password.' });
+    req.body.email = req.body.email.trim().toLowerCase();
+    if (['institution', 'institutionId', 'institutionCode', 'adminTier', 'permissions', 'assignedInstitutions'].some(key => Object.hasOwn(req.body, key))) return res.status(403).json({ message: 'Institution accounts are registered by the Main Admin only.' });
     const {
       name,
       email,
@@ -69,7 +74,7 @@ exports.register = async (req, res) => {
       });
     }
 
-    const userExists = await User.findOne({ email });
+    const userExists = await User.findOne({ email }).collation({ locale: 'en', strength: 2 });
 
     if (userExists) {
       return res.status(400).json({
@@ -122,6 +127,8 @@ exports.register = async (req, res) => {
 // @route POST /api/auth/login
 exports.login = async (req, res) => {
   try {
+    if (typeof req.body.email !== 'string' || typeof req.body.password !== 'string') return res.status(400).json({ message: 'Enter your email and password.' });
+    req.body.email = req.body.email.trim();
     const { email, password, classLevel } = req.body;
 
     if (!email || !password) {
@@ -131,7 +138,8 @@ exports.login = async (req, res) => {
       });
     }
 
-    const user = await User.findOne({ email }).select('+password');
+    const user = await User.findOne({ email }).select('+password') ||
+      await User.findOne({ email: email.toLowerCase() }).select('+password');
 
     if (!user || user.portalTestOwner || !(await user.matchPassword(password))) {
       return res.status(401).json({
@@ -142,7 +150,8 @@ exports.login = async (req, res) => {
 
     // Save a selected class if provided by the login page.
     // If none is provided, retain the class already saved on the account.
-    if (user.role === 'student' && classLevel) {
+    if (user.isActive === false) return res.status(403).json({ message: 'This account is suspended.' });
+    if (user.role === 'student' && classLevel && !user.institution) {
       user.classLevel = classLevel;
       await user.save();
     }
@@ -210,11 +219,13 @@ exports.getMe = async (req, res) => {
         name: user.name,
         email: user.email,
         role: user.role,
+        ...institutionAccess.accountFields(user),
         isVerified: user.isVerified,
         isProfileComplete: user.isProfileComplete,
         classLevel: user.classLevel || ''
       },
       profile,
+      institution: req.institution || null,
       streak,
       ...(req.portalTest ? { portalTest: { role: req.portalTest.role } } : {})
     });
@@ -227,6 +238,7 @@ exports.getMe = async (req, res) => {
 };
 
 exports.startPortalTest = async (req, res) => {
+  if (!institutionAccess.isMain(req.user)) return res.status(403).json({ message: 'Only Main Admin can test other portals.' });
   res.set('Cache-Control', 'no-store');
   const { role } = req.body || {};
   if (!isPortalTestRole(role)) {
@@ -320,7 +332,7 @@ exports.googleAuth = async (req, res) => {
 
     const payload = ticket.getPayload();
 
-    if (!payload || !payload.email) {
+    if (!payload || !payload.email || !payload.email_verified) {
       return res.status(401).json({
         success: false,
         message: 'Invalid Google account information'
@@ -346,7 +358,8 @@ exports.googleAuth = async (req, res) => {
       if (!user.googleId) user.googleId = googleId;
       if (picture && !user.avatar) user.avatar = picture;
 
-      if (classLevel && user.role === 'student') {
+      if (user.isActive === false) return res.status(403).json({ message: 'This account is suspended.' });
+      if (classLevel && user.role === 'student' && !user.institution) {
         user.classLevel = classLevel;
       }
 
@@ -389,6 +402,7 @@ exports.googleAuth = async (req, res) => {
 // @route PUT /api/auth/complete-profile
 exports.completeProfile = async (req, res) => {
   try {
+    if (req.user.institution && (req.body.role && req.body.role !== req.user.role || req.body.classLevel && req.body.classLevel !== req.user.classLevel)) return res.status(403).json({ message: 'Your institution administrator manages account type and class.' });
     const {
       role,
       stream,
@@ -461,4 +475,20 @@ exports.completeProfile = async (req, res) => {
       message: err.message
     });
   }
+};
+
+// Public auth handlers look up credentials across institutions; no membership fields are accepted.
+for (const name of ['register', 'login', 'googleAuth', 'forgotPassword']) {
+  const handler = exports[name];
+  exports[name] = (req, res, next) => institutionAccess.system(() => handler(req, res, next));
+}
+exports.changePassword = async (req, res) => {
+  const { currentPassword, newPassword } = req.body || {};
+  if (typeof currentPassword !== 'string' || typeof newPassword !== 'string' || newPassword.length < 12 || Buffer.byteLength(newPassword) > 72 || newPassword === currentPassword) return res.status(400).json({ message: 'Use a different password with at least 12 characters and at most 72 UTF-8 bytes.' });
+  try {
+    const account = await institutionAccess.system(() => User.findById(req.user.id).select('+password'));
+    if (!account || !await account.matchPassword(currentPassword)) return res.status(400).json({ message: 'Current password is incorrect.' });
+    account.password = newPassword; account.mustChangePassword = false; await institutionAccess.system(() => account.save());
+    return sendTokenResponse(account, 200, res);
+  } catch { res.status(500).json({ message: 'Unable to change your password. Try again.' }); }
 };

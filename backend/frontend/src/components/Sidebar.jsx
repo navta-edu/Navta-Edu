@@ -1,3 +1,4 @@
+import { canUseAdminTool } from '../utils/institutionAccess';
 import { ADMIN_TOOLS, ADMIN_GROUPS, activeAdminTool } from '../utils/adminNavigation';
 import React, { useEffect, useState } from 'react';
 import { NavLink, useLocation } from 'react-router-dom';
@@ -154,8 +155,9 @@ export default function Sidebar() {
     { to: '/settings', label: 'Settings', icon: Settings },
   ];
 
-  const adminLinks = ADMIN_TOOLS.map(tool => ({ ...tool, to: tool.to.split('#')[0], hash: tool.to.includes('#') ? '#' + tool.to.split('#')[1] : undefined }));
+  const adminLinks = ADMIN_TOOLS.filter(tool => canUseAdminTool(user,tool)).map(tool => ({ ...tool, to: tool.to.split('#')[0], hash: tool.to.includes('#') ? '#' + tool.to.split('#')[1] : undefined }));
 
+  if(user.institution){ const institutionLink={to:'/institution',label:'My Institution',icon:BookOpen}; studentLinks.splice(1,0,institutionLink); teacherLinks.splice(1,0,institutionLink); externalTeacherLinks.splice(1,0,institutionLink); }
   const links = user.role === 'admin'
     ? adminLinks
     : user.role === 'teacher'
@@ -208,7 +210,7 @@ export default function Sidebar() {
         {(!collapsed || user.role === 'admin') && (
           <div className="navta-sidebar-brand-copy">
             <span className="navta-sidebar-brand-name">NAVTA</span>
-            <span className="navta-sidebar-brand-caption">{user.role === 'admin' ? 'SYSTEM ADMIN' : 'LEARNING SPACE'}</span>
+            <span className="navta-sidebar-brand-caption">{user.role === 'admin' ? (user.isMainAdmin ? 'MAIN ADMIN' : 'SUB-ADMIN') : 'LEARNING SPACE'}</span>
           </div>
         )}
         <button
@@ -229,7 +231,7 @@ export default function Sidebar() {
       <nav className="navta-sidebar-nav">
         {user.role === 'admin' ? <>
           {renderLink(adminLinks[0], 0)}
-          {!collapsed ? ADMIN_GROUPS.map(group => {
+          {!collapsed ? ADMIN_GROUPS.filter(group => adminLinks.some(link => link.group === group.id)).map(group => {
             const isOpen = openAdminGroup === group.id;
             const containsActive = currentTool.group === group.id;
             return <div className="admin-sidebar-group" key={group.id}>

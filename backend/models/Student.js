@@ -129,6 +129,8 @@ const StudentSchema = new mongoose.Schema({
   }
 });
 
+StudentSchema.plugin(require('../services/institutionAccess').tenantPlugin, { shared: false });
+
 module.exports =
   mongoose.models.Student ||
   mongoose.model(

@@ -105,6 +105,8 @@ mistakeNotebookSchema.index(
   }
 );
 
+mistakeNotebookSchema.plugin(require('../services/institutionAccess').tenantPlugin, { shared: false });
+
 module.exports =
   mongoose.models.MistakeNotebook ||
   mongoose.model(

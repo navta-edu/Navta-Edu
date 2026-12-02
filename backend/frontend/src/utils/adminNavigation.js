@@ -24,6 +24,7 @@ export const ADMIN_TOOLS = [
   { id: 'studyMaterial', label: 'Subject Library', to: '/admin#studyMaterial', icon: Library, group: 'curriculum', description: 'Create and manage subjects', keywords: 'study material module subject' },
   { id: 'curriculum', label: 'Classes & Exams', to: '/admin#curriculum', icon: Layers3, group: 'curriculum', description: 'Set class, preparation and subject mappings', keywords: 'curriculum setup preparation methods' },
   { id: 'chapter', label: 'Chapter Setup', to: '/admin#chapter', icon: FolderTree, group: 'curriculum', description: 'Add chapters to the correct subject and class', keywords: 'add create chapter' },
+  { id: 'institutions', label: 'Institution Registry', to: '/admin/institutions', icon: UsersRound, group: 'management', description: 'Private Excel registry, sub-admin access and institution workspaces', keywords: 'school teachers students permissions institution import excel' },
   { id: 'users', label: 'Users & Roles', to: '/admin#users', icon: UsersRound, group: 'management', description: 'Create and manage students, educators and admins', keywords: 'user audit registry teacher people' },
   { id: 'reward', label: 'Rewards', to: '/admin#reward', icon: Gift, group: 'management', description: 'Manage reward items and availability', keywords: 'reward store shop catalog coins' },
   { id: 'activity', label: 'Activity Log', to: '/admin#activity', icon: Activity, group: 'management', description: 'Review recent administrative changes', keywords: 'history audit logs' },

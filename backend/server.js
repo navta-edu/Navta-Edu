@@ -45,6 +45,7 @@ connectDB();
 // ============================================
 
 const app = express();
+app.use((req, res, next) => require('./services/institutionAccess').storage.run({ institution: null }, next));
 
 // ============================================
 // CORS
@@ -102,6 +103,7 @@ app.use(
       "Content-Type",
       "Authorization",
       "X-Navta-Portal-Test",
+      "X-Navta-Institution",
     ],
   })
 );
@@ -220,6 +222,7 @@ app.use(
   "/api/navta-test",
   navtaTestRoutes
 );
+app.use("/api/institutions", require("./routes/institutionRoutes"));
 app.use("/api/chapter-revision", require("./routes/chapterRevisionRoutes"));
 app.use("/api/tocho", tochoRoutes.admin);
 app.use("/api/content/book-notes", tochoRoutes.notes);

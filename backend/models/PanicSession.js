@@ -252,6 +252,8 @@ panicSessionSchema.index({
 // MODEL
 // ============================================
 
+panicSessionSchema.plugin(require('../services/institutionAccess').tenantPlugin, { shared: false });
+
 module.exports = mongoose.model(
   'PanicSession',
   panicSessionSchema

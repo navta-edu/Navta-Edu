@@ -18,5 +18,7 @@ const schema = new mongoose.Schema({
   revision: { type: Number, default: 1 },
   updatedBy: { type: mongoose.Schema.Types.ObjectId, ref: 'User' },
 }, { timestamps: true });
-schema.index({ subject: 1, classLevel: 1, exam: 1, chapter: 1 }, { unique: true });
+schema.index({ institution: 1, subject: 1, classLevel: 1, exam: 1, chapter: 1 }, { unique: true });
+schema.plugin(require('../services/institutionAccess').tenantPlugin, { shared: true });
+
 module.exports = mongoose.model('ChapterRevision', schema);

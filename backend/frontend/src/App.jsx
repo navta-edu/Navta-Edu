@@ -1,3 +1,7 @@
+import InitialPasswordGate from './components/InitialPasswordGate';
+import { canUseAdminTool } from './utils/institutionAccess';
+import { activeAdminTool } from './utils/adminNavigation';
+import { useLocation } from 'react-router-dom';
 import './adminWorkspace.css';
 import AdminWorkspaceBar from './components/AdminWorkspaceBar';
 import React, { lazy, Suspense } from 'react';
@@ -97,6 +101,8 @@ const AdminNavtaTest = lazy(() =>
   import('./pages/AdminNavtaTest')
 );
 const ChapterRevisionManager = lazy(() => import('./pages/ChapterRevisionManager'));
+const InstitutionAdmin = lazy(() => import('./pages/InstitutionAdmin'));
+const InstitutionWorkspace = lazy(() => import('./pages/InstitutionWorkspace'));
 const Tocho = lazy(() => import('./pages/Tocho'));
 
 const PDFQuestionCropper = lazy(() =>
@@ -167,6 +173,7 @@ function PublicLayout() {
 // =====================================================
 
 function DashboardLayout() {
+  const location=useLocation();
   const {
     user,
     loading
@@ -220,6 +227,8 @@ function DashboardLayout() {
   // PROFILE COMPLETION
   // ===================================================
 
+  if (user.mustChangePassword) return <InitialPasswordGate />;
+
   if (
     !user.isProfileComplete &&
     user.role !== 'admin' &&
@@ -259,7 +268,7 @@ function DashboardLayout() {
         >
           {user.role === 'admin' && <AdminWorkspaceBar />}
           <PortalTestBanner />
-          <Outlet />
+          {user.role==='admin' && location.pathname.startsWith('/admin') && !canUseAdminTool(user,activeAdminTool(location.pathname,location.hash)) ? <p role="alert">The Main Admin has not granted access to this tool. Use Institution Registry for your assigned workspace.</p> : user.role==='admin' && !user.isMainAdmin && location.pathname==='/admin' && !location.hash ? <Navigate to="/admin/institutions" replace/> : <Outlet />}
         </main>
       </div>
 
@@ -578,6 +587,7 @@ export default function App() {
                     <AdminNavtaTest />
                   }
                 />
+                <Route path="/admin/institutions" element={<InstitutionAdmin />} />
                 <Route path="/admin/chapter-revision" element={<ChapterRevisionManager />} />
                 <Route path="/admin/tocho" element={<Tocho />} />
 
@@ -614,6 +624,7 @@ export default function App() {
                   />
                 }
               >
+                <Route path="/institution" element={<InstitutionWorkspace />} />
                 <Route
                   path="/notes"
                   element={

@@ -4,6 +4,7 @@ const { protect, authorizeRoles } = require('../middleware/auth');
 
 const router = express.Router();
 
+router.post('/change-password', protect, require('../controllers/authController').changePassword);
 router.post('/register', register);
 router.post('/login', login);
 router.post('/google', googleAuth);

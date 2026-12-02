@@ -14,7 +14,7 @@ export function PortalTestSwitches() {
   const [opening, setOpening] = useState(null);
   const [error, setError] = useState('');
 
-  if (user?.role !== 'admin') return null;
+  if (!user?.isMainAdmin) return null;
 
   async function openPortal(portal) {
     setOpening(portal.role);
