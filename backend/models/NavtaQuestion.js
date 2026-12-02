@@ -791,6 +791,8 @@ navtaQuestionSchema.index({ imageContentHash: 1 }, { sparse: true });
 // EXPORT
 // =====================================================
 
+navtaQuestionSchema.plugin(require('../services/institutionAccess').tenantPlugin, { shared: true });
+
 module.exports =
   mongoose.models.NavtaQuestion ||
   mongoose.model(

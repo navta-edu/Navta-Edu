@@ -42,6 +42,7 @@ const ChapterSchema = new mongoose.Schema({
 // but cannot be duplicated inside the same combination.
 ChapterSchema.index(
   {
+    institution: 1,
     subject: 1,
     examination: 1,
     classLevel: 1,
@@ -51,5 +52,7 @@ ChapterSchema.index(
     unique: true
   }
 );
+
+ChapterSchema.plugin(require('../services/institutionAccess').tenantPlugin, { shared: true });
 
 module.exports = mongoose.model('Chapter', ChapterSchema);

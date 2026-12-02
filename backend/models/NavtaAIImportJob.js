@@ -94,6 +94,8 @@ const navtaAIImportJobSchema = new mongoose.Schema(
   }
 );
 
+navtaAIImportJobSchema.plugin(require('../services/institutionAccess').tenantPlugin, { shared: false });
+
 module.exports =
   mongoose.models.NavtaAIImportJob ||
   mongoose.model(

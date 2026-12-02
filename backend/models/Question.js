@@ -52,4 +52,6 @@ const QuestionSchema = new mongoose.Schema({
   }
 });
 
+QuestionSchema.plugin(require('../services/institutionAccess').tenantPlugin, { shared: true });
+
 module.exports = mongoose.model('Question', QuestionSchema);

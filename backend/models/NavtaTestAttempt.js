@@ -22,4 +22,6 @@ const navtaTestAttemptSchema = new mongoose.Schema(
   { timestamps: true }
 );
 
+navtaTestAttemptSchema.plugin(require('../services/institutionAccess').tenantPlugin, { shared: false });
+
 module.exports = mongoose.model("NavtaTestAttempt", navtaTestAttemptSchema);

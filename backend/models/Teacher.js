@@ -31,4 +31,6 @@ const TeacherSchema = new mongoose.Schema({
   }
 });
 
+TeacherSchema.plugin(require('../services/institutionAccess').tenantPlugin, { shared: false });
+
 module.exports = mongoose.model('Teacher', TeacherSchema);

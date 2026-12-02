@@ -281,6 +281,8 @@ ResultSchema.index({
   chapter: 1,
 });
 
+ResultSchema.plugin(require('../services/institutionAccess').tenantPlugin, { shared: false });
+
 module.exports =
   mongoose.models.Result ||
   mongoose.model(

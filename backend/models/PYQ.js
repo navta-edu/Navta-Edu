@@ -70,4 +70,6 @@ const PYQSchema = new mongoose.Schema({
   }
 });
 
+PYQSchema.plugin(require('../services/institutionAccess').tenantPlugin, { shared: true });
+
 module.exports = mongoose.model('PYQ', PYQSchema);

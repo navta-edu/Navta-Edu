@@ -11,4 +11,6 @@ const adminActivitySchema = new mongoose.Schema({
 
 adminActivitySchema.index({ createdAt: -1, _id: -1 });
 
+adminActivitySchema.plugin(require('../services/institutionAccess').tenantPlugin, { shared: false });
+
 module.exports = mongoose.model('AdminActivity', adminActivitySchema);
