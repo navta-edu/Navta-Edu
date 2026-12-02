@@ -1,5 +1,7 @@
+import { Link } from 'react-router-dom';
+import { ADMIN_TOOLS, ADMIN_GROUPS, activeAdminTool } from '../utils/adminNavigation';
 import React, { useEffect, useRef, useState } from 'react';
-import { useLocation, useNavigate } from 'react-router-dom';
+import { useLocation } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import { adminAPI, contentAPI, curriculumAPI } from '../utils/api';
 import Card from '../components/Card';
@@ -202,7 +204,8 @@ export default function AdminDashboard() {
 
   const { user } = useAuth();
   const location = useLocation();
-  const navigate = useNavigate();
+  const currentAdminTool = activeAdminTool(location.pathname, location.hash);
+  const CurrentToolIcon = currentAdminTool.icon;
 
 
   /*
@@ -2153,33 +2156,16 @@ const fetchData = async () => {
           HEADER
       ================================================================= */}
 
-      <div className="glass rounded-3xl p-6 md:p-8 border border-slate-100 dark:border-slate-800/40 relative overflow-hidden shadow-sm">
-
-        <h1 className="text-2xl md:text-3xl font-extrabold text-slate-900 dark:text-white tracking-tight flex items-center gap-2">
-
-          <Settings className="w-8 h-8 text-primary-500" />
-
-          Navta Administrative Hub
-
-        </h1>
-
-
-        <p className="text-sm text-slate-500 dark:text-slate-400 mt-1.5 leading-relaxed">
-
-          Manage students, subjects, chapters, study notes,
-          PDFs, PYQs, quizzes, rewards and questions.
-
-        </p>
-
-        <PortalTestSwitches />
-      </div>
-
+      <header className="admin-page-heading">
+        <div><p className="admin-eyebrow">NAVTA WORKSPACE</p><h1><CurrentToolIcon size={24} aria-hidden="true" />{currentAdminTool.label}</h1><p className="admin-page-description">{currentAdminTool.description}</p></div>
+        {activeSection === 'stats' && <details className="admin-portal-previews"><summary>Portal previews</summary><PortalTestSwitches /></details>}
+      </header>
 
       {/* ================================================================
           KPI
       ================================================================= */}
 
-      <div className="grid grid-cols-2 lg:grid-cols-5 gap-4">
+      {activeSection === 'stats' && <div className="admin-overview-metrics grid grid-cols-2 lg:grid-cols-5 gap-3">
 
         {[
           {
@@ -2271,144 +2257,20 @@ const fetchData = async () => {
           }
         )}
 
-      </div>
+      </div>}
 
 
       {/* ================================================================
           TABS
       ================================================================= */}
 
-      <div className="flex flex-wrap gap-2 border-b border-slate-200 dark:border-slate-800 pb-3">
-
-        {[
-          {
-            id: 'stats',
-            label: 'Overview Metrics',
-            icon: TrendingUp
-          },
-
-          {
-            id: 'users',
-            label: 'User Auditing',
-            icon: Users
-          },
-
-          {
-            id: 'activity',
-            label: 'Activity Log',
-            icon: History
-          },
-
-          {
-            id: 'studyMaterial',
-            label: 'Study Material',
-            icon: BookOpen
-          },
-
-          {
-            id: 'curriculum',
-            label: 'Curriculum Setup',
-            icon: Layers3
-          },
-
-          {
-            id: 'chapter',
-            label: 'Add Chapter',
-            icon: PlusCircle
-          },
-
-          {
-            id: 'note',
-            label: 'Upload Study Note',
-            icon: Upload
-          },
-
-          {
-            id: 'pyq',
-            label: 'PYQs',
-            icon: FileText
-          },
-
-          {
-            id: 'quiz',
-            label: 'Build Quiz',
-            icon: HelpCircle
-          },
-
-          {
-            id: 'reward',
-            label: 'Reward Catalog',
-            icon: Award
-          },
-
-          {
-            id: 'questions',
-            label: 'Question Bank',
-            icon: PlusSquare
-          },
-
-          {
-            id: 'navtaTest',
-            label: 'Navta TEST',
-            icon: Target,
-            isRoute: true,
-            route: '/admin/navta-test'
-          },
-
-          {
-            id: 'pdfQuestionCropper',
-            label: 'PDF Question Cropper',
-            icon: Crop,
-            isRoute: true,
-            route: '/admin/pdf-question-cropper'
-          },
-
-          {
-            id: 'questionPaperBuilder',
-            label: 'Question Paper Builder',
-            icon: FilePlus2,
-            isRoute: true,
-            route: '/admin/question-paper-builder'
-          }
-
-        ].map(
-          (tab) => {
-
-            const Icon =
-              tab.icon;
-
-            return (
-
-              <button
-                key={tab.id}
-                onClick={() => {
-                  if (tab.isRoute && tab.route) {
-                    navigate(tab.route);
-                    return;
-                  }
-
-                  window.location.hash = tab.id;
-                }}
-                className={`flex items-center gap-2 px-4 py-2 text-xs font-bold rounded-xl border transition-all ${
-                  activeSection === tab.id
-                    ? 'bg-primary-600 border-primary-600 text-white shadow-md'
-                    : 'bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-800 text-slate-600 dark:text-slate-400 hover:bg-slate-50 dark:hover:bg-slate-800'
-                }`}
-              >
-
-                <Icon className="w-4 h-4" />
-
-                {tab.label}
-
-              </button>
-
-            );
-
-          }
-        )}
-
-      </div>
-
+      {activeSection === 'stats' && <section className="admin-start-section" aria-labelledby="admin-quick-title">
+        <div className="admin-section-heading"><div><h2 id="admin-quick-title">Start a task</h2><p>Choose what you want to work on.</p></div></div>
+        <div className="admin-quick-grid">{['studio','paper','tocho','note'].map(id => {
+          const tool=ADMIN_TOOLS.find(item => item.id===id), Icon=tool.icon;
+          return <Link key={id} to={tool.to} className="admin-quick-card" data-tone={ADMIN_GROUPS.find(group => group.id===tool.group)?.tone}><span className="admin-tool-icon"><Icon size={21} aria-hidden="true" /></span><span><strong>{tool.label}</strong><small>{tool.description}</small></span></Link>;
+        })}</div>
+      </section>}
 
       {/* ================================================================
           OVERVIEW
@@ -2416,7 +2278,7 @@ const fetchData = async () => {
 
       {activeSection === 'stats' && (
 
-        <div className="grid md:grid-cols-2 gap-6">
+        <div className="grid items-start md:grid-cols-2 gap-4">
 
           <Card
             title="System Health"
@@ -2471,39 +2333,8 @@ const fetchData = async () => {
           </Card>
 
 
-          <Card
-            title="Study Notes Structure"
-            subtitle="New notes hierarchy"
-          >
-
-            <div className="space-y-3 mt-4 text-sm">
-
-              <div className="flex items-center gap-2">
-
-                <BookOpen className="w-4 h-4 text-primary-500" />
-
-                Subject
-
-              </div>
-
-              <div className="pl-6 text-slate-500">
-                ↓ Examination
-              </div>
-
-              <div className="pl-6 text-slate-500">
-                ↓ Class 11 / Class 12
-              </div>
-
-              <div className="pl-6 text-slate-500">
-                ↓ Chapter
-              </div>
-
-              <div className="pl-6 text-slate-500">
-                ↓ Study Note + PDF
-              </div>
-
-            </div>
-
+          <Card title="Workspace guide" subtitle="A place for every task">
+            <div className="admin-workspace-guide">{ADMIN_GROUPS.map(group=><div key={group.id}><strong>{group.label}</strong><span>{group.description}</span></div>)}</div>
           </Card>
 
         </div>
@@ -2519,6 +2350,7 @@ const fetchData = async () => {
 
         <div className="space-y-6">
 
+          <details className="admin-form-disclosure"><summary>Create a user</summary>
           <Card
             title="Add New User"
             subtitle="Create a student or teacher account"
@@ -2639,6 +2471,7 @@ const fetchData = async () => {
             </form>
 
           </Card>
+          </details>
 
 
           <Card
@@ -3081,6 +2914,7 @@ const fetchData = async () => {
           </Card>
 
 
+          <details className="admin-form-disclosure"><summary>Create a subject</summary>
           <Card
             title="Add Subject"
             subtitle="Create a new subject module"
@@ -3214,6 +3048,7 @@ const fetchData = async () => {
             </form>
 
           </Card>
+          </details>
 
         </div>
 
