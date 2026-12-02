@@ -6,12 +6,15 @@ export function setPortalTestRole(role) {
     sessionStorage.setItem(storageKey, role);
   } else {
     sessionStorage.removeItem(storageKey);
+    sessionStorage.removeItem('navta-institution');
   }
 }
 
 export function getPortalTestHeaders() {
   const role = sessionStorage.getItem(storageKey);
-  return role === 'student' || role === 'teacher' ? { [portalTestHeader]: role } : {};
+  if(role === 'student' || role === 'teacher') return { [portalTestHeader]: role };
+  const institution=sessionStorage.getItem('navta-institution');
+  return institution ? { 'X-Navta-Institution':institution } : {};
 }
 
 export function getAuthenticatedHeaders(headers = {}) {
