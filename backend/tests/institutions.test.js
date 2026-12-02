@@ -99,6 +99,13 @@ test('registry import, tenant security and institution assessment lifecycle', {s
     assert.equal((await request(studentA,'/api/auth/complete-profile','PUT',{classLevel:'Class 12'})).status,403);
     const login=await request(null,'/api/auth/login','POST',{email:studentA.email,password:'ChangedForTests9876',classLevel:'Class 12'});assert.equal(login.status,200);assert.equal(login.body.user.classLevel,'Class 11');assert.equal(String(login.body.user.institution),A.id);
   });
+  await t.test('existing mixed-case email logins still work and cannot be duplicated by registry import',async()=>{
+    await access.system(()=>User.create({name:'Legacy Educator',email:'Legacy@example.test',password:'SecureInitial123',role:'teacher'}));
+    assert.equal((await request(null,'/api/auth/login','POST',{email:'Legacy@example.test',password:'SecureInitial123'})).status,200);
+    const book=new ExcelJS.Workbook();await book.xlsx.load(await workbook.template());
+    book.getWorksheet('Teachers').addRow(['INST_A','Duplicate','legacy@example.test','SecureInitial123','OTHER','Physics']);
+    const plan=await registry.validate(Buffer.from(await book.xlsx.writeBuffer()));assert(plan.errors.some(e=>e.includes('already registered')));
+  });
   await t.test('tenant hooks isolate find, count, aggregate, writes, population and forged headers',async()=>{
     const scope=access.contextFor(teacherA);
     await access.storage.run(scope,async()=>{
