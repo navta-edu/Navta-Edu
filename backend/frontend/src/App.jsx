@@ -1,3 +1,5 @@
+import './adminWorkspace.css';
+import AdminWorkspaceBar from './components/AdminWorkspaceBar';
 import React, { lazy, Suspense } from 'react';
 
 import {
@@ -237,27 +239,10 @@ function DashboardLayout() {
 
   return (
     <div
-      className="
-        min-h-screen
-        flex
-        flex-col
-        bg-transparent
-      "
+      className={"min-h-screen flex flex-col bg-transparent " + (user.role === 'admin' ? 'navta-admin-shell' : '')}
     >
       <Navbar />
-
-      <div
-        className="
-          flex-1
-          flex
-          flex-col
-          md:flex-row
-          w-full
-          max-w-[1600px]
-          mx-auto
-          bg-transparent
-        "
-      >
+      <div className="flex-1 flex flex-col md:flex-row w-full max-w-[1600px] mx-auto bg-transparent">
         <Sidebar />
 
         <main
@@ -272,6 +257,7 @@ function DashboardLayout() {
             navta-main-content
           "
         >
+          {user.role === 'admin' && <AdminWorkspaceBar />}
           <PortalTestBanner />
           <Outlet />
         </main>
