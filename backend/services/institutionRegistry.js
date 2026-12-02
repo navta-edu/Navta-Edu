@@ -23,7 +23,7 @@ async function validate(buffer) {
       if (!planned.has(item.code) && !byCode.has(item.code)) plan.errors.push(`${item.sheet} row ${item.row}: institution code is not registered or present in Institutions.`);
       if (byCode.get(item.code)?.status === 'suspended') plan.errors.push(`${item.sheet} row ${item.row}: institution is suspended.`);
     }
-    const accounts = await User.find({ $or: [{ email: { $in: plan.members.map(m => m.email) } }, { institution: { $in: existing.map(i => i._id) }, memberId: { $in: plan.members.map(m => m.memberId) } }] }).select('email institution memberId role').lean();
+    const accounts = await User.find({ $or: [{ email: { $in: plan.members.map(m => m.email) } }, { institution: { $in: existing.map(i => i._id) }, memberId: { $in: plan.members.map(m => m.memberId) } }] }).collation({ locale: 'en', strength: 2 }).select('email institution memberId role').lean();
     const knownEmails = new Set(accounts.map(u => u.email.toLowerCase()));
     const knownIds = new Set(accounts.map(u => `${u.institution}|${u.role}|${u.memberId?.toLowerCase()}`));
     for (const item of plan.members) {
