@@ -74,7 +74,7 @@ exports.register = async (req, res) => {
       });
     }
 
-    const userExists = await User.findOne({ email });
+    const userExists = await User.findOne({ email }).collation({ locale: 'en', strength: 2 });
 
     if (userExists) {
       return res.status(400).json({
@@ -128,7 +128,7 @@ exports.register = async (req, res) => {
 exports.login = async (req, res) => {
   try {
     if (typeof req.body.email !== 'string' || typeof req.body.password !== 'string') return res.status(400).json({ message: 'Enter your email and password.' });
-    req.body.email = req.body.email.trim().toLowerCase();
+    req.body.email = req.body.email.trim();
     const { email, password, classLevel } = req.body;
 
     if (!email || !password) {
@@ -138,7 +138,8 @@ exports.login = async (req, res) => {
       });
     }
 
-    const user = await User.findOne({ email }).select('+password');
+    const user = await User.findOne({ email }).select('+password') ||
+      await User.findOne({ email: email.toLowerCase() }).select('+password');
 
     if (!user || user.portalTestOwner || !(await user.matchPassword(password))) {
       return res.status(401).json({
