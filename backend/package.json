@@ -37,6 +37,9 @@
   "overrides": {
     "nodemon": {
       "minimatch": "11.0.8"
+    },
+    "exceljs": {
+      "uuid": "11.1.1"
     }
   }
 }
