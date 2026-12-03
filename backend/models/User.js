@@ -7,6 +7,7 @@ const UserSchema = new mongoose.Schema({
   permissions: { type: [String], enum: require('../services/institutionAccess').PERMISSIONS, default: [] },
   assignedInstitutions: [{ type: mongoose.Schema.Types.ObjectId, ref: 'Institution' }],
   memberId: { type: String, trim: true, default: '' },
+  featureAccess: { type: [String], default: undefined },
   section: { type: String, trim: true, default: '' },
   isActive: { type: Boolean, default: true },
   mustChangePassword: { type: Boolean, default: false },
