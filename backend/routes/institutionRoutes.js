@@ -83,6 +83,12 @@ router.patch('/subadmins/:id', mainOnly, wrap(async (req,res) => {
   await access.system(() => user.save()); res.json({ success:true });
 }));
 
+// Main Admin maintenance for the seven fixed, synthetic QA identities only.
+// The normal member and first-login password policies remain unchanged.
+router.post('/testing-accounts/password', mainOnly, wrap(async (req,res) => {
+  if (!req.body || Object.keys(req.body).some(key=>key!=='password')) throw fail(400,'Supply only the QA password.');
+  res.json(await require('../services/qaAccountPasswords').reset(req.body.password));
+}));
 router.use('/access',require('./institutionAccessRoutes'));
 router.use(requireInstitution);
 router.use('/resources',require('./institutionResourceRoutes'));
