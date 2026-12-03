@@ -20,7 +20,7 @@ const wrap = handler => async (req, res, next) => { try { await handler(req, res
   console.error('Institution request failed:', err.name);
   return res.status(500).json({ message: 'The institution request could not be completed. Please try again.' });
 } };
-const staff = (req, permission) => ['teacher', 'external_teacher'].includes(req.user.role) || access.hasPermission(req.user, permission);
+const staff = (req, permission) => require('../services/institutionFeatures').staffCan(req,permission);
 const requirePermission = permission => (req,res,next) => access.hasPermission(req.user, permission) ? next() : res.status(403).json({ message: 'Main Admin permission required.' });
 const requireStaff = permission => (req,res,next) => staff(req, permission) ? next() : res.status(403).json({ message: 'This feature is available to institution staff only.' });
 const requireInstitution = (req,res,next) => req.institution ? next() : res.status(400).json({ message: 'Select an assigned institution to continue.' });
@@ -83,13 +83,17 @@ router.patch('/subadmins/:id', mainOnly, wrap(async (req,res) => {
   await access.system(() => user.save()); res.json({ success:true });
 }));
 
+router.use('/access',require('./institutionAccessRoutes'));
 router.use(requireInstitution);
+router.use('/resources',require('./institutionResourceRoutes'));
+router.use('/chat',require('./institutionChatRoutes'));
 router.get('/workspace', wrap(async (req,res) => {
   const teacher = staff(req,'reports.view');
   const audience = req.user.role === 'student' ? { $and:[{ $or:[{classLevel:''},{classLevel:req.user.classLevel}] }, { $or:[{section:''},{section:req.user.section || ''}] }] } : {};
-  const announcements = await Announcement.find(audience).sort({ createdAt:-1 }).limit(50).populate('createdBy','name').lean();
+  const canReadAnnouncements = req.user.role==='admin' || require('../services/institutionFeatures').hasFeature(req,'announcements') || staff(req,'announcements.manage');
+  const announcements = await Announcement.find(canReadAnnouncements?audience:{_id:{$exists:false}}).sort({ createdAt:-1 }).limit(50).populate('createdBy','name').lean();
   const stats = teacher ? { students: await User.countDocuments({ role:'student', isActive:{ $ne:false } }), teachers:await User.countDocuments({ role: { $in:['teacher','external_teacher'] }, isActive:{ $ne:false } }), tests:await Assessment.countDocuments({ status:'published' }) } : {};
-  res.json({ institution:req.institution, announcements, stats });
+  res.json({ institution:{_id:req.institution._id,name:req.institution.name,code:req.institution.code}, announcements, stats,features:req.features||[],isFaculty:require('../services/institutionFeatures').isFaculty(req.user) });
 }));
 router.get('/members', (req,res,next) => staff(req,'reports.view') || access.hasPermission(req.user,'members.manage') ? next() : res.status(403).json({message:'Member access has not been granted.'}), wrap(async (req,res) => {
   const {page,size}=paging(req), filter={ role: { $in:['student','teacher','external_teacher'] }, portalTestOwner:null };
@@ -130,6 +134,7 @@ router.get('/question-bank', requireStaff('tests.manage'), wrap(async (req,res) 
   res.json({questions,total,page,pages:Math.ceil(total/size)});
 }));
 router.get('/tests', wrap(async (req,res) => {
+  if(req.user.role==='student'&&!require('../services/institutionFeatures').hasFeature(req,'assigned-tests'))throw fail(403,'Assigned tests are disabled for your account.');
   const {page,size}=paging(req), filter=req.user.role==='student'?{status:'published',...grading.studentAudience(req.user)}:{};
   if(req.user.role!=='student' && !staff(req,'tests.manage') && !staff(req,'reports.view'))throw fail(403,'Test access has not been granted.');
   const [tests,total]=await Promise.all([Assessment.find(filter).sort({opensAt:-1,_id:-1}).skip((page-1)*size).limit(size).lean(),Assessment.countDocuments(filter)]);
@@ -154,6 +159,7 @@ router.patch('/tests/:id/archive', requireStaff('tests.manage'), wrap(async (req
   const assessment=await Assessment.findOneAndUpdate(filter,{$set:{status:'archived'}},{new:true});if(!assessment)throw fail(404,'Test not found.');res.json({success:true});
 }));
 router.post('/tests/:id/start', wrap(async (req,res) => {
+  if(!require('../services/institutionFeatures').hasFeature(req,'assigned-tests'))throw fail(403,'Assigned tests are disabled for your account.');
   const assessment=await Assessment.findOne({_id:objectId(req.params.id),status:'published'}).select('+questions');
   if(!assessment||!grading.mayTake(req.user,assessment))throw fail(404,'Assigned test not found.');
   const now=new Date();if(now<assessment.opensAt||now>=assessment.closesAt)throw fail(409,'This test is not open.');
@@ -163,12 +169,14 @@ router.post('/tests/:id/start', wrap(async (req,res) => {
   res.json({attempt:{id:attempt.id,deadline:attempt.deadline,answers:attempt.answers},questions:assessment.questions.map(grading.publicQuestion),serverTime:now,title:assessment.title});
 }));
 router.put('/attempts/:id/answers', wrap(async (req,res) => {
+  if(!require('../services/institutionFeatures').hasFeature(req,'assigned-tests'))throw fail(403,'Assigned tests are disabled for your account.');
   const attempt=await Attempt.findOne({_id:objectId(req.params.id),user:req.user.id,status:'in_progress'}).select('+answers');if(!attempt)throw fail(404,'Active attempt not found.');
   if(Date.now()>+attempt.deadline)throw fail(409,'Time is over. Submit the last saved answers.');
   const assessment=await Assessment.findById(attempt.assessment).select('+questions');if(!assessment)throw fail(404,'Test not found.');
   attempt.answers=grading.cleanAnswers(req.body.answers,assessment.questions);await attempt.save();res.json({savedAt:new Date()});
 }));
 router.post('/attempts/:id/submit', wrap(async (req,res) => {
+  if(!require('../services/institutionFeatures').hasFeature(req,'assigned-tests'))throw fail(403,'Assigned tests are disabled for your account.');
   const attempt=await Attempt.findOne({_id:objectId(req.params.id),user:req.user.id}).select('+answers');if(!attempt)throw fail(404,'Attempt not found.');
   if(attempt.status!=='in_progress')return res.json({id:attempt.id,status:attempt.status,score:attempt.score,totalMarks:attempt.totalMarks});
   const assessment=await Assessment.findById(attempt.assessment).select('+questions');if(!assessment)throw fail(404,'Test not found.');
@@ -191,6 +199,7 @@ router.patch('/attempts/:id/grade', requireStaff('reports.view'), wrap(async (re
   attempt.markModified('grades');attempt.score=Math.round(attempt.grades.reduce((sum,g)=>sum+g.marks,0)*100)/100;attempt.status=attempt.grades.every(g=>g.reviewed)?'graded':'awaiting_review';await attempt.save();res.json({success:true});
 }));
 router.get('/attempts/:id/result', wrap(async (req,res) => {
+  if(!require('../services/institutionFeatures').hasFeature(req,'assigned-tests'))throw fail(403,'Assigned tests are disabled for your account.');
   const attempt=await Attempt.findOne({_id:objectId(req.params.id),user:req.user.id,status:{$ne:'in_progress'}}).select('+answers').lean();
   if(!attempt)throw fail(404,'Submitted result not found.');
   const assessment=await Assessment.findById(attempt.assessment).select('+questions');

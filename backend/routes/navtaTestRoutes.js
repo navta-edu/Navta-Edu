@@ -347,7 +347,7 @@ router.post(
 router.post(
   "/complete",
   protect,
-  authorizeRoles("student"),
+  require('../middleware/auth').authorizeLearner,
   completeNavtaTest
 );
 
