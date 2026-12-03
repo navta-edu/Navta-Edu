@@ -3,10 +3,11 @@ import { useAuth } from '../context/AuthContext';
 import Card from '../components/Card';
 import Button from '../components/Button';
 import { User, Mail, Flame, Award, Shield, Check } from 'lucide-react';
-import { authAPI } from '../utils/api';
+import api from '../utils/api';
 
 export default function ProfilePage() {
-  const { user, profile, streak, setProfile } = useAuth();
+  const { user, profile, streak, loadCurrentUser } = useAuth();
+  const [notice,setNotice]=useState(''),[error,setError]=useState('');
   const [name, setName] = useState(user?.name || '');
   const [stream, setStream] = useState(profile?.stream || 'Science');
   const [isUpdating, setIsUpdating] = useState(false);
@@ -15,17 +16,11 @@ export default function ProfilePage() {
     e.preventDefault();
     setIsUpdating(true);
     try {
-      // Simulate profile updates or make actual API calls
-      alert('Profile updated successfully!');
-      if (profile) {
-        setProfile({
-          ...profile,
-          stream
-        });
-      }
-    } catch (err) {
-      alert(err.message);
-    } finally {
+      setNotice('');setError('');
+      await api.patch('/auth/profile',{name,...(user.role==='student'?{stream}:{})});
+      await loadCurrentUser();setNotice('Profile saved.');
+    } catch (err) {setError(err.response?.data?.message||'Profile could not be saved. Please try again.');}
+    finally {
       setIsUpdating(false);
     }
   };
@@ -62,7 +57,7 @@ export default function ProfilePage() {
                 <Shield className="w-4 h-4 text-slate-350" />
                 <span className="capitalize">{user?.role} Access Level</span>
               </div>
-              {user?.isVerified && (
+              {user?.emailVerifiedAt && (
                 <div className="flex items-center gap-2.5 text-emerald-500 font-semibold">
                   <Check className="w-4 h-4" />
                   <span>Email Verified</span>
@@ -80,11 +75,11 @@ export default function ProfilePage() {
               </div>
               <div className="mt-4 grid grid-cols-2 gap-4 text-center">
                 <div className="p-3 bg-slate-50 dark:bg-slate-800/20 rounded-2xl border border-slate-100 dark:border-slate-800/40">
-                  <p className="text-xl font-black text-slate-900 dark:text-white">{streak?.currentStreak || 1}</p>
+                  <p className="text-xl font-black text-slate-900 dark:text-white">{streak?.currentStreak ?? 0}</p>
                   <p className="text-[9px] text-slate-400 uppercase tracking-wider font-bold">Current Streak</p>
                 </div>
                 <div className="p-3 bg-slate-50 dark:bg-slate-800/20 rounded-2xl border border-slate-100 dark:border-slate-800/40">
-                  <p className="text-xl font-black text-slate-900 dark:text-white">{streak?.longestStreak || 1}</p>
+                  <p className="text-xl font-black text-slate-900 dark:text-white">{streak?.longestStreak ?? 0}</p>
                   <p className="text-[9px] text-slate-400 uppercase tracking-wider font-bold">Longest Streak</p>
                 </div>
               </div>
@@ -95,7 +90,7 @@ export default function ProfilePage() {
         {/* Right column: Edit Profile & Badges list */}
         <div className="lg:col-span-2 space-y-6">
           <Card title="Update Profile Details" subtitle="Make adjustments to your login details and curriculum streams">
-            <form onSubmit={handleUpdateProfile} className="space-y-4 mt-4 max-w-xl">
+            <form data-unsaved={name!==user.name||(user.role==='student'&&stream!==(profile?.stream||'Science'))} onSubmit={handleUpdateProfile} className="space-y-4 mt-4 max-w-xl">
               <div>
                 <label className="block text-xs font-bold text-slate-400 dark:text-slate-500 uppercase tracking-wider mb-2">Display Name</label>
                 <input
@@ -124,6 +119,7 @@ export default function ProfilePage() {
                 </div>
               )}
 
+              {error&&<p role="alert" className="text-red-600">{error}</p>}{notice&&<p role="status" className="text-emerald-600">{notice}</p>}
               <Button type="submit" disabled={isUpdating}>
                 {isUpdating ? 'Saving...' : 'Save Changes'}
               </Button>

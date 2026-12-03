@@ -2,6 +2,7 @@ import React, {
   memo,
   useEffect,
   useMemo,
+  useRef,
   useState
 } from 'react';
 
@@ -405,6 +406,7 @@ function getQuestionDisplay(question) {
 function QuestionImage({ src, alt }) {
   return src ? (
     <img
+ loading="lazy"
       src={src}
       alt={alt}
       loading="lazy"
@@ -578,6 +580,8 @@ export default function QuestionPaperBuilder() {
       'Attempt all questions. Read each question carefully before answering.'
   });
 
+  const [bankPage,setBankPage]=useState(1),[bankTotal,setBankTotal]=useState(0),[bankPages,setBankPages]=useState(0);const bankRequest=useRef(0);
+  useEffect(()=>{setBankPage(1);},[JSON.stringify(filters)]);
   const [choosingFor, setChoosingFor] = useState(null);
   const [replacementSearch, setReplacementSearch] = useState('');
   const [showSections, setShowSections] = useState(true);
@@ -606,12 +610,13 @@ export default function QuestionPaperBuilder() {
 
   const loadQuestionBank =
     async () => {
+      const requestId=++bankRequest.current;
       try {
         setLoading(true);
         setError('');
 
         const params =
-          new URLSearchParams();
+          new URLSearchParams({page:String(bankPage),limit:'25'});
 
         if (filters.subject) {
           params.set(
@@ -708,6 +713,8 @@ export default function QuestionPaperBuilder() {
           );
         }
 
+        if(requestId!==bankRequest.current)return;
+        setBankTotal(data.total||0);setBankPages(data.pages||0);
         setQuestions(
           Array.isArray(
             data.questions
@@ -724,6 +731,7 @@ export default function QuestionPaperBuilder() {
             : []
         );
       } catch (error) {
+        if(requestId!==bankRequest.current)return;
         console.error(
           'PAPER BUILDER ERROR:',
           error
@@ -737,7 +745,7 @@ export default function QuestionPaperBuilder() {
             'Unable to load NAVTA question bank.'
         );
       } finally {
-        setLoading(false);
+        if(requestId===bankRequest.current)setLoading(false);
       }
     };
 
@@ -760,7 +768,7 @@ export default function QuestionPaperBuilder() {
     filters.chapter,
     filters.difficulty,
     filters.questionType,
-    filters.search
+    filters.search,bankPage
   ]);
 
   // ===================================================
@@ -1478,7 +1486,7 @@ export default function QuestionPaperBuilder() {
   // ===================================================
 
   return (
-    <div
+    <div data-unsaved={selectedQuestions.length>0}
       className="
         w-full
         max-w-[1500px]
@@ -1570,7 +1578,7 @@ export default function QuestionPaperBuilder() {
             <HeaderStat
               label="Question Bank"
               value={
-                questions.length
+                bankTotal
               }
             />
 
@@ -1957,7 +1965,7 @@ export default function QuestionPaperBuilder() {
                       text-slate-500
                     "
                   >
-                    {questions.length}
+                    {bankTotal}
                     {' '}
                     matching questions
                   </p>
@@ -1981,11 +1989,12 @@ export default function QuestionPaperBuilder() {
                     font-bold
                   "
                 >
-                  Select All
+                  Select page
                 </button>
               )}
             </div>
 
+{bankPages>1&&<nav className="my-3 flex items-center gap-3" aria-label="Paper bank pages"><button disabled={loading||bankPage<=1} onClick={()=>setBankPage(p=>p-1)}>Previous</button><span>Page {bankPage} of {bankPages} · {bankTotal} matching questions</span><button disabled={loading||bankPage>=bankPages} onClick={()=>setBankPage(p=>p+1)}>Next</button></nav>}
             {loading && (
               <div
                 className="

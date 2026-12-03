@@ -1,4 +1,4 @@
-import { can, canUseAdminTool } from '../utils/institutionAccess';
+import { can, canUseAdminTool,selectInstitution } from '../utils/institutionAccess';
 import { Link } from 'react-router-dom';
 import { ADMIN_TOOLS, ADMIN_GROUPS, activeAdminTool } from '../utils/adminNavigation';
 import React, { useEffect, useRef, useState } from 'react';
@@ -266,7 +266,7 @@ export default function AdminDashboard() {
   const [uEmail, setUEmail] = useState('');
   const [uPassword, setUPassword] = useState('');
   const [uRole, setURole] = useState('student');
-  const [userRoleFilter, setUserRoleFilter] = useState('admin');
+  const [userRoleFilter, setUserRoleFilter] = useState('all');
 
 
   /*
@@ -1183,7 +1183,7 @@ const fetchData = async () => {
       );
 
       alert(
-        'User verification status updated!'
+        'Account approval updated!'
       );
 
       setRegistryRevision((current) => current + 1);
@@ -1270,13 +1270,14 @@ const fetchData = async () => {
       .replace(/-/g, '_');
 
   const filteredUsers = registryError ? [] : userRegistry.data;
-  const userRoleCounts = userRegistry.roleCounts;
+  const userRoleCounts = {...userRegistry.roleCounts,all:Object.values(userRegistry.roleCounts||{}).reduce((sum,n)=>sum+n,0)};
 
   const userRoleTabs = [
+    {id:'all',label:'All Members',icon:Users},
     { id: 'admin', label: 'Admin', icon: ShieldCheck },
     { id: 'student', label: 'Student', icon: GraduationCap },
-    { id: 'teacher', label: 'Teacher', icon: Users },
-    { id: 'external_teacher', label: 'External Teacher', icon: BookOpen }
+    { id: 'teacher', label: 'Faculty', icon: Users },
+    { id: 'external_teacher', label: 'External Faculty', icon: BookOpen }
   ];
 
   const handleUpdateStudent = async (e) => {
@@ -2358,7 +2359,7 @@ const fetchData = async () => {
           >
 
             <form
-              onSubmit={handleAddUser}
+              data-unsaved={!!uName||!!uEmail||!!uPassword} onSubmit={handleAddUser}
               className="space-y-4 mt-4 max-w-xl"
             >
 
@@ -2449,10 +2450,6 @@ const fetchData = async () => {
 
                     <option value="external_teacher">
                       External Teacher
-                    </option>
-
-                    <option value="admin">
-                      Admin
                     </option>
 
                   </select>
@@ -2612,7 +2609,7 @@ const fetchData = async () => {
                     <th className="pb-3 pr-4">Name</th>
                     <th className="pb-3 pr-4">Email</th>
                     <th className="pb-3 pr-4">Role</th>
-                    <th className="pb-3 pr-4">Verified</th>
+                    <th className="pb-3 pr-4">Account approval</th>
                     <th className="pb-3 text-right">Actions</th>
 
                   </tr>
@@ -2665,7 +2662,9 @@ const fetchData = async () => {
 
                         <td className="py-4 pr-4">
                           <span className="inline-flex items-center px-2.5 py-1 rounded-lg bg-slate-100 dark:bg-slate-900 text-xs font-bold text-slate-600 dark:text-slate-300 capitalize">
-                            {normalizeUserRole(u.role).replace(/_/g, ' ')}
+                            {u.role==='admin'?(u.adminTier==='main'?'Main Admin':'Sub-admin'):u.role==='teacher'||u.role==='external_teacher'?'Faculty':'Student'}
+                            <small className="block">{u.institution?.name||(u.role==='admin'&&u.adminTier!=='main'?'Assigned institutes: '+(u.assignedInstitutions?.length||0):'NAVTA platform')} {u.classLevel} {u.section}</small>
+                            <small className="block">{u.isActive===false?'Suspended':u.mustChangePassword?'Initial password':'Active'}</small>
                           </span>
                         </td>
 
@@ -2686,19 +2685,12 @@ const fetchData = async () => {
                                   : 'bg-amber-500'
                               }`}
                             />
-                            {u.isVerified ? 'Verified' : 'Pending'}
+                            {u.isVerified ? 'Approved' : 'Pending'}
                           </button>
                         </td>
 
                         <td className="py-4 text-right">
-                          <button
-                            type="button"
-                            title="Delete user"
-                            onClick={() => handleDeleteUser(u._id || u.id)}
-                            className="inline-flex items-center justify-center w-8 h-8 rounded-lg text-red-500 hover:bg-red-50 dark:hover:bg-red-950/30 transition-colors"
-                          >
-                            <Trash2 className="w-4 h-4" />
-                          </button>
+                          {u.institution?._id&&<button className="mr-2 text-xs underline" onClick={()=>selectInstitution(u.institution._id,true,'?memberSearch='+encodeURIComponent(u.email))}>Manage member</button>}{u.role==='admin'&&u.adminTier!=='main'&&<Link className="mr-2 text-xs underline" to="/admin/institutions?tab=admins">Manage access</Link>}{u.adminTier==='main'?<span className="text-xs">Protected Main Admin</span>:<><button type="button" title="Delete user" aria-label={'Delete '+u.name} onClick={()=>handleDeleteUser(u._id||u.id)} className="p-2 text-red-600"><Trash2 className="w-4 h-4"/></button></>}
                         </td>
 
                       </tr>

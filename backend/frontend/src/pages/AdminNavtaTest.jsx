@@ -1708,7 +1708,7 @@ export default function AdminNavtaTest() {
     classLevel: "",
     chapter: "",
     difficulty: "",
-    questionType: "",
+    questionType: "", responseFormat: "",
     workflowStatus: bookImport ? "draft" : "",
     search: "",
     bookImport,
@@ -6584,6 +6584,7 @@ export default function AdminNavtaTest() {
                     Long Answer
                   </option>
                 </select>
+                <select className="admin-navta-select" aria-label="Question format" value={questionFilters.responseFormat||''} onChange={e=>updateQuestionFilter('responseFormat',e.target.value)}><option value="">All question formats</option>{QUESTION_FORMATS.map(([id,label])=><option key={id} value={id}>{label}</option>)}</select>
               </div>
 
               <div className="admin-navta-bank-actions">
