@@ -3,6 +3,7 @@ const { register, login, getMe, verifyEmail, forgotPassword, googleAuth, complet
 const { protect, authorizeRoles } = require('../middleware/auth');
 
 const router = express.Router();
+router.use(require('./accountRoutes'));
 
 router.post('/change-password', protect, require('../controllers/authController').changePassword);
 router.post('/register', register);
