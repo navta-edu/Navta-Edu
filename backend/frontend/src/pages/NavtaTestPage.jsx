@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { Link } from "react-router-dom";
-import { useAuth } from "../context/AuthContext";
+import { useStudyAuth as useAuth } from "../context/AuthContext";
 import { getAuthenticatedHeaders } from "../utils/portalTest";
 import { contentAPI, curriculumAPI } from "../utils/api";
 import katex from "katex";

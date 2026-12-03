@@ -34,6 +34,7 @@ export const AuthProvider = ({ children }) => {
   const [error, setError] =
     useState(null);
   const [portalTest, setPortalTest] = useState(null);
+  const [learningProfile,setLearningProfile]=useState(null);
 
   /* ===================================================
      LOAD NAVTA TEST STREAK
@@ -51,7 +52,7 @@ export const AuthProvider = ({ children }) => {
          */
         if (
           !currentUser ||
-          currentUser.role !== 'student'
+          currentUser.role !== 'student' && !currentUser.isFaculty
         ) {
           setStreak(
             fallbackStreak || null
@@ -121,7 +122,7 @@ export const AuthProvider = ({ children }) => {
       async () => {
         if (
           !user ||
-          user.role !== 'student'
+          user.role !== 'student' && !user.isFaculty
         ) {
           return null;
         }
@@ -153,6 +154,7 @@ export const AuthProvider = ({ children }) => {
           setPortalTest(null);
           setUser(null);
           setProfile(null);
+    setLearningProfile(null);
           setStreak(null);
           return null;
         }
@@ -165,12 +167,14 @@ export const AuthProvider = ({ children }) => {
 
         const currentProfile =
           response?.profile || null;
+        const currentLearningProfile=response?.learningProfile||null;
 
         const fallbackStreak =
           response?.streak || null;
 
         setUser(currentUser);
         setProfile(currentProfile);
+        setLearningProfile(currentLearningProfile);
         setPortalTest(response?.portalTest || null);
 
         await loadStudentStreak(
@@ -203,6 +207,7 @@ export const AuthProvider = ({ children }) => {
               setPortalTestRole(null);
               setUser(null);
               setProfile(null);
+    setLearningProfile(null);
               setStreak(null);
             }
 
@@ -224,6 +229,7 @@ export const AuthProvider = ({ children }) => {
           if (mounted) {
             setUser(null);
             setProfile(null);
+    setLearningProfile(null);
             setStreak(null);
             setError(null);
           }
@@ -283,6 +289,7 @@ export const AuthProvider = ({ children }) => {
         const currentProfile =
           profileResponse?.profile ||
           null;
+        const currentLearningProfile=profileResponse?.learningProfile||null;
 
         const fallbackStreak =
           profileResponse?.streak ||
@@ -290,6 +297,7 @@ export const AuthProvider = ({ children }) => {
 
         setUser(currentUser);
         setProfile(currentProfile);
+        setLearningProfile(currentLearningProfile);
 
         await loadStudentStreak(
           currentUser,
@@ -311,6 +319,7 @@ export const AuthProvider = ({ children }) => {
 
         setUser(null);
         setProfile(null);
+    setLearningProfile(null);
         setStreak(null);
 
         setError(
@@ -360,6 +369,7 @@ export const AuthProvider = ({ children }) => {
         const currentProfile =
           profileResponse?.profile ||
           null;
+        const currentLearningProfile=profileResponse?.learningProfile||null;
 
         const fallbackStreak =
           profileResponse?.streak ||
@@ -367,6 +377,7 @@ export const AuthProvider = ({ children }) => {
 
         setUser(currentUser);
         setProfile(currentProfile);
+        setLearningProfile(currentLearningProfile);
 
         await loadStudentStreak(
           currentUser,
@@ -388,6 +399,7 @@ export const AuthProvider = ({ children }) => {
 
         setUser(null);
         setProfile(null);
+    setLearningProfile(null);
         setStreak(null);
 
         setError(
@@ -435,6 +447,7 @@ export const AuthProvider = ({ children }) => {
         const currentProfile =
           profileResponse?.profile ||
           null;
+        const currentLearningProfile=profileResponse?.learningProfile||null;
 
         const fallbackStreak =
           profileResponse?.streak ||
@@ -442,6 +455,7 @@ export const AuthProvider = ({ children }) => {
 
         setUser(currentUser);
         setProfile(currentProfile);
+        setLearningProfile(currentLearningProfile);
 
         await loadStudentStreak(
           currentUser,
@@ -463,6 +477,7 @@ export const AuthProvider = ({ children }) => {
 
         setUser(null);
         setProfile(null);
+    setLearningProfile(null);
         setStreak(null);
 
         setError(
@@ -489,6 +504,7 @@ export const AuthProvider = ({ children }) => {
 
     setUser(null);
     setProfile(null);
+    setLearningProfile(null);
     setStreak(null);
     setError(null);
     setLoading(false);
@@ -504,7 +520,7 @@ export const AuthProvider = ({ children }) => {
     newLevel,
     newBadges = null
   ) => {
-    setProfile(
+    (user?.isFaculty?setLearningProfile:setProfile)(
       previousProfile => {
         if (!previousProfile) {
           return previousProfile;
@@ -550,7 +566,7 @@ export const AuthProvider = ({ children }) => {
       return;
     }
 
-    setProfile(
+    (user?.isFaculty?setLearningProfile:setProfile)(
       previousProfile => {
         if (!previousProfile) {
           return previousProfile;
@@ -590,6 +606,8 @@ export const AuthProvider = ({ children }) => {
       value={{
         user,
         profile,
+        learningProfile,
+        setLearningProfile,
         streak,
         portalTest,
 
@@ -627,3 +645,5 @@ export const useAuth = () => {
     AuthContext
   );
 };
+
+export const useStudyAuth=()=>{const auth=useAuth();return {...auth,profile:auth.user?.isFaculty?auth.learningProfile:auth.profile,setProfile:auth.user?.isFaculty?auth.setLearningProfile:auth.setProfile};};

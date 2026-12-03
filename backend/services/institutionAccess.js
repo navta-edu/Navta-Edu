@@ -1,7 +1,7 @@
 const { AsyncLocalStorage } = require('node:async_hooks');
 const mongoose = require('mongoose');
 const storage = new AsyncLocalStorage();
-const PERMISSIONS = Object.freeze(['members.manage', 'content.manage', 'questions.manage', 'tests.manage', 'reports.view', 'announcements.manage']);
+const PERMISSIONS = Object.freeze(['members.manage', 'content.manage', 'questions.manage', 'tests.manage', 'reports.view', 'announcements.manage', 'chat.moderate']);
 const mainEmail = 'admin@navta.com';
 const isMain = user => user?.role === 'admin' && user.adminTier === 'main';
 const hasPermission = (user, permission) => isMain(user) || (user?.role === 'admin' && user.permissions?.includes(permission));
@@ -110,7 +110,8 @@ async function bootstrapMainAdmin() {
   });
 }
 
-function accountFields(user) {
-  return { institution: user.institution || null, section: user.section || '', memberId: user.memberId || '', isMainAdmin: isMain(user), adminTier: user.role === 'admin' ? user.adminTier : undefined, permissions: user.permissions || [], assignedInstitutions: user.assignedInstitutions || [], mustChangePassword: !!user.mustChangePassword };
+function accountFields(user, institution) {
+  const features=require('./institutionFeatures');
+  return { institution: user.institution || null, section: user.section || '', memberId: user.memberId || '', isFaculty:features.isFaculty(user), features:features.effectiveFeatures(user,institution), isMainAdmin: isMain(user), adminTier: user.role === 'admin' ? user.adminTier : undefined, permissions: user.permissions || [], assignedInstitutions: user.assignedInstitutions || [], mustChangePassword: !!user.mustChangePassword };
 }
 module.exports = { PERMISSIONS, isMain, hasPermission, system, current, storage, contextFor, tenantFilter, tenantPlugin, subAdminPermission, bootstrapMainAdmin, accountFields };

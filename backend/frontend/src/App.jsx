@@ -1,3 +1,4 @@
+import {hasFeature,isFaculty,learnerFeatureForPath} from './utils/memberFeatures';
 import InitialPasswordGate from './components/InitialPasswordGate';
 import { canUseAdminTool } from './utils/institutionAccess';
 import { activeAdminTool } from './utils/adminNavigation';
@@ -118,7 +119,7 @@ const NavtaTestPage = lazy(() =>
 );
 
 const NotesPage = lazy(() =>
-  import('./pages/NotesPage')
+  import('./pages/LearningNotes')
 );
 
 const PYQPage = lazy(() =>
@@ -268,7 +269,7 @@ function DashboardLayout() {
         >
           {user.role === 'admin' && <AdminWorkspaceBar />}
           <PortalTestBanner />
-          {user.role==='admin' && location.pathname.startsWith('/admin') && !canUseAdminTool(user,activeAdminTool(location.pathname,location.hash)) ? <p role="alert">The Main Admin has not granted access to this tool. Use Institution Registry for your assigned workspace.</p> : user.role==='admin' && !user.isMainAdmin && location.pathname==='/admin' && !location.hash ? <Navigate to="/admin/institutions" replace/> : <Outlet />}
+          {user.role==='admin' && location.pathname.startsWith('/admin') && !canUseAdminTool(user,activeAdminTool(location.pathname,location.hash)) ? <p role="alert">The Main Admin has not granted access to this tool. Use Institution Registry for your assigned workspace.</p> : user.role==='admin' && !user.isMainAdmin && location.pathname==='/admin' && !location.hash ? <Navigate to="/admin/institutions" replace/> : <MemberFeatureGate><Outlet /></MemberFeatureGate>}
         </main>
       </div>
 
@@ -280,6 +281,9 @@ function DashboardLayout() {
 // =====================================================
 // ROLE GUARD
 // =====================================================
+
+function MemberFeatureGate({children}){const {user}=useAuth(),location=useLocation();const needed=learnerFeatureForPath(location.pathname);if(user?.institution&&needed&&!needed.some(id=>hasFeature(user,id)))return <div className="institution-ui inst-card"><h1>Feature access</h1><p>Your administrator has not enabled this feature. Open My Institution or choose another available tool.</p></div>;return children;}
+function FacultyHome({children}){const {user}=useAuth();return isFaculty(user)?<InstitutionWorkspace/>:children;}
 
 function RoleGuard({
   allowedRoles
@@ -305,7 +309,7 @@ function RoleGuard({
   if (
     !allowedRoles.includes(
       user.role
-    )
+    ) && !(allowedRoles.length===1 && allowedRoles[0]==='student' && isFaculty(user))
   ) {
     return (
       <Navigate
@@ -504,7 +508,7 @@ export default function App() {
                 <Route
                   path="/teacher"
                   element={
-                    <TeacherDashboard />
+                    <FacultyHome><TeacherDashboard /></FacultyHome>
                   }
                 />
               </Route>
@@ -525,7 +529,7 @@ export default function App() {
                 <Route
                   path="/external-teacher"
                   element={
-                    <ExternalTeacherDashboard />
+                    <FacultyHome><ExternalTeacherDashboard /></FacultyHome>
                   }
                 />
               </Route>

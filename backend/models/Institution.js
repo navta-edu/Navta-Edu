@@ -1,5 +1,9 @@
 const mongoose = require('mongoose');
 const schema = new mongoose.Schema({
+  featurePolicy: {
+    faculty: { type: [String], default: () => require('../services/institutionFeatures').defaults('faculty') },
+    student: { type: [String], default: () => require('../services/institutionFeatures').defaults('student') },
+  },
   code: { type: String, uppercase: true, trim: true, required: true, unique: true, maxlength: 32 },
   name: { type: String, required: true, trim: true, maxlength: 160 },
   city: { type: String, default: '', maxlength: 120 },

@@ -9,9 +9,7 @@ import {
   Link
 } from 'react-router-dom';
 
-import {
-  useAuth
-} from '../context/AuthContext';
+import { useStudyAuth as useAuth } from '../context/AuthContext';
 
 import {
   studentAPI

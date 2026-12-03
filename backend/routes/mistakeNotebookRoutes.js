@@ -23,7 +23,7 @@ const router = express.Router();
 // ============================================
 
 router.use(protect);
-router.use(authorizeRoles("student"));
+router.use(require('../middleware/auth').authorizeLearner);
 
 // ============================================
 // SAVE MISTAKE

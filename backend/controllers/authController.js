@@ -20,7 +20,8 @@ const getSignedToken = (id, version = 0) => {
 };
 
 // Send authentication response
-const sendTokenResponse = (user, statusCode, res) => {
+const sendTokenResponse = async (user, statusCode, res) => {
+  const institution=user.institution?await require('../models/Institution').findById(user.institution).lean():null;
   const token = getSignedToken(user._id, user.sessionVersion || 0);
 
   return res.status(statusCode).json({
@@ -31,7 +32,7 @@ const sendTokenResponse = (user, statusCode, res) => {
       name: user.name,
       email: user.email,
       role: user.role,
-      ...institutionAccess.accountFields(user),
+      ...institutionAccess.accountFields(user, institution),
       isVerified: user.isVerified,
       isProfileComplete: user.isProfileComplete,
       classLevel: user.classLevel || ''
@@ -201,6 +202,8 @@ exports.getMe = async (req, res) => {
 
     let profile = null;
     let streak = null;
+    let learningProfile = null;
+    const institution=req.institution;
 
     if (user.role === 'student') {
       profile = await Student.findOne({
@@ -212,6 +215,12 @@ exports.getMe = async (req, res) => {
       profile = await Teacher.findOne({ user: user._id });
     }
 
+    if (require('../services/institutionFeatures').isFaculty(user)) {
+      const learning = await require('../services/facultyLearning').ensureLearningProfile(user);
+      learningProfile = learning.profile;
+      streak = learning.streak;
+    }
+
     return res.status(200).json({
       success: true,
       user: {
@@ -219,12 +228,13 @@ exports.getMe = async (req, res) => {
         name: user.name,
         email: user.email,
         role: user.role,
-        ...institutionAccess.accountFields(user),
+        ...institutionAccess.accountFields(user, institution),
         isVerified: user.isVerified,
         isProfileComplete: user.isProfileComplete,
         classLevel: user.classLevel || ''
       },
       profile,
+      learningProfile,
       institution: req.institution || null,
       streak,
       ...(req.portalTest ? { portalTest: { role: req.portalTest.role } } : {})

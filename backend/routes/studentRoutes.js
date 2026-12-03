@@ -22,7 +22,7 @@ router.use(protect);
 
 router.post(
   '/tests/:testId/submit',
-  authorizeRoles('student'),
+  require('../middleware/auth').authorizeLearner,
   submitTest
 );
 
@@ -38,25 +38,25 @@ router.get(
 
 router.get(
   '/analytics',
-  authorizeRoles('student'),
+  require('../middleware/auth').authorizeLearner,
   getAnalytics
 );
 
 router.get(
   '/rewards',
-  authorizeRoles('student'),
+  require('../middleware/auth').authorizeLearner,
   getRewards
 );
 
 router.post(
   '/rewards/:rewardId/redeem',
-  authorizeRoles('student'),
+  require('../middleware/auth').authorizeLearner,
   redeemReward
 );
 
 router.get(
   '/leaderboard',
-  authorizeRoles('student'),
+  require('../middleware/auth').authorizeLearner,
   getLeaderboard
 );
 

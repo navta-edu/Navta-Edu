@@ -28,7 +28,7 @@ const {
 router.use(protect);
 
 router.use(
-  authorizeRoles("student")
+  require('../middleware/auth').authorizeLearner
 );
 
 // ============================================

@@ -1572,7 +1572,7 @@ exports.getStudentMetrics = async (req, res) => {
   try {
     const portalTestOwner = req.portalTest?.ownerId || null;
     const students =
-      await Student.find({ portalTestOwner })
+      await Student.find({ portalTestOwner, isFacultyLearner:{$ne:true} })
         .populate(
           'user',
           'name email'

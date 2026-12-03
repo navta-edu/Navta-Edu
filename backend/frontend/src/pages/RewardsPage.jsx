@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { useAuth } from '../context/AuthContext';
+import { useStudyAuth as useAuth } from '../context/AuthContext';
 import { studentAPI } from '../utils/api';
 import Card from '../components/Card';
 import Button from '../components/Button';
