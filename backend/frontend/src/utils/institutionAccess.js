@@ -1,7 +1,7 @@
 export const MODULES = [
   ['members.manage', 'Manage members'], ['content.manage', 'Manage learning content'],
   ['questions.manage', 'Manage question bank'], ['tests.manage', 'Create and manage tests'],
-  ['reports.view', 'View performance and grade answers'], ['announcements.manage', 'Manage announcements'],
+  ['reports.view', 'View performance and grade answers'], ['announcements.manage', 'Manage announcements'], ['chat.moderate','Review reported institute chat'],
 ];
 export const can = (user, permission) => !!user?.isMainAdmin || user?.role === 'admin' && !!user.permissions?.includes(permission);
 export function canUseAdminTool(user, tool) {
