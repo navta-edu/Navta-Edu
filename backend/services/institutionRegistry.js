@@ -23,6 +23,8 @@ async function validate(buffer) {
       if (!planned.has(item.code) && !byCode.has(item.code)) plan.errors.push(`${item.sheet} row ${item.row}: institution code is not registered or present in Institutions.`);
       if (byCode.get(item.code)?.status === 'suspended') plan.errors.push(`${item.sheet} row ${item.row}: institution is suspended.`);
     }
+    const directory=require('./institutionDirectory'),allowedClasses=(await directory.options()).classes;
+    for(const member of plan.members){if(member.role==='student'){member.classLevel=directory.className(member.classLevel);if(!allowedClasses.includes(member.classLevel))plan.errors.push(member.sheet+' row '+member.row+': choose a registered curriculum class.');}try{member.section=directory.sectionName(member.section||'');}catch(e){plan.errors.push(member.sheet+' row '+member.row+': '+e.message);}}
     const accounts = await User.find({ $or: [{ email: { $in: plan.members.map(m => m.email) } }, { institution: { $in: existing.map(i => i._id) }, memberId: { $in: plan.members.map(m => m.memberId) } }] }).collation({ locale: 'en', strength: 2 }).select('email institution memberId role').lean();
     const knownEmails = new Set(accounts.map(u => u.email.toLowerCase()));
     const knownIds = new Set(accounts.map(u => `${u.institution}|${u.role}|${u.memberId?.toLowerCase()}`));

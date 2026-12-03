@@ -36,6 +36,7 @@ function buildQuestionBankFilter(query = {}) {
     }
   }
 
+  if(query.responseFormat){const value=query.responseFormat;if(!Object.hasOwn(require('./navtaResponseFormats').formats,value))throw Object.assign(new Error('Choose a valid question format.'),{statusCode:400});filter.$and=[...(filter.$and||[]),['mcq','short','long'].includes(value)?{$or:[{responseFormat:value},{responseFormat:{$in:[null,'']},questionType:value}]}:{responseFormat:value}];}
   if (query.workflowStatus) {
     const status = query.workflowStatus;
     if (!workflowStatuses.includes(status)) {
@@ -59,7 +60,7 @@ function buildQuestionBankFilter(query = {}) {
   const search = typeof query.search === "string" ? query.search.trim().slice(0, 160) : "";
   if (search) {
     const regex = new RegExp(search.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"), "i");
-    filter.$and = [{ $or: [{ question: regex }, { "caseStudy.passage": regex }] }];
+    filter.$and = [...(filter.$and||[]),{ $or: [{ question: regex }, { "caseStudy.passage": regex }] }];
   }
   return filter;
 }

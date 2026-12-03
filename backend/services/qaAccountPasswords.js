@@ -14,7 +14,7 @@ const accounts = Object.freeze([
 ].map(row => Object.freeze(row)));
 const fail = (statusCode,message) => Object.assign(new Error(message),{statusCode});
 
-async function reset(password) {
+async function reset(password,actor) {
   if (typeof password !== 'string' || password.length < 8 || Buffer.byteLength(password) > 72) throw fail(400,'QA password must contain at least 8 characters and at most 72 UTF-8 bytes.');
   return access.system(async () => {
     await User.db.transaction(async session => {
@@ -38,6 +38,7 @@ async function reset(password) {
         await user.save({session}); // Hashes the password and revokes prior sessions.
       }
     });
+    if(actor)for(const [id] of accounts)await require('./adminActivity').recordAdminActivity(actor,'Reset QA password','QA account',id);
     return {success:true,count:accounts.length,emails:accounts.map(row=>row[1])};
   });
 }
