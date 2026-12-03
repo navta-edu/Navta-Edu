@@ -232,6 +232,7 @@ test('registry import, tenant security and institution assessment lifecycle', {s
     for(const account of [studentA,otherFaculty])assert(!(await request(account,'/api/institutions/resources?kind=note')).body.resources.some(note=>note._id===draftNote));
     const invalid=new FormData();invalid.set('kind','note');invalid.set('title','Bad upload');invalid.set('classLevel','Class 11');invalid.set('file',new Blob(['<script>not pdf</script>'],{type:'application/pdf'}),'fake.pdf');assert.equal((await request(teacherA,'/api/institutions/resources','POST',invalid)).status,400);
     assert.equal((await request(teacherA,'/api/teacher/notes','POST',{})).status,409);
+    assert.equal((await request(owner,'/api/teacher/notes','POST',{},A.id)).status,409);
   });
   await t.test('lesson plans publish to matching students while drafts and other institutes remain private',async()=>{
     const payload={kind:'lesson',title:'Measurement Lesson',classLevel:'Class 11',section:'A',objectives:'Measure length accurately',activities:'Demonstration and practice',homework:'Repeat measurements',duration:40,status:'draft',plannedFor:new Date().toISOString()};
