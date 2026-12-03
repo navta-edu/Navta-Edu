@@ -55,7 +55,7 @@ export default function AdminActivityPanel() {
                   <td className="py-3 pr-4">{item.action}</td>
                   <td className="py-3 pr-4">
                     {item.resource}
-                    <span className="block text-xs text-slate-500">{item.resourceId}</span>
+                    <span className="block text-xs text-slate-500">{item.resourceId}</span>{item.details&&Object.keys(item.details).length>0&&<details className="mt-2"><summary>Change details</summary><pre className="max-w-md overflow-auto whitespace-pre-wrap text-xs">{JSON.stringify(item.details,null,2)}</pre></details>}
                   </td>
                 </tr>
               ))}
