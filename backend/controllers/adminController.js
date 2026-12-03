@@ -13,7 +13,7 @@ const AdminActivity = require('../models/AdminActivity');
 const { recordAdminActivity } = require('../services/adminActivity');
 
 const userRoleNames = ['admin', 'student', 'teacher', 'external_teacher'];
-const userFields = 'name email role isVerified createdAt avatar schoolName department stream address classLevel isProfileComplete';
+const userFields = 'name email role adminTier permissions assignedInstitutions institution memberId section isActive mustChangePassword emailVerifiedAt isVerified createdAt avatar schoolName department stream address classLevel isProfileComplete';
 
 function safeUser(user) {
   const fields = Object.fromEntries(userFields.split(' ').map((name) => [name, user[name]]));
@@ -68,7 +68,7 @@ exports.getUsers = async (req, res) => {
 
     const paging = pagination(req.query, total);
     const users = await User.find(query)
-      .select('name email role isVerified createdAt')
+      .select(userFields).populate('institution','name code')
       .sort({ createdAt: -1, _id: -1 })
       .skip((paging.page - 1) * paging.limit)
       .limit(paging.limit);
@@ -705,8 +705,8 @@ exports.setRewardArchived = (req, res) => setCatalogArchived(req, res, Reward, '
 exports.getDashboardStats = async (req, res) => {
   try {
     const [studentsCount, teachersCount, subjectsCount, rewardsCount, resultStats] = await Promise.all([
-      Student.countDocuments({ portalTestOwner: null }),
-      Teacher.countDocuments({ portalTestOwner: null }),
+      User.countDocuments({ role:'student', portalTestOwner: null }),
+      User.countDocuments({ role:{$in:['teacher','external_teacher']}, portalTestOwner: null }),
       Subject.countDocuments(),
       Reward.countDocuments(),
       Result.aggregate([
