@@ -1,6 +1,9 @@
 const mongoose = require('mongoose');
 
 const PYQSchema = new mongoose.Schema({
+  classLevel: {type:String,default:''},
+  section: {type:String,default:''},
+  privateFile: {name:String,size:Number,data:{type:Buffer,select:false}},
   subject: {
     type: mongoose.Schema.ObjectId,
     ref: 'Subject',
