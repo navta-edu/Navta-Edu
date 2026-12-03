@@ -38,6 +38,7 @@ exports.protect = async (req, res, next) => {
       const institution = await require('../models/Institution').findById(account.institution).lean();
       if (!institution || institution.status !== 'active') return res.status(403).json({ message: 'Institution access is suspended. Contact the Main Admin.' });
       req.institution = institution;
+      req.features = require('../services/institutionFeatures').effectiveFeatures(account,institution);
     }
     if (account.mustChangePassword && !/^\/api\/auth\/(me|change-password)(?:\?|$)/.test(req.originalUrl)) return res.status(403).json({ code: 'PASSWORD_CHANGE_REQUIRED', message: 'Set a new password before continuing.' });
     if (account.role === 'admin' && !access.isMain(account)) {
@@ -66,7 +67,7 @@ exports.protect = async (req, res, next) => {
       req.portalTest = { role, ownerId: account._id };
       req.user = testUser;
     }
-    const controlPlane = account.role === 'admin' && /^\/api\/(?:auth\/(?:me|change-password)|institutions\/(?:registry|subadmins|template|import))(?:\/|\?|$)/.test(req.originalUrl);
+    const controlPlane = account.role === 'admin' && /^\/api\/(?:auth\/(?:me|change-password)|institutions\/(?:registry|subadmins|template|import|access))(?:\/|\?|$)/.test(req.originalUrl);
     const context = access.contextFor(req.user, controlPlane ? undefined : req.get('X-Navta-Institution'));
     if (context.institution && /^\/api\/tocho(?:\/|$)/.test(req.originalUrl)) return res.status(403).json({ message: 'Tocho publishes to the shared NAVTA library. Select All institutions / NAVTA library before using book imports.' });
     if (context.institution && !req.institution) {
@@ -74,7 +75,7 @@ exports.protect = async (req, res, next) => {
       if (!institution || institution.status !== 'active') return res.status(403).json({ message: 'Institution access is unavailable.' });
       req.institution = institution;
     }
-    return access.storage.run(context, () => require('./sharedContentWrite')(req, res, next));
+    return access.storage.run(context, () => require('../services/institutionFeatures').enforceFeature(req,res,()=>require('./sharedContentWrite')(req, res, next)));
   } catch (error) {
     if (error.statusCode === 403) return res.status(403).json({ message: error.message });
     console.error('Unable to load authenticated account:', error.name);
@@ -84,6 +85,7 @@ exports.protect = async (req, res, next) => {
 
 exports.optionalProtect = (req, res, next) => req.get('Authorization') ? exports.protect(req, res, next) : access.storage.run({ institution: null }, next);
 exports.mainOnly = (req, res, next) => access.isMain(req.user) ? next() : res.status(403).json({ message: 'Only the Main Admin can perform this action.' });
+exports.authorizeLearner = (req,res,next) => req.user?.role === 'student' || require('../services/institutionFeatures').isFaculty(req.user) ? next() : res.status(403).json({message:'A student or enabled faculty learning account is required.'});
 
 // Grant access to specific roles
 exports.authorizeRoles = (...roles) => {
