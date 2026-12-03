@@ -67,7 +67,7 @@ exports.protect = async (req, res, next) => {
       req.portalTest = { role, ownerId: account._id };
       req.user = testUser;
     }
-    const controlPlane = account.role === 'admin' && /^\/api\/(?:auth\/(?:me|change-password)|institutions\/(?:registry|subadmins|template|import|access))(?:\/|\?|$)/.test(req.originalUrl);
+    const controlPlane = account.role === 'admin' && /^\/api\/(?:auth\/(?:me|profile|preferences|request-verification|verify-email|change-password)|institutions\/(?:registry|subadmins|template|import|access))(?:\/|\?|$)/.test(req.originalUrl);
     const context = access.contextFor(req.user, controlPlane ? undefined : req.get('X-Navta-Institution'));
     if (context.institution && /^\/api\/tocho(?:\/|$)/.test(req.originalUrl)) return res.status(403).json({ message: 'Tocho publishes to the shared NAVTA library. Select All institutions / NAVTA library before using book imports.' });
     if (context.institution && !req.institution) {
