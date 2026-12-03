@@ -38,6 +38,9 @@ before(async()=>{
   app.use('/api/content',require('../routes/contentRoutes'));
   app.use('/api/teacher',require('../routes/teacherRoutes'));
   app.use('/api/navta-test',require('../routes/navtaTestRoutes'));
+  app.use('/api/student',require('../routes/studentRoutes'));
+  app.use('/api/mistake-notebook',require('../routes/mistakeNotebookRoutes'));
+  app.use('/api/panic-mode',require('../routes/panicModeRoutes'));
   app.use((err,req,res,next)=>res.status(err.statusCode||500).json({message:err.message}));
   server=app.listen(0,'127.0.0.1');await new Promise(resolve=>server.once('listening',resolve));base='http://127.0.0.1:'+server.address().port;
   const book=new ExcelJS.Workbook();await book.xlsx.load(await workbook.template());
@@ -184,6 +187,88 @@ test('registry import, tenant security and institution assessment lifecycle', {s
     try{await assert.rejects(registry.importWorkbook(buffer,plan.fingerprint,owner.id),/Simulated/);}finally{Student.insertMany=insert;}
     assert.equal(await Institution.countDocuments({code:'ROLLBACK'}),0);assert.equal(await access.system(()=>User.countDocuments({email:'rollback@example.test'})),0);
     const result=await registry.importWorkbook(buffer,plan.fingerprint,owner.id);assert.equal(result.students,1);
+  });
+  await t.test('faculty identity keeps separate learning records and supports a complete NAVTA self-study test',async()=>{
+    const me=await request(teacherA,'/api/auth/me');assert.equal(me.status,200,JSON.stringify(me.body));assert(me.body.user.isFaculty);assert(me.body.learningProfile.isFacultyLearner);assert.equal(String(me.body.learningProfile.institution),A.id);
+    const fields={subject:'Physics',exam:'Boards',classLevel:'Class 11',chapter:'Units and Measurements',difficulty:'Easy',questionType:'mcq',options:['A','B','C','D'],correctAnswer:1,isActive:true,workflowStatus:'published'};
+    await access.system(()=>Question.insertMany(Array.from({length:10},(_,index)=>({...fields,question:'Faculty practice '+index}))));
+    const generated=await request(teacherA,'/api/navta-test/generate','POST',{subject:'Physics',exam:'Boards',classLevel:'Class 11',chapter:'Units and Measurements',difficulty:'Easy',questionType:'mcq',duration:10});
+    assert.equal(generated.status,200,JSON.stringify(generated.body));assert.equal(generated.body.test.questions.length,10);
+    const completed=await request(teacherA,'/api/navta-test/complete','POST',{attemptId:generated.body.test.attemptId,timeTaken:60,answers:generated.body.test.questions.map(q=>({questionId:String(q._id),selectedAnswer:1}))});
+    assert.equal(completed.status,201,JSON.stringify(completed.body));
+    assert.equal((await request(teacherA,'/api/student/analytics')).status,200);
+    assert.equal((await request(teacherA,'/api/mistake-notebook/stats')).status,200);
+    const roster=await request(teacherA,'/api/teacher/student-metrics');assert.equal(roster.status,200);assert(!JSON.stringify(roster.body).includes('Teacher A'));
+  });
+  await t.test('Main Admin role policies and member restrictions are enforced on every request',async()=>{
+    const f=require('../services/institutionFeatures'),faculty=[...f.defaults('faculty'),'chat'],student=[...f.defaults('student'),'chat'];
+    assert.equal((await request(teacherA,'/api/institutions/access/'+A.id,'PATCH',{faculty,student})).status,403);
+    assert.equal((await request(sub,'/api/institutions/access/'+A.id,'PATCH',{faculty,student})).status,403);
+    assert.equal((await request(owner,'/api/institutions/access/'+A.id,'PATCH',{faculty,student:['student-performance']})).status,400);
+    assert.equal((await request(owner,'/api/institutions/access/'+A.id,'PATCH',{faculty,student})).status,200);
+    assert((await request(teacherA,'/api/auth/me')).body.user.features.includes('chat'));
+    const accessMembers=await request(owner,'/api/institutions/access/'+A.id+'/members');assert.equal(accessMembers.status,200);assert(accessMembers.body.members.every(member=>Array.isArray(member.effectiveFeatures)&&member.effectiveFeatures.length>0));
+    assert.equal((await request(owner,'/api/institutions/access/'+A.id+'/members/'+studentB.id,'PATCH',{featureAccess:[]})).status,404);
+    assert.equal((await request(owner,'/api/institutions/access/'+A.id+'/members/'+studentA.id,'PATCH',{featureAccess:['practice']})).status,200);
+    assert.equal((await request(studentA,'/api/student/analytics')).status,403);
+    assert.equal((await request(studentA,'/api/institutions/chat')).status,403);
+    assert.equal((await request(studentA,'/api/institutions/access/'+A.id+'/members/'+studentA.id,'PATCH',{featureAccess:student})).status,403);
+    assert.equal((await request(owner,'/api/institutions/access/'+A.id+'/members/'+studentA.id,'PATCH',{featureAccess:null})).status,200);
+    assert.equal((await request(studentA,'/api/student/analytics')).status,200);
+  });
+  let privateNote,draftNote,wrongClass,otherFaculty;
+  await t.test('private faculty notes and attachments require institute, audience and publication access',async()=>{
+    wrongClass=await access.system(()=>User.create({name:'Other Class',email:'other.class@example.test',password:'SecureInitial123',role:'student',institution:A.id,memberId:'S2',classLevel:'Class 12',section:'A'}));
+    otherFaculty=await access.system(()=>User.create({name:'Other Faculty',email:'other.faculty@example.test',password:'SecureInitial123',role:'teacher',institution:A.id,memberId:'T2'}));
+    const file=new FormData();file.set('kind','note');file.set('title','Private faculty note');file.set('classLevel','Class 11');file.set('section','A');file.set('status','published');file.set('content','Institute study content');file.set('file',new Blob(['%PDF-1.4\nPRIVATE_ATTACHMENT_TEST\n%%EOF'],{type:'application/pdf'}),'faculty-note.pdf');
+    const created=await request(teacherA,'/api/institutions/resources','POST',file);assert.equal(created.status,201,JSON.stringify(created.body));privateNote=created.body.id;
+    const list=await request(studentA,'/api/institutions/resources?kind=note');assert.equal(list.status,200);assert(list.body.resources.some(note=>note._id===privateNote));assert(!JSON.stringify(list.body).includes('PRIVATE_ATTACHMENT_TEST'));assert(!JSON.stringify(list.body).includes('"data"'));
+    assert.equal((await request(studentA,'/api/institutions/resources/'+privateNote+'/file')).status,200);
+    for(const account of [studentB,teacherB,wrongClass])assert.equal((await request(account,'/api/institutions/resources/'+privateNote+'/file')).status,404);
+    assert.equal((await request(null,'/api/institutions/resources/'+privateNote+'/file')).status,401);
+    assert.equal((await request(studentA,'/api/institutions/resources','POST',{kind:'note',title:'HACK',classLevel:'Class 11',content:'No'})).status,403);
+    assert.equal((await request(teacherB,'/api/institutions/resources/'+privateNote,'PATCH',{title:'HACK',classLevel:'Class 11'})).status,404);
+    const draft=await request(teacherA,'/api/institutions/resources','POST',{kind:'note',title:'Private draft',classLevel:'Class 11',content:'Draft only',status:'draft'});assert.equal(draft.status,201);draftNote=draft.body.id;
+    for(const account of [studentA,otherFaculty])assert(!(await request(account,'/api/institutions/resources?kind=note')).body.resources.some(note=>note._id===draftNote));
+    const invalid=new FormData();invalid.set('kind','note');invalid.set('title','Bad upload');invalid.set('classLevel','Class 11');invalid.set('file',new Blob(['<script>not pdf</script>'],{type:'application/pdf'}),'fake.pdf');assert.equal((await request(teacherA,'/api/institutions/resources','POST',invalid)).status,400);
+    assert.equal((await request(teacherA,'/api/teacher/notes','POST',{})).status,409);
+  });
+  await t.test('lesson plans publish to matching students while drafts and other institutes remain private',async()=>{
+    const payload={kind:'lesson',title:'Measurement Lesson',classLevel:'Class 11',section:'A',objectives:'Measure length accurately',activities:'Demonstration and practice',homework:'Repeat measurements',duration:40,status:'draft',plannedFor:new Date().toISOString()};
+    const created=await request(teacherA,'/api/institutions/resources','POST',payload);assert.equal(created.status,201);const id=created.body.id;
+    assert(!(await request(studentA,'/api/institutions/resources?kind=lesson')).body.resources.some(r=>r._id===id));
+    assert.equal((await request(teacherA,'/api/institutions/resources/'+id,'PATCH',{...payload,status:'published'})).status,200);
+    assert((await request(studentA,'/api/institutions/resources?kind=lesson')).body.resources.some(r=>r._id===id));
+    for(const account of [wrongClass,studentB,teacherB])assert(!(await request(account,'/api/institutions/resources?kind=lesson')).body.resources.some(r=>r._id===id));
+    assert.equal((await request(otherFaculty,'/api/institutions/resources/'+id,'PATCH',{...payload,title:'HACK'})).status,403);
+  });
+  let directId,classId,messageId;
+  await t.test('direct and class chats reject foreign accounts, non-participants and wrong classes',async()=>{
+    assert.equal((await request(studentA,'/api/institutions/chat','POST',{kind:'direct',recipientId:teacherB.id})).status,404);
+    assert.equal((await request(studentA,'/api/institutions/chat','POST',{kind:'direct',recipientId:wrongClass.id})).status,404);
+    const direct=await request(studentA,'/api/institutions/chat','POST',{kind:'direct',recipientId:teacherA.id});assert.equal(direct.status,201,JSON.stringify(direct.body));directId=direct.body.conversation._id;
+    const sent=await request(teacherA,'/api/institutions/chat/'+directId+'/messages','POST',{body:'Private faculty reply',clientId:'local-message-0001'});assert.equal(sent.status,201);messageId=sent.body.id;
+    assert.equal((await request(teacherA,'/api/institutions/chat/'+directId+'/messages','POST',{body:'Private faculty reply',clientId:'local-message-0001'})).status,200);
+    assert.equal((await request(studentA,'/api/institutions/chat/'+directId+'/messages')).body.messages.length,1);
+    for(const account of [teacherB,studentB,wrongClass,otherFaculty])assert.equal((await request(account,'/api/institutions/chat/'+directId+'/messages')).status,account.institution.toString()===B.id?403:404);
+    const group=await request(teacherA,'/api/institutions/chat','POST',{kind:'class',title:'Physics Class',classLevel:'Class 11',section:'A'});assert.equal(group.status,201);classId=group.body.conversation._id;
+    assert.equal((await request(studentA,'/api/institutions/chat/'+classId+'/messages')).status,200);
+    assert.equal((await request(wrongClass,'/api/institutions/chat/'+classId+'/messages')).status,404);
+    assert.equal((await request(studentA,'/api/institutions/chat','POST',{kind:'class',title:'HACK',classLevel:'Class 11'})).status,403);
+  });
+  await t.test('chat reports are scoped, moderation is delegated, and permission revocation blocks access',async()=>{
+    const report=await request(studentA,'/api/institutions/chat/'+directId+'/reports','POST',{messageId,reason:'Review this test message'});assert.equal(report.status,201);
+    assert.equal((await request(teacherA,'/api/institutions/chat/reports')).status,403);
+    assert.equal((await request(sub,'/api/institutions/chat/reports','GET',undefined,A.id)).status,403);
+    const rootReports=await request(owner,'/api/institutions/chat/reports','GET',undefined,A.id);assert.equal(rootReports.status,200);assert.equal(rootReports.body.reports[0].message.body,'Private faculty reply');
+    assert.equal((await request(owner,'/api/institutions/chat/reports/'+report.body.id,'PATCH',{hideMessage:true},B.id)).status,404);
+    assert.equal((await request(owner,'/api/institutions/chat/reports/'+report.body.id,'PATCH',{hideMessage:true},A.id)).status,200);
+    assert.equal((await request(studentA,'/api/institutions/chat/'+directId+'/messages')).body.messages[0].body,'Message hidden by a moderator');
+    const f=require('../services/institutionFeatures');
+    await request(owner,'/api/institutions/access/'+A.id,'PATCH',{faculty:f.defaults('faculty').filter(id=>id!=='student-performance'),student:[...f.defaults('student'),'chat']});
+    assert.equal((await request(teacherA,'/api/institutions/performance')).status,403);assert.equal((await request(teacherA,'/api/teacher/student-metrics')).status,403);assert.equal((await request(teacherA,'/api/institutions/chat/'+directId+'/messages')).status,403);
+    await request(owner,'/api/institutions/access/'+A.id,'PATCH',{faculty:f.defaults('faculty'),student:f.defaults('student')});
+    assert.equal((await request(teacherA,'/api/institutions/performance')).status,200);
   });
   await t.test('deadline prevents answer changes, revoked grants and suspension block access',async()=>{
     await access.system(()=>Attempt.updateOne({_id:attemptId},{$set:{status:'in_progress',deadline:new Date(Date.now()-1000)}}));
