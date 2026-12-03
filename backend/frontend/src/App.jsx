@@ -103,6 +103,7 @@ const AdminNavtaTest = lazy(() =>
 );
 const ChapterRevisionManager = lazy(() => import('./pages/ChapterRevisionManager'));
 const InstitutionAdmin = lazy(() => import('./pages/InstitutionAdmin'));
+const AccountAction = lazy(() => import('./pages/AccountAction'));
 const InstitutionWorkspace = lazy(() => import('./pages/InstitutionWorkspace'));
 const Tocho = lazy(() => import('./pages/Tocho'));
 
@@ -397,6 +398,8 @@ export default function App() {
                 }
               />
 
+              <Route path="/forgot-password" element={<AccountAction />} />
+              <Route path="/account-action" element={<AccountAction />} />
               <Route
                 path="/signup"
                 element={
