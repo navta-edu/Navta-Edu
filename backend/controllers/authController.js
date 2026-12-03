@@ -34,6 +34,7 @@ const sendTokenResponse = async (user, statusCode, res) => {
       role: user.role,
       ...institutionAccess.accountFields(user, institution),
       isVerified: user.isVerified,
+      emailVerifiedAt: user.emailVerifiedAt,
       isProfileComplete: user.isProfileComplete,
       classLevel: user.classLevel || ''
     }
@@ -230,6 +231,7 @@ exports.getMe = async (req, res) => {
         role: user.role,
         ...institutionAccess.accountFields(user, institution),
         isVerified: user.isVerified,
+      emailVerifiedAt: user.emailVerifiedAt,
         isProfileComplete: user.isProfileComplete,
         classLevel: user.classLevel || ''
       },
@@ -264,57 +266,10 @@ exports.startPortalTest = async (req, res) => {
 };
 
 // @route POST /api/auth/verify-email
-exports.verifyEmail = async (req, res) => {
-  try {
-    const user = await User.findById(req.user.id);
-
-    if (!user) {
-      return res.status(404).json({
-        success: false,
-        message: 'User not found'
-      });
-    }
-
-    user.isVerified = true;
-    await user.save();
-
-    return res.status(200).json({
-      success: true,
-      message: 'Email verified successfully',
-      user
-    });
-  } catch (err) {
-    return res.status(500).json({
-      success: false,
-      message: err.message
-    });
-  }
-};
+exports.verifyEmail = async (req,res) => {try{return res.status(202).json({message:await require('../services/accountChallenges').request(req.user.email,'verify',req.ip)});}catch(e){return res.status(e.statusCode||503).json({message:e.statusCode?e.message:'Email delivery is temporarily unavailable.'});}};
 
 // @route POST /api/auth/forgot-password
-exports.forgotPassword = async (req, res) => {
-  try {
-    const { email } = req.body;
-    const user = await User.findOne({ email });
-
-    if (!user || user.portalTestOwner) {
-      return res.status(404).json({
-        success: false,
-        message: 'User with this email does not exist'
-      });
-    }
-
-    return res.status(200).json({
-      success: true,
-      message: 'Reset password link sent (simulated)'
-    });
-  } catch (err) {
-    return res.status(500).json({
-      success: false,
-      message: err.message
-    });
-  }
-};
+exports.forgotPassword = async (req,res) => {try{return res.status(202).json({message:await require('../services/accountChallenges').request(req.body?.email,'reset',req.ip)});}catch(e){return res.status(e.statusCode||503).json({message:e.statusCode?e.message:'Email delivery is temporarily unavailable.'});}};
 
 // @route POST /api/auth/google
 exports.googleAuth = async (req, res) => {
@@ -366,6 +321,7 @@ exports.googleAuth = async (req, res) => {
 
     if (user) {
       if (!user.googleId) user.googleId = googleId;
+      if (!user.emailVerifiedAt) user.emailVerifiedAt = new Date();
       if (picture && !user.avatar) user.avatar = picture;
 
       if (user.isActive === false) return res.status(403).json({ message: 'This account is suspended.' });
@@ -382,7 +338,8 @@ exports.googleAuth = async (req, res) => {
         avatar: picture || '',
         role: 'student',
         classLevel: classLevel || '',
-        isVerified: true
+        isVerified: true,
+        emailVerifiedAt: new Date()
       });
 
       await Student.create({

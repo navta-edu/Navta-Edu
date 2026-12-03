@@ -73,7 +73,7 @@ function tenantPlugin(schema, { shared = false } = {}) {
 
 function subAdminPermission(method, url) {
   const path = url.split('?')[0];
-  if (/^\/api\/auth\/(me|complete-profile|change-password|verify-email)$/.test(path)) return true;
+  if (/^\/api\/auth\/(me|profile|preferences|complete-profile|change-password|verify-email|request-verification)$/.test(path)) return true;
   if (/^\/api\/institutions(?:\/|$)/.test(path)) return true; // each institution endpoint applies its own permission
   if (/^\/api\/content\//.test(path) || /^\/api\/curriculum/.test(path) && method === 'GET') return true;
   if (/^\/api\/admin\/dashboard-stats$/.test(path)) return 'reports.view';

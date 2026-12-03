@@ -1,3 +1,4 @@
+import UpcomingActivities from '../components/UpcomingActivities';
 import React, {
   useEffect,
   useMemo,
@@ -53,23 +54,7 @@ import {
 // FALLBACK DATA
 // =====================================================
 
-const UPCOMING = [
-  {
-    title: 'Chemistry Quiz',
-    subtitle: 'Organic Chemistry',
-    time: 'Today, 6:00 PM'
-  },
-  {
-    title: 'Physics Test',
-    subtitle: 'Mechanics',
-    time: 'Tomorrow, 5:00 PM'
-  },
-  {
-    title: 'Maths Practice',
-    subtitle: 'Trigonometry',
-    time: 'Next session'
-  }
-];
+
 
 const SUBJECT_PROGRESS = [
   {
@@ -942,126 +927,7 @@ export default function StudentDashboard() {
               UPCOMING
           ================================================= */}
 
-          <DashboardPanel
-            title="Upcoming"
-            subtitle="Your next activities"
-            className="h-full"
-          >
-            <div
-              className="
-                mt-3
-                space-y-2
-              "
-            >
-              {UPCOMING.map(
-                (
-                  item,
-                  index
-                ) => (
-                  <div
-                    key={`${item.title}-${item.time}`}
-                    className="
-                      group
-                      flex
-                      items-center
-                      gap-3
-                      rounded-2xl
-                      border
-                      border-transparent
-                      p-3
-                      transition
-                      hover:border-slate-200
-                      hover:bg-slate-50/80
-
-                      dark:hover:border-slate-800
-                      dark:hover:bg-white/[0.02]
-                    "
-                  >
-                    <div
-                      className="
-                        flex
-                        h-10
-                        w-10
-                        shrink-0
-                        items-center
-                        justify-center
-                        rounded-xl
-                        bg-violet-100
-
-                        dark:bg-violet-500/10
-                      "
-                    >
-                      <CalendarDays
-                        className="
-                          h-5
-                          w-5
-                          text-violet-600
-
-                          dark:text-violet-400
-                        "
-                      />
-                    </div>
-
-                    <div
-                      className="
-                        min-w-0
-                        flex-1
-                      "
-                    >
-                      <p
-                        className="
-                          text-[9px]
-                          text-slate-400
-
-                          dark:text-slate-500
-                        "
-                      >
-                        {item.time}
-                      </p>
-
-                      <p
-                        className="
-                          truncate
-                          text-sm
-                          font-bold
-                          text-slate-900
-
-                          dark:text-white
-                        "
-                      >
-                        {item.title}
-                      </p>
-
-                      <p
-                        className="
-                          truncate
-                          text-xs
-                          text-slate-500
-
-                          dark:text-slate-500
-                        "
-                      >
-                        {item.subtitle}
-                      </p>
-                    </div>
-
-                    <ChevronRight
-                      className="
-                        h-4
-                        w-4
-                        text-slate-400
-                        transition
-                        group-hover:text-sky-500
-
-                        dark:text-slate-600
-                        dark:group-hover:text-sky-400
-                      "
-                    />
-                  </div>
-                )
-              )}
-            </div>
-          </DashboardPanel>
+          <UpcomingActivities />
 
         </section>
 

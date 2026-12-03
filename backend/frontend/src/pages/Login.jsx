@@ -199,7 +199,7 @@ export default function Login() {
           <div>
             <div className="flex justify-between items-center mb-2">
               <label className="block text-xs font-bold text-slate-400 dark:text-slate-500 uppercase tracking-wider">Password</label>
-              <Link to="#" className="text-xs font-semibold text-primary-500 hover:text-primary-600 dark:hover:text-primary-400">Forgot Password?</Link>
+              <Link to="/forgot-password" className="text-xs font-semibold text-primary-500 hover:text-primary-600 dark:hover:text-primary-400">Forgot Password?</Link>
             </div>
             <div className="relative">
               <Lock className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4.5 h-4.5 text-slate-400" />

@@ -140,9 +140,9 @@ export default function Sidebar() {
 
   const teacherLinks = [
     { to: '/teacher', label: 'Overview', icon: LayoutDashboard },
-    { to: '/notes', label: 'Manage Notes', icon: BookOpen },
-    { to: '/pyqs', label: 'Manage PYQs', icon: FileText },
-    { to: '/assessments', label: 'Manage Quizzes', icon: ClipboardCheck },
+    { to: '/notes', label: 'Study Notes', icon: BookOpen },
+    { to: '/pyqs', label: 'PYQ Library', icon: FileText },
+    { to: '/assessments', label: 'Practice Quizzes', icon: ClipboardCheck },
     { to: '/teacher/question-paper-builder', label: 'Paper Builder', icon: FilePlus2 },
     { to: '/settings', label: 'Settings', icon: Settings },
   ];

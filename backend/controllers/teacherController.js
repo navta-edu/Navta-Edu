@@ -2963,14 +2963,10 @@ exports.getQuestionBank = async (req, res) => {
                 conditions
             };
 
-    const questions =
-      await NavtaQuestion.find(
-        mongoFilter
-      )
-        .sort({
-          createdAt: -1
-        })
-        .lean();
+    if(req.query.responseFormat){const extra=require('../services/navtaQuestionBankService').buildQuestionBankFilter({responseFormat:req.query.responseFormat});mongoFilter.$and=[...(mongoFilter.$and||[]),...extra.$and];}
+    const size=Math.min(50,Math.max(1,parseInt(req.query.limit,10)||25)),page=Math.max(1,parseInt(req.query.page,10)||1);
+    const total=await NavtaQuestion.countDocuments(mongoFilter);
+    const questions=await NavtaQuestion.find(mongoFilter).sort({createdAt:-1,_id:-1}).skip((page-1)*size).limit(size).lean();
 
     const formattedQuestions =
       questions.map(
@@ -3119,7 +3115,7 @@ exports.getQuestionBank = async (req, res) => {
       questions:
         formattedQuestions,
 
-      chapters
+      chapters,total,page,pages:Math.ceil(total/size)
     });
 
   } catch (error) {

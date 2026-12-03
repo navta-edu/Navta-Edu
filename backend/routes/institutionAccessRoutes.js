@@ -17,9 +17,10 @@ router.patch('/:institutionId',wrap(async(req,res)=>{
   if(!features.validFeatures(faculty,'faculty')||!features.validFeatures(student,'student'))return res.status(400).json({message:'Choose valid features for each role.'});
   const institution=await Institution.findById(req.params.institutionId);
   if(!institution)return res.status(404).json({message:'Institution not found.'});
+  const previous=JSON.parse(JSON.stringify(institution.featurePolicy||{}));
   institution.featurePolicy={faculty:[...new Set(faculty)],student:[...new Set(student)]};
   await institution.save();
-  await require('../services/adminActivity').recordAdminActivity(req.user,'Updated','Institution feature policy',institution._id);
+  await require('../services/adminActivity').recordAdminActivity(req.user,'Updated','Institution feature policy',institution._id,{featureAccess:{before:previous,after:institution.featurePolicy}});
   res.json({success:true});
 }));
 router.get('/:institutionId/members',wrap(async(req,res)=>{
@@ -38,9 +39,10 @@ router.patch('/:institutionId/members/:id',wrap(async(req,res)=>{
   const user=await access.system(()=>User.findOne({_id:req.params.id,institution:institution._id,role:{$in:['student','teacher','external_teacher']}}));
   if(!user)return res.status(404).json({message:'Member not found.'});
   if(req.body.featureAccess!==null&&!features.validFeatures(req.body.featureAccess,features.featureRole(user)))return res.status(400).json({message:'Select valid features, or inherit the role defaults.'});
+  const previous=user.featureAccess||null;
   user.featureAccess=req.body.featureAccess===null?undefined:[...new Set(req.body.featureAccess)];
   await access.system(()=>user.save());
-  await require('../services/adminActivity').recordAdminActivity(req.user,'Updated','Institution member feature access',user._id);
+  await require('../services/adminActivity').recordAdminActivity(req.user,'Updated','Institution member feature access',user._id,{featureAccess:{before:previous,after:user.featureAccess||null}});
   res.json({success:true,effectiveFeatures:features.effectiveFeatures(user,institution)});
 }));
 module.exports=router;

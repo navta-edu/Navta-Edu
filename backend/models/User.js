@@ -3,6 +3,7 @@ const mongoose = require('mongoose');
 const bcrypt = require('bcryptjs');
 
 const UserSchema = new mongoose.Schema({
+  emailVerifiedAt: { type: Date, default: null },
   adminTier: { type: String, enum: ['main', 'sub'], default: 'sub' },
   permissions: { type: [String], enum: require('../services/institutionAccess').PERMISSIONS, default: [] },
   assignedInstitutions: [{ type: mongoose.Schema.Types.ObjectId, ref: 'Institution' }],

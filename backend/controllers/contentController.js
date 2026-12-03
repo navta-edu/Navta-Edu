@@ -141,14 +141,13 @@ exports.getSubjects = async (req, res) => {
   try {
     const subjects =
       await Subject.find({})
-        .sort({
-          name: 1
-        });
+        .sort({name:1,_id:1}).lean();
+    const canonical=require('../services/subjectCatalog').group(subjects);
 
     return res.status(200).json({
       success: true,
-      count: subjects.length,
-      data: subjects
+      count: canonical.length,
+      data: canonical
     });
 
   } catch (err) {
@@ -256,7 +255,7 @@ exports.getChapters = async (req, res) => {
     // -------------------------------------------------
 
     const chapterQuery = {
-      subject: subject._id
+      subject: {$in:await require('../services/subjectCatalog').ids(subject._id)}
     };
 
     const className =
@@ -474,8 +473,7 @@ exports.getNotes = async (req, res) => {
 
       if (subject) {
         const chapterQuery = {
-          subject:
-            subject._id,
+          subject: {$in:await require('../services/subjectCatalog').ids(subject._id)},
 
           title:
             new RegExp(
@@ -529,10 +527,8 @@ exports.getNotes = async (req, res) => {
     // 4. Build STRICT Study Note filter
     // -------------------------------------------------
 
-    const noteQuery = {
-      chapter:
-        chapter._id
-    };
+    const related=await Chapter.find({subject:{$in:await require('../services/subjectCatalog').ids(chapter.subject)},title:chapter.title,classLevel:chapter.classLevel||{$in:['',null]},examination:chapter.examination||{$in:['',null]}}).select('_id').lean();
+    const noteQuery={chapter:{$in:[chapter._id,...related.map(row=>row._id)]}};
 
     // This is the critical filter that keeps Boards,
     // JEE and NEET PDFs in their own preparation section.
@@ -551,20 +547,6 @@ exports.getNotes = async (req, res) => {
         requestedClassName;
     }
 
-    if (
-      requestedSubjectName &&
-      Note.schema.path(
-        'subjectName'
-      )
-    ) {
-      noteQuery.subjectName =
-        new RegExp(
-          `^${escapeRegex(
-            requestedSubjectName
-          )}$`,
-          'i'
-        );
-    }
 
     if (
       requestedChapterName &&
@@ -676,7 +658,7 @@ exports.getPYQs = async (req, res) => {
 
     const pyqs =
       await PYQ.find({
-        subject: subjectId,
+        subject: {$in:await require('../services/subjectCatalog').ids(subjectId)},
         archivedAt: null
       })
         .populate(
@@ -734,8 +716,7 @@ exports.getTests = async (req, res) => {
     }
 
     const query = {
-      subject:
-        subjectId
+      subject: {$in:await require('../services/subjectCatalog').ids(subjectId)}
     };
 
     if (

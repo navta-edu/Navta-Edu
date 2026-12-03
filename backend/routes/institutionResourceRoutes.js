@@ -53,6 +53,7 @@ router.post('/',(req,res,next)=>{
   if(!writer(req,'note')&&!writer(req,'lesson'))return res.status(403).json({message:'Your administrator has not enabled resource creation.'});next();
 },parseUpload,wrap(async(req,res)=>{
   const kind=kindOf(req.body.kind);if(!kind||!writer(req,kind))throw fail(403,'This resource type is not enabled for your account.');
+  req.body.classLevel=await require('../services/institutionDirectory').validateClass(req.body.classLevel);req.body.section=require('../services/institutionDirectory').sectionName(req.body.section||'');
   const data=content(req.body,kind),file=attachment(req.file);
   if(kind==='note'&&!data.content&&!file)throw fail(400,'Add note content or an attachment.');
   const resource=await Resource.create({...data,kind,attachment:file,createdBy:req.user.id});
@@ -63,6 +64,7 @@ router.patch('/:id',(req,res,next)=>{
 },parseUpload,wrap(async(req,res)=>{
   const resource=await Resource.findById(req.params.id);if(!resource)throw fail(404,'Resource not found.');
   if(!writer(req,resource.kind)||req.user.role!=='admin'&&String(resource.createdBy)!==req.user.id)throw fail(403,'Only the author or an allowed administrator can edit this resource.');
+  req.body.classLevel=await require('../services/institutionDirectory').validateClass(req.body.classLevel);req.body.section=require('../services/institutionDirectory').sectionName(req.body.section||'');
   Object.assign(resource,content(req.body,resource.kind));
   if(req.file)resource.attachment=attachment(req.file);else if(req.body.removeAttachment==='true')resource.attachment=undefined;
   if(resource.kind==='note'&&!resource.content&&!resource.attachment?.size)throw fail(400,'Keep note content or an attachment.');

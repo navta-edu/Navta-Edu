@@ -36,10 +36,10 @@ export default function Home() {
     : '/signup';
 
   const stats = [
-    { value: '15K+', label: 'Active Learners' },
-    { value: '250+', label: 'Learning Resources' },
-    { value: '500K+', label: 'Questions Practised' },
-    { value: '98%', label: 'Goal Completion' }
+    { value: 'Class 11–12', label: 'School learning' },
+    { value: 'NEET · JEE', label: 'Exam practice' },
+    { value: 'Boards', label: 'Written-answer practice' },
+    { value: 'One workspace', label: 'Notes, tests and progress' }
   ];
 
   const features = [

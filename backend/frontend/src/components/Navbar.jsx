@@ -149,6 +149,7 @@ export default function Navbar() {
           <div className="flex md:hidden items-center gap-2">
             <ThemeToggle />
             <button
+              aria-label={mobileMenuOpen?'Close navigation menu':'Open navigation menu'} aria-expanded={mobileMenuOpen} aria-controls="mobile-navigation"
               onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
               className="p-2 rounded-xl bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-600 dark:text-slate-300"
             >
@@ -160,7 +161,7 @@ export default function Navbar() {
 
       {/* Mobile Menu Drawer */}
       {mobileMenuOpen && (
-        <div className="navta-scroll-area md:hidden max-h-[calc(100vh-4rem)] overflow-y-auto border-t border-slate-100 dark:border-slate-800 bg-white dark:bg-slate-950 p-4 space-y-3">
+        <div id="mobile-navigation" className="navta-scroll-area md:hidden max-h-[calc(100vh-4rem)] overflow-y-auto border-t border-slate-100 dark:border-slate-800 bg-white dark:bg-slate-950 p-4 space-y-3">
           <Link
             to="/"
             onClick={() => setMobileMenuOpen(false)}

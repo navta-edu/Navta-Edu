@@ -11,7 +11,8 @@ export function canUseAdminTool(user, tool) {
   return !!mapping[tool.id] && can(user,mapping[tool.id]);
 }
 export function selectedInstitution() { return sessionStorage.getItem('navta-institution') || ''; }
-export function selectInstitution(id) {
+export function selectInstitution(id, openWorkspace = false, query = '') {
+  if(document.querySelector('[data-unsaved="true"]')&&!window.confirm('Leave this unfinished form and change institution?'))return;
   if (id) sessionStorage.setItem('navta-institution',id); else sessionStorage.removeItem('navta-institution');
-  window.location.replace('/admin/institutions');
+  window.location.replace(openWorkspace?'/admin/institutions'+query:window.location.pathname+window.location.search+window.location.hash);
 }

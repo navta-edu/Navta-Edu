@@ -45,7 +45,7 @@ router.post('/registry', mainOnly, wrap(async (req,res) => {
   const code = text(req.body.code,32).toUpperCase(), name = text(req.body.name,160);
   if (!/^[A-Z0-9][A-Z0-9_-]{1,31}$/.test(code) || !name) throw fail(400,'Enter a name and a unique institution code (2–32 letters, digits, dash or underscore).');
   const institution = await Institution.create({ code, name, city: text(req.body.city,120), address: text(req.body.address,500), contactEmail: text(req.body.contactEmail,254), phone: text(req.body.phone,40), createdBy: req.user.id });
-  res.status(201).json({ institution });
+  await require('../services/adminActivity').recordAdminActivity(req.user,'Registered','Institution',institution._id); res.status(201).json({ institution });
 }));
 router.patch('/registry/:id', mainOnly, wrap(async (req,res) => {
   const institution = await Institution.findById(objectId(req.params.id));
@@ -53,7 +53,7 @@ router.patch('/registry/:id', mainOnly, wrap(async (req,res) => {
   if (req.body.status && !['active','suspended'].includes(req.body.status)) throw fail(400,'Invalid institution status.');
   for (const key of ['name','city','address','contactEmail','phone']) if (req.body[key] !== undefined) institution[key] = text(req.body[key], key === 'name' ? 160 : key === 'city' ? 120 : key === 'phone' ? 40 : key === 'contactEmail' ? 254 : 500);
   if (req.body.status) institution.status = req.body.status;
-  await institution.save(); res.json({ institution });
+  await institution.save(); await require('../services/adminActivity').recordAdminActivity(req.user,'Updated registry','Institution',institution._id,{status:institution.status}); res.json({ institution });
 }));
 router.get('/template', mainOnly, wrap(async (req,res) => { res.type('application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'); res.attachment('NAVTA-Institution-Registry.xlsx'); res.send(Buffer.from(await require('../services/institutionWorkbook').template())); }));
 router.post('/import/preview', mainOnly, workbookUpload, wrap(async (req,res) => {
@@ -70,29 +70,47 @@ router.post('/subadmins', mainOnly, wrap(async (req,res) => {
   const { password } = req.body;
   if (typeof password !== 'string' || password.length < 12 || Buffer.byteLength(password) > 72) throw fail(400,'Use an initial password of 12–72 characters.');
   const user = await access.system(() => User.create({ name: text(req.body.name,160), email: text(req.body.email,254).toLowerCase(), password, role:'admin', adminTier:'sub', permissions:[], assignedInstitutions:[], isProfileComplete:true, isVerified:true, mustChangePassword:true }));
+  await require('../services/adminActivity').recordAdminActivity(req.user,'Created','Sub-admin',user._id);
   res.status(201).json({ id:user.id, message:'Sub-admin created with no module or institution access. Grant access below.' });
 }));
+router.patch('/subadmins/:id/password',mainOnly,wrap(async(req,res)=>{
+    const password=req.body?.password;if(typeof password!=='string'||password.length<12||Buffer.byteLength(password)>72)throw fail(400,'Use an initial password of 12–72 characters.');
+    const user=await access.system(()=>User.findOne({_id:objectId(req.params.id),role:'admin',adminTier:'sub',portalTestOwner:null}));if(!user)throw fail(404,'Sub-admin not found.');
+    user.password=password;user.mustChangePassword=true;await access.system(()=>user.save());await require('../services/adminActivity').recordAdminActivity(req.user,'Reset initial password','Sub-admin',user._id);res.json({success:true});
+  }));
 router.patch('/subadmins/:id', mainOnly, wrap(async (req,res) => {
   const { permissions, assignedInstitutions, isActive } = req.body;
   if (!Array.isArray(permissions) || permissions.some(p => !access.PERMISSIONS.includes(p)) || !Array.isArray(assignedInstitutions) || assignedInstitutions.length > 100 || assignedInstitutions.some(id => !mongoose.isValidObjectId(id))) throw fail(400,'Select valid module permissions and institutions.');
   if (await Institution.countDocuments({ _id: { $in: assignedInstitutions } }) !== new Set(assignedInstitutions).size) throw fail(400,'An assigned institution does not exist.');
   const user = await access.system(() => User.findOne({ _id: objectId(req.params.id), role:'admin', adminTier:{ $ne:'main' }, portalTestOwner:null }));
   if (!user) throw fail(404,'Sub-admin not found.');
+  const accessBefore={permissions:user.permissions,assignedInstitutions:user.assignedInstitutions,isActive:user.isActive};
   user.permissions=[...new Set(permissions)]; user.assignedInstitutions=[...new Set(assignedInstitutions)];
   if (typeof isActive === 'boolean') user.isActive=isActive;
-  await access.system(() => user.save()); res.json({ success:true });
+  await access.system(() => user.save()); await require('../services/adminActivity').recordAdminActivity(req.user,'Updated access','Sub-admin',user._id,{permissions:{before:accessBefore.permissions,after:user.permissions},assignedInstitutions:{before:accessBefore.assignedInstitutions,after:user.assignedInstitutions},isActive:{before:accessBefore.isActive,after:user.isActive}}); res.json({ success:true });
 }));
 
 // Main Admin maintenance for the seven fixed, synthetic QA identities only.
 // The normal member and first-login password policies remain unchanged.
 router.post('/testing-accounts/password', mainOnly, wrap(async (req,res) => {
   if (!req.body || Object.keys(req.body).some(key=>key!=='password')) throw fail(400,'Supply only the QA password.');
-  res.json(await require('../services/qaAccountPasswords').reset(req.body.password));
+  res.json(await require('../services/qaAccountPasswords').reset(req.body.password,req.user));
 }));
 router.use('/access',require('./institutionAccessRoutes'));
 router.use(requireInstitution);
 router.use('/resources',require('./institutionResourceRoutes'));
+router.use('/authoring',require('./institutionAuthoringRoutes'));
 router.use('/chat',require('./institutionChatRoutes'));
+router.get('/upcoming',wrap(async(req,res)=>{
+    const features=require('../services/institutionFeatures');const activities=[];
+    if(req.user.role==='student'&&features.hasFeature(req,'assigned-tests')){
+      const tests=await Assessment.find({status:'published',closesAt:{$gt:new Date()},...grading.studentAudience(req.user)}).select('title opensAt closesAt').sort({opensAt:1}).limit(10).lean();
+      const attempts=await Attempt.find({user:req.user.id,assessment:{$in:tests.map(t=>t._id)},status:{$ne:'in_progress'}}).select('assessment').lean();const completed=new Set(attempts.map(a=>String(a.assessment)));
+      activities.push(...tests.filter(t=>!completed.has(String(t._id))).map(t=>({id:String(t._id),title:t.title,type:'Test',startsAt:t.opensAt,tool:'tests'})));
+    }
+    if(features.hasFeature(req,'lesson-plans')){const filter={kind:'lesson',status:'published',plannedFor:{$gte:new Date()}};if(req.user.role==='student')Object.assign(filter,{classLevel:req.user.classLevel,$or:[{section:''},{section:req.user.section||''}]});const lessons=await require('../models/InstitutionResource').find(filter).select('title plannedFor').sort({plannedFor:1}).limit(5).lean();activities.push(...lessons.map(l=>({id:String(l._id),title:l.title,type:'Lesson',startsAt:l.plannedFor,tool:'lessons'})));}
+    res.json({activities:activities.sort((a,b)=>+new Date(a.startsAt)-+new Date(b.startsAt)).slice(0,5)});
+  }));
 router.get('/workspace', wrap(async (req,res) => {
   const teacher = staff(req,'reports.view');
   const audience = req.user.role === 'student' ? { $and:[{ $or:[{classLevel:''},{classLevel:req.user.classLevel}] }, { $or:[{section:''},{section:req.user.section || ''}] }] } : {};
@@ -101,26 +119,37 @@ router.get('/workspace', wrap(async (req,res) => {
   const stats = teacher ? { students: await User.countDocuments({ role:'student', isActive:{ $ne:false } }), teachers:await User.countDocuments({ role: { $in:['teacher','external_teacher'] }, isActive:{ $ne:false } }), tests:await Assessment.countDocuments({ status:'published' }) } : {};
   res.json({ institution:{_id:req.institution._id,name:req.institution.name,code:req.institution.code}, announcements, stats,features:req.features||[],isFaculty:require('../services/institutionFeatures').isFaculty(req.user) });
 }));
+router.get('/directory-options',wrap(async(req,res)=>res.json(await require('../services/institutionDirectory').options())));
 router.get('/members', (req,res,next) => staff(req,'reports.view') || access.hasPermission(req.user,'members.manage') ? next() : res.status(403).json({message:'Member access has not been granted.'}), wrap(async (req,res) => {
   const {page,size}=paging(req), filter={ role: { $in:['student','teacher','external_teacher'] }, portalTestOwner:null };
-  const [members,total]=await Promise.all([User.find(filter).select('name email role memberId classLevel section isActive mustChangePassword').sort({ role:1,name:1,_id:1 }).skip((page-1)*size).limit(size).lean(),User.countDocuments(filter)]);
+  if(typeof req.query.search==='string'&&req.query.search.trim()){const escaped=require('../services/institutionDirectory').escapeSearch(req.query.search.trim().slice(0,120));filter.$or=['name','email','memberId'].map(key=>({[key]:new RegExp(escaped,'i')}));}
+  if(req.query.role==='student')filter.role='student';else if(req.query.role==='faculty')filter.role={$in:['teacher','external_teacher']};
+  if(req.query.classLevel)filter.classLevel=req.query.classLevel;if(req.query.section)filter.section=req.query.section;
+  if(req.query.status==='suspended')filter.isActive=false;else if(req.query.status==='active')filter.isActive={$ne:false};else if(req.query.status==='initial')filter.mustChangePassword=true;
+  const sort=['name','classLevel','memberId','role'].includes(req.query.sort)?req.query.sort:'role';
+  const [members,total]=await Promise.all([User.find(filter).select('name email role memberId classLevel section isActive mustChangePassword featureAccess').sort({[sort]:1,name:1,_id:1}).skip((page-1)*size).limit(size).lean(),User.countDocuments(filter)]);
   res.json({ members,total,page,pages:Math.ceil(total/size), canManage:access.hasPermission(req.user,'members.manage') });
 }));
 router.patch('/members/:id', requirePermission('members.manage'), wrap(async (req,res) => {
   const user=await User.findOne({ _id:objectId(req.params.id), role: { $in:['student','teacher','external_teacher'] } });
   if (!user) throw fail(404,'Member not found.');
+  const memberBefore={name:user.name,classLevel:user.classLevel,section:user.section,isActive:user.isActive};
   if (typeof req.body.isActive === 'boolean') user.isActive=req.body.isActive;
-  for (const key of ['name','classLevel','section']) if (req.body[key] !== undefined) user[key]=text(req.body[key], key==='name'?160:key==='section'?30:40);
+  if(req.body.name!==undefined)user.name=text(req.body.name,160);
+  if(req.body.classLevel!==undefined)user.classLevel=user.role==='student'?await require('../services/institutionDirectory').validateClass(req.body.classLevel):text(req.body.classLevel,40);
+  if(req.body.section!==undefined)user.section=require('../services/institutionDirectory').sectionName(req.body.section);
   if(!user.name || user.role==='student' && !user.classLevel)throw fail(400,'A member needs a name, and students need a class.');
   if (req.body.password !== undefined) {
     if (typeof req.body.password !== 'string' || req.body.password.length < 12 || Buffer.byteLength(req.body.password)>72) throw fail(400,'Initial password must be 12–72 characters.');
     user.password=req.body.password;user.mustChangePassword=true;
   }
-  await user.save(); res.json({success:true});
+  await user.save(); await require('../services/adminActivity').recordAdminActivity(req.user,req.body.password!==undefined?'Updated member and reset password':'Updated','Institution member',user._id,Object.fromEntries(Object.keys(memberBefore).map(key=>[key,{before:memberBefore[key],after:user[key]}]))); res.json({success:true});
 }));
 router.get('/performance', requireStaff('reports.view'), wrap(async (req,res) => {
   const {page,size}=paging(req), filter={role:'student',portalTestOwner:null};
   if (req.query.classLevel) filter.classLevel=text(req.query.classLevel,40);
+  if(req.query.section)filter.section=text(req.query.section,30);
+  if(typeof req.query.search==='string'&&req.query.search.trim()){const pattern=new RegExp(require('../services/institutionDirectory').escapeSearch(req.query.search.trim().slice(0,120)),'i');filter.$or=['name','email','memberId'].map(key=>({[key]:pattern}));}
   const students=await User.find(filter).select('name email memberId classLevel section').sort({name:1,_id:1}).skip((page-1)*size).limit(size).lean();
   const [institutionResults,practiceResults,total]=await Promise.all([Attempt.find({ user:{$in:students.map(s=>s._id)},status:{$ne:'in_progress'} }).select('user score totalMarks status assessment submittedAt').lean(),require('../models/Result').find({user:{$in:students.map(s=>s._id)}}).select('user percentage score createdAt').lean(),User.countDocuments(filter)]);
   res.json({ students: students.map(student=>{ const tests=institutionResults.filter(r=>String(r.user)===String(student._id)), practices=practiceResults.filter(r=>String(r.user)===String(student._id)); const graded=tests.filter(r=>r.status==='graded'); return {...student,tests:tests.length,pendingReview:tests.length-graded.length,average:graded.length ? Math.round(graded.reduce((sum,r)=>sum+100*r.score/r.totalMarks,0)/graded.length):null,practiceTests:practices.length}; }), total,page,pages:Math.ceil(total/size) });
@@ -128,7 +157,7 @@ router.get('/performance', requireStaff('reports.view'), wrap(async (req,res) =>
 router.post('/announcements', requireStaff('announcements.manage'), wrap(async (req,res) => {
   const title=text(req.body.title,180),message=text(req.body.message,5000);
   if (!title || !message) throw fail(400,'Enter an announcement title and message.');
-  const announcement=await Announcement.create({title,message,classLevel:text(req.body.classLevel,40),section:text(req.body.section,30),createdBy:req.user.id});res.status(201).json({announcement});
+  const announcement=await Announcement.create({title,message,classLevel:req.body.classLevel?await require('../services/institutionDirectory').validateClass(req.body.classLevel):'',section:require('../services/institutionDirectory').sectionName(req.body.section||''),createdBy:req.user.id});res.status(201).json({announcement});
 }));
 router.delete('/announcements/:id', requireStaff('announcements.manage'), wrap(async (req,res) => {
   const filter={_id:objectId(req.params.id)};if(req.user.role!=='admin')filter.createdBy=req.user.id;
@@ -148,7 +177,7 @@ router.get('/tests', wrap(async (req,res) => {
   res.json({tests:tests.map(t=>({...t,attempt:attempts.find(a=>String(a.assessment)===String(t._id))||null})),total,page,pages:Math.ceil(total/size),serverTime:new Date()});
 }));
 router.post('/tests', requireStaff('tests.manage'), wrap(async (req,res) => {
-  const {questionIds,marks}=req.body, title=text(req.body.title,180),classLevel=text(req.body.classLevel,40),duration=Number(req.body.duration),opensAt=new Date(req.body.opensAt),closesAt=new Date(req.body.closesAt);
+  const {questionIds,marks}=req.body, title=text(req.body.title,180),classLevel=await require('../services/institutionDirectory').validateClass(req.body.classLevel),duration=Number(req.body.duration),opensAt=new Date(req.body.opensAt),closesAt=new Date(req.body.closesAt);
   if(!title||!classLevel||!Number.isInteger(duration)||duration<1||duration>300||!Number.isFinite(+opensAt)||!Number.isFinite(+closesAt)||closesAt<=opensAt||closesAt<=new Date()||closesAt-opensAt>90*86400000)throw fail(400,'Enter a title, class, duration (1–300 minutes), and a valid test window of up to 90 days.');
   if(!Array.isArray(questionIds)||!questionIds.length||questionIds.length>100||new Set(questionIds).size!==questionIds.length)throw fail(400,'Choose 1–100 unique bank questions.');
   questionIds.forEach(objectId);

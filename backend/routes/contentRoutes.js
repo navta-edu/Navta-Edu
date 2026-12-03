@@ -26,6 +26,8 @@ const chapterConfig = require(
 );
 
 const Subject = require("../models/Subject");
+require('../models/PreparationMethod');
+require('../models/CurriculumClass');
 const Chapter = require("../models/Chapter");
 
 const router =
@@ -110,7 +112,7 @@ router.get(
         displayName: subject.name === 'Maths' ? 'Mathematics' : subject.name,
         legacy: false
       }));
-      const subjects = [...byName.values()].sort((a, b) => String(a.name).localeCompare(String(b.name)));
+      const subjects = require('../services/subjectCatalog').group([...staticNames.map((name,index)=>({_id:'navta-subject-'+index,name,legacy:true})),...databaseSubjects]);
       return res.status(200).json({ success: true, count: subjects.length, data: subjects, subjects });
     } catch (error) {
       console.error('NAVTA subject list error:', error);
@@ -156,11 +158,12 @@ router.get(
       let databaseSubject = null;
       if (subjectInput) {
         if (/^[a-f\d]{24}$/i.test(subjectInput)) databaseSubject = await Subject.findById(subjectInput).lean();
+        if (!databaseSubject) {const ids=await require('../services/subjectCatalog').ids(subjectInput);if(ids.length)databaseSubject=await Subject.findById(ids[0]).lean();}
         if (!databaseSubject) databaseSubject = await Subject.findOne({ name: { $regex: `^${subjectInput.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}$`, $options: 'i' } }).lean();
       }
 
       const dbQuery = {};
-      if (databaseSubject) dbQuery.subject = databaseSubject._id;
+      if (databaseSubject) dbQuery.subject = {$in:await require('../services/subjectCatalog').ids(databaseSubject._id)};
       else if (subjectInput) {
         // Legacy static subjects are still served from chapterConfig; a custom subject with no DB match has no DB chapters.
         dbQuery.subject = { $exists: false };
@@ -175,7 +178,7 @@ router.get(
 
       let staticChapters = [];
       try {
-        staticChapters = chapterConfig.getStructuredChapters(subjectInput && databaseSubject ? databaseSubject.name : subjectInput, classLevel) || [];
+        staticChapters = chapterConfig.getStructuredChapters(require('../services/subjectCatalog').name(subjectInput && databaseSubject ? databaseSubject.name : subjectInput), classLevel) || [];
       } catch (_) {
         staticChapters = [];
       }
@@ -189,7 +192,7 @@ router.get(
           id: item?._id || item?.id || `${source}-${index}-${String(title).toLowerCase().replace(/[^a-z0-9]+/g, '-')}`,
           title: String(title).trim(),
           name: String(title).trim(),
-          subject: item?.subject?.name || item?.subject || databaseSubject?.name || subjectInput || '',
+          subject: require('../services/subjectCatalog').name(item?.subject?.name || item?.subject || databaseSubject?.name || subjectInput || ''),
           classLevel: item?.classLevel || classLevel || '',
           examination: item?.examination || examination || '',
           source
