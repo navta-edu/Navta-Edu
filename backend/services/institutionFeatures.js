@@ -43,10 +43,10 @@ function requiredFeature(method, originalUrl) {
   return null;
 }
 function enforceFeature(req,res,next) {
+  if (req.institution && req.method === 'POST' && /^\/api\/teacher\/notes(?:\?|$)/.test(req.originalUrl)) return res.status(409).json({message:'Use Faculty Notes in your institute workspace for private, authenticated uploads.'});
   if (!req.user.institution || req.user.role === 'admin') return next();
   const needed = requiredFeature(req.method,req.originalUrl);
   if (needed && !(Array.isArray(needed)?needed.some(key=>hasFeature(req,key)):hasFeature(req,needed))) return res.status(403).json({code:'FEATURE_DISABLED',message:'Your administrator has not enabled this feature for your account.'});
-  if (req.method === 'POST' && /^\/api\/teacher\/notes(?:\?|$)/.test(req.originalUrl)) return res.status(409).json({message:'Use Faculty Notes in your institute workspace for private, authenticated uploads.'});
   next();
 }
 module.exports = { catalog, isFaculty, featureRole, defaults, validFeatures, effectiveFeatures, hasFeature, staffCan, enforceFeature };
