@@ -1,3 +1,4 @@
+import {hasFeature,isFaculty,learnerFeatureForPath} from '../utils/memberFeatures';
 import { canUseAdminTool } from '../utils/institutionAccess';
 import { ADMIN_TOOLS, ADMIN_GROUPS, activeAdminTool } from '../utils/adminNavigation';
 import React, { useEffect, useState } from 'react';
@@ -158,13 +159,17 @@ export default function Sidebar() {
   const adminLinks = ADMIN_TOOLS.filter(tool => canUseAdminTool(user,tool)).map(tool => ({ ...tool, to: tool.to.split('#')[0], hash: tool.to.includes('#') ? '#' + tool.to.split('#')[1] : undefined }));
 
   if(user.institution){ const institutionLink={to:'/institution',label:'My Institution',icon:BookOpen}; studentLinks.splice(1,0,institutionLink); teacherLinks.splice(1,0,institutionLink); externalTeacherLinks.splice(1,0,institutionLink); }
-  const links = user.role === 'admin'
+  if(isFaculty(user)){
+    const selfStudy=[{to:'/dashboard',label:'Self-study Overview',icon:LayoutDashboard},{to:'/navta-test',label:'NAVTA Practice',icon:ClipboardCheck},{to:'/analytics',label:'My Analytics',icon:BarChart3},{to:'/mistake-notebook',label:'Mistake Notebook',icon:BookOpen},{to:'/panic-mode',label:'Panic Mode',icon:ClipboardCheck},{to:'/streak',label:'My Streak',icon:Trophy},{to:'/rewards',label:'Rewards',icon:Trophy}];
+    teacherLinks.splice(2,0,...selfStudy);externalTeacherLinks.splice(2,0,...selfStudy);
+  }
+  const links = (user.role === 'admin'
     ? adminLinks
     : user.role === 'teacher'
       ? teacherLinks
       : user.role === 'external_teacher'
         ? externalTeacherLinks
-        : studentLinks;
+        : studentLinks).filter(link=>!user.institution||!learnerFeatureForPath(link.to)||learnerFeatureForPath(link.to).some(id=>hasFeature(user,id)));
 
   const isLinkActive = (link) => {
     if (user.role === 'admin' && link.id === 'stats') return location.pathname === '/admin' && ['', '#stats'].includes(location.hash);
@@ -210,7 +215,7 @@ export default function Sidebar() {
         {(!collapsed || user.role === 'admin') && (
           <div className="navta-sidebar-brand-copy">
             <span className="navta-sidebar-brand-name">NAVTA</span>
-            <span className="navta-sidebar-brand-caption">{user.role === 'admin' ? (user.isMainAdmin ? 'MAIN ADMIN' : 'SUB-ADMIN') : 'LEARNING SPACE'}</span>
+            <span className="navta-sidebar-brand-caption">{user.role === 'admin' ? (user.isMainAdmin ? 'MAIN ADMIN' : 'SUB-ADMIN') : (isFaculty(user)?'INSTITUTE FACULTY':'LEARNING SPACE')}</span>
           </div>
         )}
         <button

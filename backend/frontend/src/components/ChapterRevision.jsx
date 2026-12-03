@@ -1,3 +1,5 @@
+import {useAuth} from '../context/AuthContext';
+import {hasFeature} from '../utils/memberFeatures';
 import { useEffect, useState } from 'react';
 import { getAuthenticatedHeaders } from '../utils/portalTest';
 
@@ -9,7 +11,7 @@ export async function revisionApi(path, options = {}) {
   if (!response.ok) throw new Error(data.message || 'Chapter revision could not be loaded.');
   return data;
 }
-export default function ChapterRevision({ subject, classLevel, exam, chapter, editable = false }) {
+function ChapterRevisionContent({ subject, classLevel, exam, chapter, editable = false }) {
   const [resource, setResource] = useState(null);
   const [cards, setCards] = useState([]);
   const [flowcharts, setFlowcharts] = useState([]);
@@ -67,3 +69,5 @@ export default function ChapterRevision({ subject, classLevel, exam, chapter, ed
     {flowcharts.length>0 && <div className="space-y-5 border-t pt-4"><h3 className="font-bold">{editable?'Student preview — flowcharts':'Flowcharts'}</h3>{flowcharts.map((flow,i)=><div key={i}><h4 className="mb-3 font-semibold">{flow.title}</h4><ol className="mx-auto max-w-xl">{flow.steps.map((step,n)=><li key={n} className="text-center">{n>0 && <span aria-hidden="true" className="block py-1 text-xl text-primary-600">↓</span>}<div className="whitespace-pre-wrap rounded-xl border border-primary-300 bg-primary-50 p-3 text-slate-900"><span className="sr-only">Step {n+1}. </span>{step}</div></li>)}</ol></div>)}</div>}
   </section>;
 }
+
+export default function ChapterRevision(props){const {user}=useAuth();return hasFeature(user,'revision')?<ChapterRevisionContent {...props}/>:null;}
