@@ -1380,7 +1380,7 @@ exports.getResultDetail = async (
     if (
       result.user.toString() !==
         req.user.id &&
-      (req.user.role === 'student' || req.portalTest)
+      (req.user.role === 'student' || req.portalTest || require('../services/institutionFeatures').isFaculty(req.user) && !require('../services/institutionFeatures').hasFeature(req,'student-performance'))
     ) {
       return res.status(403).json({
         success: false,
