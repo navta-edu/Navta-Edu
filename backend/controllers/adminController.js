@@ -33,14 +33,15 @@ function pagination(query, total) {
 exports.getUsers = async (req, res) => {
   try {
     const { role, search, page, limit } = req.query;
+    const memberScope=require('../services/institutionAccess').isMain(req.user)?{}:{role:{$in:['student','teacher','external_teacher']}};
     if ([role, search, page, limit].every((value) => value === undefined)) {
-      const users = await User.find({ portalTestOwner: null }).select(userFields).sort({ createdAt: -1, _id: -1 });
+      const users = await User.find({ portalTestOwner: null,...memberScope }).select(userFields).sort({ createdAt: -1, _id: -1 });
       return res.status(200).json({ success: true, count: users.length, data: users });
     }
 
     const searchText = typeof search === 'string' ? search.trim().slice(0, 120) : '';
     const escapedSearch = searchText.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-    const searchQuery = { portalTestOwner: null };
+    const searchQuery = { portalTestOwner: null,...memberScope };
     if (escapedSearch) {
       searchQuery.$or = [
         { name: { $regex: escapedSearch, $options: 'i' } },
@@ -50,6 +51,7 @@ exports.getUsers = async (req, res) => {
     const query = { ...searchQuery };
 
     if (role && role !== 'all') {
+      if(role==='admin'&&!require('../services/institutionAccess').isMain(req.user))return res.status(403).json({message:'Admin accounts are managed by the Main Admin.'});
       if (!userRoleNames.includes(role)) {
         return res.status(400).json({ success: false, message: 'Select a valid account type.' });
       }
@@ -100,6 +102,7 @@ exports.createUser = async (req, res) => {
   try {
     if (req.body.role === 'admin') return res.status(400).json({ message: 'Create sub-admins from Institution Registry → Sub-admin Access.' });
     const { name, email, password, role } = req.body;
+    if(!['student','teacher','external_teacher'].includes(role))return res.status(400).json({message:'Choose a student or faculty role.'});
     const userExists = await User.findOne({ email });
     if (userExists) {
       return res.status(400).json({ success: false, message: 'User already exists' });
@@ -136,6 +139,8 @@ exports.updateUser = async (req, res) => {
       return res.status(404).json({ success: false, message: 'User not found' });
     }
 
+    if(!require('../services/institutionAccess').isMain(req.user)&&(user.role==='admin'||req.body.role==='admin'||Object.keys(req.body).some(key=>!['name','role','isVerified','schoolName','department','stream','address'].includes(key))))return res.status(403).json({message:'Only the Main Admin can manage admin accounts or permissions.'});
+    if(role&&!['student','teacher','external_teacher','admin'].includes(role))return res.status(400).json({message:'Choose a valid role.'});
     if (user.adminTier === 'main' && req.body.role && req.body.role !== 'admin' || user.institution && req.body.role && req.body.role !== user.role) return res.status(403).json({ message: 'This account role is managed by the institution registry and Main Admin.' });
     if (name) user.name = name;
     if (schoolName !== undefined) user.schoolName = schoolName;
@@ -204,7 +209,7 @@ exports.deleteUser = async (req, res) => {
       return res.status(404).json({ success: false, message: 'User not found' });
     }
 
-    if (user.adminTier === 'main') return res.status(403).json({ message: 'The Main Admin account cannot be deleted.' });
+    if (user.adminTier === 'main'||user.role==='admin'&&!require('../services/institutionAccess').isMain(req.user)) return res.status(403).json({ message: 'Only the Main Admin can manage admin accounts.' });
     // Remove profiles first
     await Student.deleteOne({ user: user._id });
     await Teacher.deleteOne({ user: user._id });
