@@ -265,6 +265,7 @@ export default function AdminDashboard() {
   const [uName, setUName] = useState('');
   const [uEmail, setUEmail] = useState('');
   const [uPassword, setUPassword] = useState('');
+  const [userCreateOpen, setUserCreateOpen] = useState(false);
   const [uRole, setURole] = useState('student');
   const [userRoleFilter, setUserRoleFilter] = useState('all');
 
@@ -2352,14 +2353,14 @@ const fetchData = async () => {
 
         <div className="space-y-6">
 
-          <details className="admin-form-disclosure"><summary>Create a user</summary>
-          <Card
+          <details className="admin-form-disclosure" data-unsaved={!!uName||!!uEmail||!!uPassword} onToggle={event=>setUserCreateOpen(event.currentTarget.open)}><summary>Create a user</summary>
+          {userCreateOpen&&<Card
             title="Add New User"
             subtitle="Create a student or teacher account"
           >
 
             <form
-              data-unsaved={!!uName||!!uEmail||!!uPassword} onSubmit={handleAddUser}
+              autoComplete="off" onSubmit={handleAddUser}
               className="space-y-4 mt-4 max-w-xl"
             >
 
@@ -2367,11 +2368,14 @@ const fetchData = async () => {
 
                 <div>
 
-                  <label className={labelClass}>
+                  <label htmlFor="create-user-name" className={labelClass}>
                     Name
                   </label>
 
                   <input
+                    id="create-user-name"
+                    name="new-user-name"
+                    autoComplete="name"
                     type="text"
                     required
                     value={uName}
@@ -2386,11 +2390,14 @@ const fetchData = async () => {
 
                 <div>
 
-                  <label className={labelClass}>
+                  <label htmlFor="create-user-email" className={labelClass}>
                     Email
                   </label>
 
                   <input
+                    id="create-user-email"
+                    name="new-user-email"
+                    autoComplete="off"
                     type="email"
                     required
                     value={uEmail}
@@ -2409,11 +2416,14 @@ const fetchData = async () => {
 
                 <div>
 
-                  <label className={labelClass}>
+                  <label htmlFor="create-user-password" className={labelClass}>
                     Password
                   </label>
 
                   <input
+                    id="create-user-password"
+                    name="new-user-password"
+                    autoComplete="new-password"
                     type="password"
                     required
                     value={uPassword}
@@ -2468,7 +2478,7 @@ const fetchData = async () => {
 
             </form>
 
-          </Card>
+          </Card>}
           </details>
 
 
