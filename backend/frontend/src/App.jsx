@@ -11,6 +11,7 @@ import {
   BrowserRouter as Router,
   Routes,
   Route,
+  Link,
   Navigate,
   Outlet
 } from 'react-router-dom';
@@ -97,6 +98,12 @@ const QuestionPaperBuilder = lazy(() =>
 const AdminDashboard = lazy(() =>
   import('./pages/AdminDashboard')
 );
+const SubAdminOverview = lazy(() => import('./pages/SubAdminOverview'));
+
+function AdminHome(){
+  const {user}=useAuth(),location=useLocation();
+  return !user.isMainAdmin&&['','#stats'].includes(location.hash)?<SubAdminOverview/>:<AdminDashboard/>;
+}
 
 const AdminNavtaTest = lazy(() =>
   import('./pages/AdminNavtaTest')
@@ -270,7 +277,7 @@ function DashboardLayout() {
         >
           {user.role === 'admin' && <AdminWorkspaceBar />}
           <PortalTestBanner />
-          {user.role==='admin' && location.pathname.startsWith('/admin') && !canUseAdminTool(user,activeAdminTool(location.pathname,location.hash)) ? <p role="alert">The Main Admin has not granted access to this tool. Use Institution Registry for your assigned workspace.</p> : user.role==='admin' && !user.isMainAdmin && location.pathname==='/admin' && !location.hash ? <Navigate to="/admin/institutions" replace/> : <MemberFeatureGate><Outlet /></MemberFeatureGate>}
+          {user.role==='admin' && location.pathname.startsWith('/admin') && !canUseAdminTool(user,activeAdminTool(location.pathname,location.hash)) ? <p role="alert">The Main Admin has not granted access to this tool. <Link to="/admin">Return to Overview</Link>.</p> : <MemberFeatureGate><Outlet /></MemberFeatureGate>}
         </main>
       </div>
 
@@ -584,7 +591,7 @@ export default function App() {
                 <Route
                   path="/admin"
                   element={
-                    <AdminDashboard />
+                    <AdminHome />
                   }
                 />
 
@@ -595,6 +602,7 @@ export default function App() {
                   }
                 />
                 <Route path="/admin/institutions" element={<InstitutionAdmin />} />
+                <Route path="/admin/team" element={<InstitutionAdmin teamOnly />} />
                 <Route path="/admin/chapter-revision" element={<ChapterRevisionManager />} />
                 <Route path="/admin/tocho" element={<Tocho />} />
 
