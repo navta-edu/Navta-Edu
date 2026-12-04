@@ -8,6 +8,7 @@ module.exports = async (req,res,next) => {
   const names={'navta-test/questions':'NavtaQuestion','admin/notes':'Note','admin/chapters':'Chapter','admin/pyqs':'PYQ','admin/questions':'Question','teacher/questions':'Question'};
   try {
     const scope=current();
+    if(scope.system)return next();
     if(scope.institutions)return res.status(403).json({message:'Select an institution before editing content.'});
     const Model=require('../models/'+names[match[1]]);
     if(!await Model.exists({_id:match[2],institution:scope.institution||null}))return res.status(404).json({message:'Editable institution content not found.'});
