@@ -222,6 +222,11 @@ app.use(
   "/api/navta-test",
   navtaTestRoutes
 );
+app.use('/api/learning-ops',require('./routes/learningOperationsRoutes'));
+app.use('/api/papers',require('./routes/paperDraftRoutes'));
+app.use('/api/guardian-admin',require('./routes/guardianRoutes').admin);
+app.use('/api/guardian',require('./routes/guardianRoutes').portal);
+app.use('/api/quality',require('./routes/qualityRoutes'));
 app.use("/api/institutions", require("./routes/institutionRoutes"));
 app.use("/api/chapter-revision", require("./routes/chapterRevisionRoutes"));
 app.use("/api/tocho", tochoRoutes.admin);
