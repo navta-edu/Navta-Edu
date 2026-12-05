@@ -77,6 +77,7 @@ export default function Login() {
     if (user.role === 'admin') navigate('/admin');
     else if (user.role === 'teacher') navigate('/teacher');
     else if (user.role === 'external_teacher') navigate('/external-teacher');
+    else if (user.role === 'parent') navigate('/guardian');
     else navigate('/dashboard');
   }, [navigate]);
 
