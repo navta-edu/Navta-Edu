@@ -1,4 +1,5 @@
 import {hasFeature,isFaculty,learnerFeatureForPath} from './utils/memberFeatures';
+import {dashboardPath} from './utils/dashboardPath';
 import InitialPasswordGate from './components/InitialPasswordGate';
 import { canUseAdminTool } from './utils/institutionAccess';
 import { activeAdminTool } from './utils/adminNavigation';
@@ -154,6 +155,12 @@ const SettingsPage = lazy(() =>
 // =====================================================
 // PUBLIC LAYOUT
 // =====================================================
+
+function DefaultEntry({children}) {
+  const {user,loading}=useAuth();
+  if(loading)return <RouteLoader />;
+  return user?<Navigate to={dashboardPath(user)} replace />:children;
+}
 
 function PublicLayout() {
   return (
@@ -392,7 +399,7 @@ export default function App() {
               <Route
                 path="/"
                 element={
-                  <Home />
+                  <DefaultEntry><Home /></DefaultEntry>
                 }
               />
 
@@ -406,7 +413,7 @@ export default function App() {
               <Route
                 path="/login"
                 element={
-                  <Login />
+                  <DefaultEntry><Login /></DefaultEntry>
                 }
               />
 
@@ -415,7 +422,7 @@ export default function App() {
               <Route
                 path="/signup"
                 element={
-                  <Signup />
+                  <DefaultEntry><Signup /></DefaultEntry>
                 }
               />
 
