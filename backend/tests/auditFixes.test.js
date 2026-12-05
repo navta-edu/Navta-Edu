@@ -98,6 +98,31 @@ test('audited account, directory, faculty and library workflows',{skip:!enabled}
       const first=await request(faculty,'/teacher/question-bank?page=1&limit=10'),second=await request(faculty,'/teacher/question-bank?page=2&limit=10');assert.equal(first.status,200);assert.equal(first.data.questions.length,10);assert(first.data.total>=30);assert.equal(new Set([...first.data.questions,...second.data.questions].map(q=>q._id)).size,20);
       assert.equal((await request(limited,'/teacher/question-bank?page=1')).status,403);
     });
+    await t.test('NAVTA team admins work by module without institution assignment and cannot manage admins',async()=>{
+      const team=await access.system(()=>User.create({name:'Team Admin',email:'team@example.test',password:'OriginalPassword9876',role:'admin',permissions:['members.manage','content.manage','questions.manage','tests.manage','reports.view']}));
+      const empty=await access.system(()=>User.create({name:'No Work',email:'empty@example.test',password:'OriginalPassword9876',role:'admin'}));
+      assert.equal(access.contextFor(team).system,true);
+      const registry=await request(team,'/admin/users?role=all');assert.equal(registry.status,200);assert(registry.data.data.some(u=>u._id===foreign.id));assert(registry.data.data.every(u=>u.role!=='admin'));
+      for(const target of [owner,team,sub]){
+        assert.equal((await request(team,'/admin/users/'+target.id,{method:'PUT',body:{name:'Changed'}})).status,403);
+        assert.equal((await request(team,'/admin/users/'+target.id,{method:'DELETE'})).status,403);
+      }
+      assert.equal((await request(team,'/admin/users/'+student.id,{method:'PUT',body:{role:'admin'}})).status,403);
+      assert.equal((await request(team,'/admin/users/'+student.id,{method:'PUT',body:{permissions:access.PERMISSIONS}})).status,403);
+      assert.equal((await request(team,'/institutions/subadmins/'+team.id,{method:'PATCH',body:{permissions:access.PERMISSIONS,assignedInstitutions:[]}})).status,403);
+      assert.equal((await request(team,'/admin/questions')).status,200);
+      assert.equal((await request(team,'/teacher/question-bank?limit=5')).status,200);
+      assert.equal((await request(team,'/admin/dashboard-stats')).status,200);
+      assert.equal((await request(empty,'/admin/users?role=all')).status,403);
+      assert.equal((await request(empty,'/admin/dashboard-stats')).status,403);
+      assert.equal((await request(empty,'/content/subjects')).status,403);
+      assert.equal((await request(empty,'/institutions/workspace',{scope:A.id})).status,403);
+      assert.equal((await request(team,'/admin/users/'+student.id,{method:'PUT',body:{name:'Team Managed Student'}})).status,200);
+      const limitedTeam=await access.system(()=>User.create({name:'Questions Only',email:'questions-only@example.test',password:'OriginalPassword9876',role:'admin',permissions:['questions.manage']}));
+      assert.equal((await request(limitedTeam,'/admin/questions')).status,200);
+      for(const route of ['/admin/users?role=all','/admin/dashboard-stats','/teacher/question-bank','/content/chapters/'+new mongoose.Types.ObjectId()+'/notes'])assert.equal((await request(limitedTeam,route)).status,403);
+      await access.system(()=>User.deleteMany({_id:{$in:[team._id,empty._id,limitedTeam._id]}}));
+    });
     await t.test('Main-only sub-admin recovery revokes sessions without changing grants',async()=>{
       const old=await token(sub),grants=[...sub.permissions];assert.equal((await request(sub,'/institutions/subadmins/'+sub.id+'/password',{method:'PATCH',body:{password:'ReplacementPassword9876'}})).status,403);
       assert.equal((await request(owner,'/institutions/subadmins/'+sub.id+'/password',{method:'PATCH',body:{password:'ReplacementPassword9876'}})).status,200);
