@@ -15,6 +15,7 @@ function contextFor(user, selected) {
   if (isMain(user)) return selected ? { institution: selected, userId: user.id } : { system: true, userId: user.id };
   if (user.role === 'admin') {
     const ids = (user.assignedInstitutions || []).map(String);
+    if(!ids.length){if(selected&&!user.permissions?.length)throw denied('The Main Admin has not assigned work modules.');return selected?{institution:selected,userId:user.id}:{system:true,userId:user.id};}
     if (selected && !ids.includes(selected)) throw denied('You do not have access to this institution.');
     return selected ? { institution: selected, userId: user.id } : { institutions: ids, userId: user.id };
   }
@@ -71,15 +72,27 @@ function tenantPlugin(schema, { shared = false } = {}) {
   schema.pre('estimatedDocumentCount', function () { if (!current().system) throw denied('Use a scoped record count.'); });
 }
 
-function subAdminPermission(method, url) {
+function subAdminPermission(method, url, user) {
   const path = url.split('?')[0];
+  const platform=user?.role==='admin'&&!isMain(user)&&!user.assignedInstitutions?.length;
   if (/^\/api\/auth\/(me|profile|preferences|complete-profile|change-password|verify-email|request-verification)$/.test(path)) return true;
   if (/^\/api\/institutions(?:\/|$)/.test(path)) return true; // each institution endpoint applies its own permission
-  if (/^\/api\/content\//.test(path) || /^\/api\/curriculum/.test(path) && method === 'GET') return true;
+  if (/^\/api\/content\//.test(path)) {
+    if(!platform)return true;
+    if(/\/notes(?:\/|$)|\/pyqs(?:\/|$)|\/book-notes(?:\/|$)/.test(path))return 'content.manage';
+    if(/\/tests(?:\/|$)/.test(path))return 'tests.manage';
+    return ['content.manage','questions.manage','tests.manage'].find(permission=>user.permissions?.includes(permission))||'content.manage';
+  }
+  if(/^\/api\/curriculum/.test(path)&&method==='GET')return true;
+  if(platform&&/^\/api\/curriculum(?:\/|$)/.test(path))return 'content.manage';
+  if(platform&&/^\/api\/admin\/(users|students)(?:\/|$)/.test(path))return 'members.manage';
+  if(platform&&/^\/api\/admin\/subjects(?:\/|$)/.test(path))return 'content.manage';
   if (/^\/api\/admin\/dashboard-stats$/.test(path)) return 'reports.view';
   if (/^\/api\/admin\/(users|students|activity|subjects|rewards)(?:\/|$)/.test(path) || /^\/api\/tocho(?:\/|$)/.test(path)) return false;
   if (/scoring/.test(path)) return method === 'GET' ? 'questions.manage' : false;
   if (/^\/api\/teacher\/question-bank/.test(path)) return 'tests.manage';
+  if(platform&&method==='GET'&&/^\/api\/navta-test\/(subjects|chapters)(?:\/|$)/.test(path))return user.permissions?.includes('questions.manage')?'questions.manage':'tests.manage';
+  if(platform&&/^\/api\/admin\/quizzes(?:\/|$)/.test(path))return 'tests.manage';
   if (/^\/api\/navta-test\//.test(path) || /^\/api\/teacher\/(question|bank)/.test(path)) return 'questions.manage';
   if (/student-metrics/.test(path)) return 'reports.view';
   if (/^\/api\/teacher\/tests/.test(path)) return 'tests.manage';
