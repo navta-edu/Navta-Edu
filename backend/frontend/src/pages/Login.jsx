@@ -2,6 +2,7 @@ import React, { useState, useEffect, useRef, useCallback } from 'react';
 import { useNavigate, Link } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import { curriculumAPI } from '../utils/api';
+import {dashboardPath} from '../utils/dashboardPath';
 import Card from '../components/Card';
 import Button from '../components/Button';
 import { Mail, Lock, AlertCircle } from 'lucide-react';
@@ -74,11 +75,7 @@ export default function Login() {
       navigate('/onboarding');
       return;
     }
-    if (user.role === 'admin') navigate('/admin');
-    else if (user.role === 'teacher') navigate('/teacher');
-    else if (user.role === 'external_teacher') navigate('/external-teacher');
-    else if (user.role === 'parent') navigate('/guardian');
-    else navigate('/dashboard');
+    navigate(dashboardPath(user), {replace:true});
   }, [navigate]);
 
   useEffect(() => {
