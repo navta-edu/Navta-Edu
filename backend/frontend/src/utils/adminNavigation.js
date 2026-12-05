@@ -1,7 +1,7 @@
 import {
   LayoutDashboard, UsersRound, Library, Layers3, FolderTree, NotebookPen,
   Workflow, BookOpenCheck, Target, ScanLine, FilePlus2, Archive,
-  ListChecks, Database, Gift, Activity, Settings,
+  ListChecks, Database, Gift, Activity, Settings, ShieldCheck,
 } from 'lucide-react';
 
 export const ADMIN_GROUPS = [
@@ -25,6 +25,10 @@ export const ADMIN_TOOLS = [
   { id: 'curriculum', label: 'Classes & Exams', to: '/admin#curriculum', icon: Layers3, group: 'curriculum', description: 'Set class, preparation and subject mappings', keywords: 'curriculum setup preparation methods' },
   { id: 'chapter', label: 'Chapter Setup', to: '/admin#chapter', icon: FolderTree, group: 'curriculum', description: 'Add chapters to the correct subject and class', keywords: 'add create chapter' },
   { id: 'institutions', label: 'Institution Registry', to: '/admin/institutions', icon: UsersRound, group: 'management', description: 'Private Excel registry, sub-admin access and institution workspaces', keywords: 'school teachers students permissions institution import excel' },
+  { id: 'team', label: 'Team Access', to: '/admin/team', icon: UsersRound, group: 'management', description: 'Delegate NAVTA admin work and module permissions', keywords: 'sub admin staff permissions access team' },
+  { id: 'reports', label: 'Student Performance', to: '/admin/institutions?tab=registry&tool=performance', icon: Activity, group: 'management', description: 'Choose an institute to review student progress', keywords: 'reports results grades' },
+  { id: 'announcements', label: 'Announcements', to: '/admin/institutions?tab=registry&tool=announcements', icon: Activity, group: 'management', description: 'Choose the audience for an institute update', keywords: 'announce notice message' },
+  { id: 'moderation', label: 'Chat Reports', to: '/admin/institutions?tab=registry&tool=moderation', icon: ShieldCheck, group: 'management', description: 'Choose an institute to review chat reports', keywords: 'chat moderation safety' },
   { id: 'users', label: 'Users & Roles', to: '/admin#users', icon: UsersRound, group: 'management', description: 'Create and manage students, educators and admins', keywords: 'user audit registry teacher people' },
   { id: 'reward', label: 'Rewards', to: '/admin#reward', icon: Gift, group: 'management', description: 'Manage reward items and availability', keywords: 'reward store shop catalog coins' },
   { id: 'activity', label: 'Activity Log', to: '/admin#activity', icon: Activity, group: 'management', description: 'Review recent administrative changes', keywords: 'history audit logs' },

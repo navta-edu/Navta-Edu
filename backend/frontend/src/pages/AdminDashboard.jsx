@@ -2515,7 +2515,7 @@ const fetchData = async () => {
 
             <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 mt-5 mb-6">
 
-              {userRoleTabs.map((roleTab) => {
+              {userRoleTabs.filter(tab=>user.isMainAdmin||tab.id!=='admin').map((roleTab) => {
 
                 const Icon = roleTab.icon;
                 const active = userRoleFilter === roleTab.id;
@@ -2673,7 +2673,7 @@ const fetchData = async () => {
                         <td className="py-4 pr-4">
                           <span className="inline-flex items-center px-2.5 py-1 rounded-lg bg-slate-100 dark:bg-slate-900 text-xs font-bold text-slate-600 dark:text-slate-300 capitalize">
                             {u.role==='admin'?(u.adminTier==='main'?'Main Admin':'Sub-admin'):u.role==='teacher'||u.role==='external_teacher'?'Faculty':'Student'}
-                            <small className="block">{u.institution?.name||(u.role==='admin'&&u.adminTier!=='main'?'Assigned institutes: '+(u.assignedInstitutions?.length||0):'NAVTA platform')} {u.classLevel} {u.section}</small>
+                            <small className="block">{u.institution?.name||(u.role==='admin'&&u.adminTier!=='main'?'NAVTA team · '+(u.permissions?.length||0)+' modules':'NAVTA platform')} {u.classLevel} {u.section}</small>
                             <small className="block">{u.isActive===false?'Suspended':u.mustChangePassword?'Initial password':'Active'}</small>
                           </span>
                         </td>
@@ -2700,7 +2700,7 @@ const fetchData = async () => {
                         </td>
 
                         <td className="py-4 text-right">
-                          {u.institution?._id&&<button className="mr-2 text-xs underline" onClick={()=>selectInstitution(u.institution._id,true,'?memberSearch='+encodeURIComponent(u.email))}>Manage member</button>}{u.role==='admin'&&u.adminTier!=='main'&&<Link className="mr-2 text-xs underline" to="/admin/institutions?tab=admins">Manage access</Link>}{u.adminTier==='main'?<span className="text-xs">Protected Main Admin</span>:<><button type="button" title="Delete user" aria-label={'Delete '+u.name} onClick={()=>handleDeleteUser(u._id||u.id)} className="p-2 text-red-600"><Trash2 className="w-4 h-4"/></button></>}
+                          {u.institution?._id&&<button className="mr-2 text-xs underline" onClick={()=>selectInstitution(u.institution._id,true,'?memberSearch='+encodeURIComponent(u.email))}>Manage member</button>}{u.role==='admin'&&u.adminTier!=='main'&&<Link className="mr-2 text-xs underline" to="/admin/team">Manage access</Link>}{u.adminTier==='main'?<span className="text-xs">Protected Main Admin</span>:<><button type="button" title="Delete user" aria-label={'Delete '+u.name} onClick={()=>handleDeleteUser(u._id||u.id)} className="p-2 text-red-600"><Trash2 className="w-4 h-4"/></button></>}
                         </td>
 
                       </tr>

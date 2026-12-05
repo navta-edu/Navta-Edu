@@ -11,6 +11,7 @@ import {
   studentAPI
 } from '../utils/api';
 import { setPortalTestRole } from '../utils/portalTest';
+import {validateInstitutionScope} from '../utils/institutionAccess';
 
 const AuthContext = createContext();
 
@@ -172,6 +173,7 @@ export const AuthProvider = ({ children }) => {
         const fallbackStreak =
           response?.streak || null;
 
+        validateInstitutionScope(currentUser);
         setUser(currentUser);
         setProfile(currentProfile);
         setLearningProfile(currentLearningProfile);

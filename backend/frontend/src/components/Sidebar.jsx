@@ -188,6 +188,7 @@ export default function Sidebar() {
             <NavLink
               key={`${link.to}-${link.hash || index}`}
               to={targetUrl}
+              onClick={()=>{if(user.role==='admin'&&!user.isMainAdmin&&!user.assignedInstitutions?.length&&!targetUrl.startsWith('/admin/institutions'))sessionStorage.removeItem('navta-institution');}}
               title={collapsed ? link.label : undefined}
               aria-label={link.label}
               aria-current={active ? 'page' : 'false'}
@@ -234,7 +235,7 @@ export default function Sidebar() {
       </div>
 
       <nav className="navta-sidebar-nav">
-        {user.role === 'admin' ? <>
+        {user.role === 'admin' && !user.isMainAdmin ? adminLinks.map(renderLink) : user.role === 'admin' ? <>
           {renderLink(adminLinks[0], 0)}
           {!collapsed ? ADMIN_GROUPS.filter(group => adminLinks.some(link => link.group === group.id)).map(group => {
             const isOpen = openAdminGroup === group.id;

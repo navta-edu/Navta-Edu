@@ -42,7 +42,7 @@ exports.protect = async (req, res, next) => {
     }
     if (account.mustChangePassword && !/^\/api\/auth\/(me|change-password)(?:\?|$)/.test(req.originalUrl)) return res.status(403).json({ code: 'PASSWORD_CHANGE_REQUIRED', message: 'Set a new password before continuing.' });
     if (account.role === 'admin' && !access.isMain(account)) {
-      const permission = access.subAdminPermission(req.method, req.originalUrl);
+      const permission = access.subAdminPermission(req.method, req.originalUrl, account);
       if (!permission || permission !== true && !access.hasPermission(account, permission)) return res.status(403).json({ message: 'The Main Admin has not granted access to this feature.' });
     }
     const role = req.get('X-Navta-Portal-Test');
