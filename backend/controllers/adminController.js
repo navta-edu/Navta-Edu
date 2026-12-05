@@ -139,7 +139,7 @@ exports.updateUser = async (req, res) => {
       return res.status(404).json({ success: false, message: 'User not found' });
     }
 
-    if(!require('../services/institutionAccess').isMain(req.user)&&(user.role==='admin'||req.body.role==='admin'||Object.keys(req.body).some(key=>!['name','role','isVerified','schoolName','department','stream','address'].includes(key))))return res.status(403).json({message:'Only the Main Admin can manage admin accounts or permissions.'});
+    if(!require('../services/institutionAccess').isMain(req.user)&&(['admin','parent'].includes(user.role)||['admin','parent'].includes(req.body.role)||Object.keys(req.body).some(key=>!['name','role','isVerified','schoolName','department','stream','address'].includes(key))))return res.status(403).json({message:'Only the Main Admin can manage admin accounts or permissions.'});
     if(role&&!['student','teacher','external_teacher','admin'].includes(role))return res.status(400).json({message:'Choose a valid role.'});
     if (user.adminTier === 'main' && req.body.role && req.body.role !== 'admin' || user.institution && req.body.role && req.body.role !== user.role) return res.status(403).json({ message: 'This account role is managed by the institution registry and Main Admin.' });
     if (name) user.name = name;
@@ -209,7 +209,7 @@ exports.deleteUser = async (req, res) => {
       return res.status(404).json({ success: false, message: 'User not found' });
     }
 
-    if (user.adminTier === 'main'||user.role==='admin'&&!require('../services/institutionAccess').isMain(req.user)) return res.status(403).json({ message: 'Only the Main Admin can manage admin accounts.' });
+    if (user.adminTier === 'main'||['admin','parent'].includes(user.role)&&!require('../services/institutionAccess').isMain(req.user)) return res.status(403).json({ message: 'Only the Main Admin can manage admin accounts.' });
     // Remove profiles first
     await Student.deleteOne({ user: user._id });
     await Teacher.deleteOne({ user: user._id });
