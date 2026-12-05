@@ -1,5 +1,6 @@
 const mongoose = require('mongoose');
 const schema = new mongoose.Schema({
+  scheduleRevision:{type:Number,default:0},
   featurePolicy: {
     faculty: { type: [String], default: () => require('../services/institutionFeatures').defaults('faculty') },
     student: { type: [String], default: () => require('../services/institutionFeatures').defaults('student') },
