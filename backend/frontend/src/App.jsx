@@ -112,6 +112,11 @@ const ChapterRevisionManager = lazy(() => import('./pages/ChapterRevisionManager
 const InstitutionAdmin = lazy(() => import('./pages/InstitutionAdmin'));
 const AccountAction = lazy(() => import('./pages/AccountAction'));
 const InstitutionWorkspace = lazy(() => import('./pages/InstitutionWorkspace'));
+const LearningTools = lazy(() => import('./components/LearningTools'));
+const QualityDesk = lazy(() => import('./pages/QualityDesk'));
+const QADashboard = lazy(() => import('./pages/QualityDesk').then(m=>({default:m.QADashboard})));
+const GuardianPortal = lazy(() => import('./pages/GuardianPortal'));
+const GuardianAdmin = lazy(() => import('./pages/GuardianPortal').then(m=>({default:m.GuardianAdmin})));
 const Tocho = lazy(() => import('./pages/Tocho'));
 
 const PDFQuestionCropper = lazy(() =>
@@ -439,6 +444,7 @@ export default function App() {
               }
             >
 
+              <Route element={<RoleGuard allowedRoles={['parent']} />}><Route path="/guardian" element={<GuardianPortal />} /><Route path="/guardian/settings" element={<SettingsPage />} /></Route>
               {/* =================================================
                   STUDENT ONLY
               ================================================= */}
@@ -602,6 +608,10 @@ export default function App() {
                   }
                 />
                 <Route path="/admin/institutions" element={<InstitutionAdmin />} />
+                <Route path="/admin/learning-tools" element={<LearningTools />} />
+                <Route path="/admin/import-quality" element={<QualityDesk />} />
+                <Route path="/admin/guardians" element={<GuardianAdmin />} />
+                <Route path="/admin/qa" element={<QADashboard />} />
                 <Route path="/admin/team" element={<InstitutionAdmin teamOnly />} />
                 <Route path="/admin/chapter-revision" element={<ChapterRevisionManager />} />
                 <Route path="/admin/tocho" element={<Tocho />} />

@@ -1,3 +1,4 @@
+import PaperDrafts from '../components/PaperDrafts';
 import React, {
   memo,
   useEffect,
@@ -580,6 +581,7 @@ export default function QuestionPaperBuilder() {
       'Attempt all questions. Read each question carefully before answering.'
   });
 
+  const [paperDraftDirty,setPaperDraftDirty]=useState(false);
   const [bankPage,setBankPage]=useState(1),[bankTotal,setBankTotal]=useState(0),[bankPages,setBankPages]=useState(0);const bankRequest=useRef(0);
   useEffect(()=>{setBankPage(1);},[JSON.stringify(filters)]);
   const [choosingFor, setChoosingFor] = useState(null);
@@ -1486,7 +1488,7 @@ export default function QuestionPaperBuilder() {
   // ===================================================
 
   return (
-    <div data-unsaved={selectedQuestions.length>0}
+    <div data-unsaved={paperDraftDirty}
       className="
         w-full
         max-w-[1500px]
@@ -1494,6 +1496,7 @@ export default function QuestionPaperBuilder() {
         pb-16
       "
     >
+      <PaperDrafts snapshot={{selectedQuestions,paperDetails,showSections}} onDirtyChange={setPaperDraftDirty} onRestore={value=>{setSelectedQuestions(value.selectedQuestions||[]);setPaperDetails(previous=>({...previous,...value.paperDetails}));setShowSections(value.showSections!==false);}}/>
       {/* HEADER */}
 
       <div

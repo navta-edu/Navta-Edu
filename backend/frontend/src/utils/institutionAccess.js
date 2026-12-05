@@ -1,13 +1,15 @@
 export const MODULES = [
   ['members.manage', 'Manage members'], ['content.manage', 'Manage learning content'],
   ['questions.manage', 'Manage question bank'], ['tests.manage', 'Create and manage tests'],
-  ['reports.view', 'View performance and grade answers'], ['announcements.manage', 'Manage announcements'], ['chat.moderate','Review reported institute chat'],
+  ['reports.view', 'View performance and grade answers'], ['announcements.manage', 'Manage announcements'], ['chat.moderate','Review reported institute chat'],['attendance.manage','Manage attendance'],['timetable.manage','Manage timetable'],['assignments.manage','Manage homework and submissions'],
 ];
 export const can = (user, permission) => !!user?.isMainAdmin || user?.role === 'admin' && !!user.permissions?.includes(permission);
 export function canUseAdminTool(user, tool) {
   if (user?.isMainAdmin) return true;
   if (['stats', 'settings'].includes(tool.id)) return true;
   if(tool.id==='institutions')return !!user.assignedInstitutions?.length||!!user.permissions?.length;
+  if(tool.id==='learning')return ['attendance.manage','timetable.manage','assignments.manage','reports.view'].some(p=>can(user,p));
+  if(tool.id==='quality')return can(user,'questions.manage');
   const platform=!user.assignedInstitutions?.length;
   const mapping = { note:'content.manage',revision:'content.manage',studio:'questions.manage',cropper:'questions.manage',paper:'tests.manage',pyq:'content.manage',quiz:'tests.manage',questions:'questions.manage',chapter:'content.manage',reports:'reports.view',announcements:'announcements.manage',moderation:'chat.moderate',...(platform?{users:'members.manage',studyMaterial:'content.manage',curriculum:'content.manage'}:{}) };
   return !!mapping[tool.id] && can(user,mapping[tool.id]);

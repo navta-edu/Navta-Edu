@@ -13,10 +13,10 @@ function effectiveFeatures(user, institution) {
 }
 function hasFeature(req, feature) {
   if (isMain(req.user)) return true;
-  if (req.user.role === 'admin') return false;
+  if (['admin','parent'].includes(req.user.role)) return false;
   return !req.user.institution || (req.features || []).includes(feature);
 }
-const staffFeature = { 'tests.manage':'test-create', 'reports.view':'student-performance', 'announcements.manage':'announce-create', 'content.manage':'notes-upload' };
+const staffFeature = { 'tests.manage':'test-create', 'reports.view':'student-performance', 'announcements.manage':'announce-create', 'content.manage':'notes-upload','attendance.manage':'attendance-manage','timetable.manage':'timetable-manage','assignments.manage':'assignment-manage' };
 function staffCan(req, permission) {
   return hasPermission(req.user,permission) || facultyRoles.includes(req.user.role) && hasFeature(req,staffFeature[permission] || permission);
 }

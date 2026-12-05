@@ -1,7 +1,7 @@
 const { AsyncLocalStorage } = require('node:async_hooks');
 const mongoose = require('mongoose');
 const storage = new AsyncLocalStorage();
-const PERMISSIONS = Object.freeze(['members.manage', 'content.manage', 'questions.manage', 'tests.manage', 'reports.view', 'announcements.manage', 'chat.moderate']);
+const PERMISSIONS = Object.freeze(['members.manage', 'content.manage', 'questions.manage', 'tests.manage', 'reports.view', 'announcements.manage', 'chat.moderate','attendance.manage','timetable.manage','assignments.manage']);
 const mainEmail = 'admin@navta.com';
 const isMain = user => user?.role === 'admin' && user.adminTier === 'main';
 const hasPermission = (user, permission) => isMain(user) || (user?.role === 'admin' && user.permissions?.includes(permission));
@@ -76,6 +76,9 @@ function subAdminPermission(method, url, user) {
   const path = url.split('?')[0];
   const platform=user?.role==='admin'&&!isMain(user)&&!user.assignedInstitutions?.length;
   if (/^\/api\/auth\/(me|profile|preferences|complete-profile|change-password|verify-email|request-verification)$/.test(path)) return true;
+  if(/^\/api\/learning-ops(?:\/|$)/.test(path))return true;
+  if(/^\/api\/quality(?:\/|$)/.test(path))return 'questions.manage';
+  if(/^\/api\/papers(?:\/|$)/.test(path))return 'tests.manage';
   if (/^\/api\/institutions(?:\/|$)/.test(path)) return true; // each institution endpoint applies its own permission
   if (/^\/api\/content\//.test(path)) {
     if(!platform)return true;

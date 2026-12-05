@@ -27,6 +27,7 @@ export default function Navbar() {
     if (!user) return '/';
     if (user.role === 'admin') return '/admin';
     if (user.role === 'teacher') return '/teacher';
+    if(user.role==='parent')return '/guardian';
     return '/dashboard';
   };
 
@@ -99,15 +100,15 @@ export default function Navbar() {
                         <p className="text-[10px] text-slate-400 truncate capitalize">{user.role}</p>
                       </div>
                       <Link
-                        to="/profile"
+                        to={user.role==='parent'?'/guardian':'/profile'}
                         onClick={() => setDropdownOpen(false)}
                         className="flex items-center gap-2 rounded-xl px-3 py-2 text-sm hover:bg-slate-50 dark:hover:bg-slate-800 transition-colors duration-150"
                       >
                         <User className="w-4 h-4 text-slate-400" />
-                        My Profile
+                        {user.role==='parent'?'Linked students':'My Profile'}
                       </Link>
                       <Link
-                        to="/settings"
+                        to={user.role==='parent'?'/guardian/settings':'/settings'}
                         onClick={() => setDropdownOpen(false)}
                         className="flex items-center gap-2 rounded-xl px-3 py-2 text-sm hover:bg-slate-50 dark:hover:bg-slate-800 transition-colors duration-150"
                       >
@@ -210,14 +211,14 @@ export default function Navbar() {
                 Dashboard
               </Link>
               <Link
-                to="/profile"
+                to={user.role==='parent'?'/guardian':'/profile'}
                 onClick={() => setMobileMenuOpen(false)}
                 className="block px-3 py-2 rounded-xl text-base font-medium text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-900"
               >
-                My Profile
+                {user.role==='parent'?'Linked students':'My Profile'}
               </Link>
               <Link
-                to="/settings"
+                to={user.role==='parent'?'/guardian/settings':'/settings'}
                 onClick={() => setMobileMenuOpen(false)}
                 className="block px-3 py-2 rounded-xl text-base font-medium text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-900"
               >

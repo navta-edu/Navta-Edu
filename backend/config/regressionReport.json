@@ -1,0 +1,66 @@
+{
+  "release": "NAVTA learning workspace",
+  "executedAt": "2026-12-05T09:43:31.229Z",
+  "passed": 77,
+  "failed": 0,
+  "environment": "Disposable local MongoDB replica set; synthetic users; no production data or external email/AI calls",
+  "suites": [
+    {
+      "name": "New saved paper, learning operations, guardian and import-quality integration checks",
+      "passed": 38
+    },
+    {
+      "name": "Existing account, institution, faculty, delegated admin and QA identity regression",
+      "passed": 39
+    }
+  ],
+  "build": "Vite production build passed",
+  "browserChecks": [
+    "Main Admin attendance load, explicit marking and save",
+    "Homework publish, edit and student submission",
+    "Student own attendance view",
+    "Saved paper save and tab recovery",
+    "Guardian login, linked child, attendance and homework read-only view",
+    "Import review queue and source review recording",
+    "390 × 844 mobile learning workspace without horizontal overflow"
+  ],
+  "sourceHashes": {
+    "controllers/adminController.js": "3f5d81819c9e455b2738c7fc132bb05e1e809130d94ff64693d552b6358b49fe",
+    "frontend/src/App.jsx": "0768c11e0ac2c41079cf8ee4159c0c79973ee80a8bc4525f3fa5edd4fb2cb51d",
+    "frontend/src/components/Navbar.jsx": "8c189649451a455ac065caf5094e19480fd58f70ff7856148752caac17cebb51",
+    "frontend/src/components/Sidebar.jsx": "29313229749644f93668194ce88a7772bec6e02458cda923a84670284b475924",
+    "frontend/src/context/AuthContext.jsx": "edad01aa7af3b6036804bf1ec14657c242a32be7785e7792cc4edebfef9780c0",
+    "frontend/src/pages/Login.jsx": "3d4e9c653cbc9a6003c0e26f3519823763623d72a3f4ffcaae2e9c927eb618b5",
+    "frontend/src/pages/QuestionPaperBuilder.jsx": "b272bf045d40cfd4193d3f934b071f3f8a6e571be5180422981e8799f855030e",
+    "middleware/auth.js": "02c3fdfd783b6f1a423b359ae07feb0d30112639dd8482ae2ee35f857c32a049",
+    "models/User.js": "ea0f245e0f6fd1caecb19c09d4af777747e584f6d137ef0dacce401c042c89d8",
+    "server.js": "e52c8d92b292dc55b353f01a66def5c7b415e6698694763578171b2e785f3717",
+    "config/institutionFeatures.json": "74ef7eb68d198c5ff133ba3b069db0609a6b619efc3d0c3d638bee20ca11a40f",
+    "frontend/src/adminWorkspace.css": "f77d5d27ef1303be7c788e09bc49b36e08e8ec5689471dabdddda335b5cec63a",
+    "frontend/src/components/InstitutionMembers.jsx": "191065100457464e99285a2766fd93ac6b5b536eda2c2a78292d667e1590dce5",
+    "frontend/src/components/LearningTools.jsx": "35f8c08b78da26034756b30096bd416c6162d6604e8dc06988ab56b93de9e4cb",
+    "frontend/src/components/MemberDetailDrawer.jsx": "5217f160ec2390d2866af50899f9b4cc5d0203bef24df1be956169e028148e0f",
+    "frontend/src/components/PaperDrafts.jsx": "a0a56097a2228a84c40b8eff80ca90c8fc640d94457be217bc72b58f3e11389b",
+    "frontend/src/pages/GuardianPortal.jsx": "06e502fb6f50f7980c66e3f2bfb5d7cecd1bcbf634ac65770fc255c719c20972",
+    "frontend/src/pages/InstitutionWorkspace.jsx": "29e1ea39793b5f61091914d719aa02e182e55a27903214b377332e081831667b",
+    "frontend/src/pages/QualityDesk.jsx": "de52d800f8614a9f199af7f4ac65d2595f63da2c1a8273e1cb3e79e44836d9c4",
+    "frontend/src/utils/adminNavigation.js": "acd06d61fd355ffc0defb9e8dd8b82ecba9e7901e0d77323f40143b6f71f97e9",
+    "frontend/src/utils/institutionAccess.js": "74ba9de40b676e8ec664e9e47889c2e5c8527fcea22d079597aeb0304b5b6378",
+    "frontend/src/utils/memberFeatures.js": "aec3663c900d01cf758d2f84668bc8e752521a64e11c13a262fdef27b2ff86a8",
+    "models/GuardianLink.js": "6cdabe56c5a8e4e002dec51ebb3c8f824616a26fe8f2ab18ade501ba759cf1d1",
+    "models/Institution.js": "d0c5477b14708dad24fc4dc1c51661b51588c64778600243130a1b9ec25c33a3",
+    "models/LearningWork.js": "956429ba6bdd8401b7fb5dcc20a07ef47ac54e1ed650acd1cc3923e75f59b285",
+    "models/PaperVersion.js": "b61b845cfe7c55ebae59dcfd90a1d9823a5e0884b7725ab43e837716f6b517dc",
+    "models/QuestionReview.js": "055bc53bb52b25e1899875f694fd7fa4e48bdd33b3c4277663624c80dc6e420c",
+    "models/SavedPaper.js": "08b1517a9ad63130bf8d5142258cb672f4eedeec294ad9836ffaddd7966da657",
+    "routes/guardianRoutes.js": "0ab12442bdb1c2400ffdf37001a1a175908dd01277927b71f4f8fb7531da1f23",
+    "routes/learningOperationsRoutes.js": "1dc5faa890c8c7d5f94b3a70527b023230fe85e36a52794749fbd04e2cbcd1bb",
+    "routes/paperDraftRoutes.js": "2dabccb0d10ff00caa066bbb25a83882b73369681515f221b612a7508312dee1",
+    "routes/qualityRoutes.js": "7fc4c16f81bdcd2df9e3ae47748e9b1b52dd01c4fb2c3810504d044ad8a00a13",
+    "services/importQuality.js": "b728768932dd83dcbce2f2c28a0d9a2fc22daed319fe12205b998cacd11b030d",
+    "services/institutionAccess.js": "aee1c7fdda117ee1d42e9e6dcfb504c46b14c00d92f3ddbfc03bec5824244de1",
+    "services/institutionFeatures.js": "c99448e9e423ed9a552f70890fce8d484630d9aae975ee9d3f74d690bb8a2a0c",
+    "services/learningOperations.js": "e67d07d189fd1a34513c82eb9bdc3f65566e6aab57d8f0becfce50eff918ceaf",
+    "tests/learningRelease.test.js": "6dde52889e138f18a99eb2c119e2e6694c67cabc97f0d492d7341f99ac50e8a8"
+  }
+}

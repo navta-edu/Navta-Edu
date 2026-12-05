@@ -163,7 +163,7 @@ export default function Sidebar() {
     const selfStudy=[{to:'/dashboard',label:'Self-study Overview',icon:LayoutDashboard},{to:'/navta-test',label:'NAVTA Practice',icon:ClipboardCheck},{to:'/analytics',label:'My Analytics',icon:BarChart3},{to:'/mistake-notebook',label:'Mistake Notebook',icon:BookOpen},{to:'/panic-mode',label:'Panic Mode',icon:ClipboardCheck},{to:'/streak',label:'My Streak',icon:Trophy},{to:'/rewards',label:'Rewards',icon:Trophy}];
     teacherLinks.splice(2,0,...selfStudy);externalTeacherLinks.splice(2,0,...selfStudy);
   }
-  const links = (user.role === 'admin'
+  const links = (user.role==='parent'?[{to:'/guardian',label:'Linked students',icon:Users},{to:'/guardian/settings',label:'Settings',icon:Settings}]:user.role === 'admin'
     ? adminLinks
     : user.role === 'teacher'
       ? teacherLinks
@@ -216,7 +216,7 @@ export default function Sidebar() {
         {(!collapsed || user.role === 'admin') && (
           <div className="navta-sidebar-brand-copy">
             <span className="navta-sidebar-brand-name">NAVTA</span>
-            <span className="navta-sidebar-brand-caption">{user.role === 'admin' ? (user.isMainAdmin ? 'MAIN ADMIN' : 'SUB-ADMIN') : (isFaculty(user)?'INSTITUTE FACULTY':'LEARNING SPACE')}</span>
+            <span className="navta-sidebar-brand-caption">{user.role === 'admin' ? (user.isMainAdmin ? 'MAIN ADMIN' : 'SUB-ADMIN') : (user.role==='parent'?'GUARDIAN SPACE':isFaculty(user)?'INSTITUTE FACULTY':'LEARNING SPACE')}</span>
           </div>
         )}
         <button
@@ -248,7 +248,7 @@ export default function Sidebar() {
         </> : links.map(renderLink)}
       </nav>
 
-      {!collapsed && user.role !== 'admin' && (
+      {!collapsed && !['admin','parent'].includes(user.role) && (
         <div className="navta-sidebar-bottom-card">
           <div className="navta-sidebar-bottom-icon"><Sparkles size={17} /></div>
           <div className="navta-sidebar-bottom-copy">

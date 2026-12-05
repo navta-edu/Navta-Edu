@@ -1,3 +1,5 @@
+.paper-drafts{border:1px solid #94a3b8;border-radius:12px;padding:16px;margin-bottom:20px;font-size:14px;background:var(--admin-surface,transparent)}.paper-drafts button{min-height:44px;padding:8px 12px;border:1px solid #94a3b8;border-radius:8px;margin:3px}.paper-drafts button:disabled{opacity:.5}.paper-drafts p{margin:8px 0}.paper-drafts [role=alert]{color:#be123c}.dark .paper-drafts [role=alert]{color:#fda4af}.paper-drafts article{max-width:100%}
+.member-detail-drawer{width:min(660px,calc(100vw - 24px));max-height:90vh;margin:auto;padding:20px;border:1px solid #94a3b8;border-radius:14px;background:var(--admin-surface,#fff);color:var(--admin-text,#0f172a);overflow:auto}.dark .member-detail-drawer{background:#131e2e;color:#e7edf5}.member-detail-drawer::backdrop{background:#0f172a88}
 /* Admin workspace surfaces are deliberately independent of the student theme. */
 .navta-admin-shell {
   --admin-bg: #f6f8fb;

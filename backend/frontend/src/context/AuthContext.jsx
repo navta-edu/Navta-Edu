@@ -498,6 +498,7 @@ export const AuthProvider = ({ children }) => {
   =================================================== */
 
   const logout = () => {
+    for(const key of Object.keys(sessionStorage))if(key.startsWith('navta-paper:'))sessionStorage.removeItem(key);
     setPortalTestRole(null);
     setPortalTest(null);
     localStorage.removeItem(
