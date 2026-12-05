@@ -36,7 +36,7 @@ router.use((req,res,next) => { res.set('Cache-Control','no-store'); next(); });
 router.get('/registry', wrap(async (req,res) => {
   let filter;
   if (access.isMain(req.user)) filter = {};
-  else if (req.user.role === 'admin') filter = { _id: { $in: req.user.assignedInstitutions || [] } };
+  else if (req.user.role === 'admin') filter = req.user.assignedInstitutions?.length?{ _id: { $in: req.user.assignedInstitutions } }:req.user.permissions?.length?{}:{_id:{$exists:false}};
   else filter = { _id: req.user.institution || null };
   const institutions = await Institution.find(filter).sort({ name: 1 }).lean();
   res.json({ institutions, permissions: access.PERMISSIONS, isMainAdmin: access.isMain(req.user) });
@@ -114,7 +114,7 @@ router.get('/upcoming',wrap(async(req,res)=>{
 router.get('/workspace', wrap(async (req,res) => {
   const teacher = staff(req,'reports.view');
   const audience = req.user.role === 'student' ? { $and:[{ $or:[{classLevel:''},{classLevel:req.user.classLevel}] }, { $or:[{section:''},{section:req.user.section || ''}] }] } : {};
-  const canReadAnnouncements = req.user.role==='admin' || require('../services/institutionFeatures').hasFeature(req,'announcements') || staff(req,'announcements.manage');
+  const canReadAnnouncements = require('../services/institutionFeatures').hasFeature(req,'announcements') || staff(req,'announcements.manage');
   const announcements = await Announcement.find(canReadAnnouncements?audience:{_id:{$exists:false}}).sort({ createdAt:-1 }).limit(50).populate('createdBy','name').lean();
   const stats = teacher ? { students: await User.countDocuments({ role:'student', isActive:{ $ne:false } }), teachers:await User.countDocuments({ role: { $in:['teacher','external_teacher'] }, isActive:{ $ne:false } }), tests:await Assessment.countDocuments({ status:'published' }) } : {};
   res.json({ institution:{_id:req.institution._id,name:req.institution.name,code:req.institution.code}, announcements, stats,features:req.features||[],isFaculty:require('../services/institutionFeatures').isFaculty(req.user) });
