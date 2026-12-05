@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
+import {dashboardPath} from '../utils/dashboardPath';
 import ThemeToggle from './ThemeToggle';
 import { GraduationCap, LogOut, User, Settings, LayoutDashboard, Menu, X, Flame, Coins } from 'lucide-react';
 
@@ -23,13 +24,7 @@ export default function Navbar() {
     setMobileMenuOpen(false);
   };
 
-  const getDashboardPath = () => {
-    if (!user) return '/';
-    if (user.role === 'admin') return '/admin';
-    if (user.role === 'teacher') return '/teacher';
-    if(user.role==='parent')return '/guardian';
-    return '/dashboard';
-  };
+  const getDashboardPath = () => dashboardPath(user);
 
   return (
     <nav className="sticky top-0 z-40 w-full border-b border-slate-200/80 bg-white/95 supports-[backdrop-filter]:bg-white/90 supports-[backdrop-filter]:backdrop-blur-sm dark:border-slate-800/80 dark:bg-darkbg/95 dark:supports-[backdrop-filter]:bg-darkbg/90 transition-colors duration-150">
