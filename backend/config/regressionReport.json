@@ -22,15 +22,16 @@
     "Saved paper save and tab recovery",
     "Guardian login, linked child, attendance and homework read-only view",
     "Import review queue and source review recording",
-    "390 × 844 mobile learning workspace without horizontal overflow"
+    "390 × 844 mobile learning workspace without horizontal overflow",
+    "Default homepage/login/signup redirects verified for Main Admin, sub-admin, faculty, educator, student and guardian"
   ],
   "sourceHashes": {
     "controllers/adminController.js": "3f5d81819c9e455b2738c7fc132bb05e1e809130d94ff64693d552b6358b49fe",
-    "frontend/src/App.jsx": "0768c11e0ac2c41079cf8ee4159c0c79973ee80a8bc4525f3fa5edd4fb2cb51d",
-    "frontend/src/components/Navbar.jsx": "8c189649451a455ac065caf5094e19480fd58f70ff7856148752caac17cebb51",
+    "frontend/src/App.jsx": "d23c8a3adfd0c332fe5cd547eae5e947c3a4e6cd6c131d06f2b67d74c5111e65",
+    "frontend/src/components/Navbar.jsx": "297e2f1b61ea9b5d16cc07e38f8be1ee5cd885d7aa06b60b63720ad0a185ffcc",
     "frontend/src/components/Sidebar.jsx": "29313229749644f93668194ce88a7772bec6e02458cda923a84670284b475924",
     "frontend/src/context/AuthContext.jsx": "edad01aa7af3b6036804bf1ec14657c242a32be7785e7792cc4edebfef9780c0",
-    "frontend/src/pages/Login.jsx": "3d4e9c653cbc9a6003c0e26f3519823763623d72a3f4ffcaae2e9c927eb618b5",
+    "frontend/src/pages/Login.jsx": "36c2f466704641efab46790f1fddb27ec0812d14a8864cbd943fb2c88e385c7c",
     "frontend/src/pages/QuestionPaperBuilder.jsx": "b272bf045d40cfd4193d3f934b071f3f8a6e571be5180422981e8799f855030e",
     "middleware/auth.js": "02c3fdfd783b6f1a423b359ae07feb0d30112639dd8482ae2ee35f857c32a049",
     "models/User.js": "ea0f245e0f6fd1caecb19c09d4af777747e584f6d137ef0dacce401c042c89d8",
@@ -61,6 +62,124 @@
     "services/institutionAccess.js": "aee1c7fdda117ee1d42e9e6dcfb504c46b14c00d92f3ddbfc03bec5824244de1",
     "services/institutionFeatures.js": "c99448e9e423ed9a552f70890fce8d484630d9aae975ee9d3f74d690bb8a2a0c",
     "services/learningOperations.js": "e67d07d189fd1a34513c82eb9bdc3f65566e6aab57d8f0becfce50eff918ceaf",
-    "tests/learningRelease.test.js": "6dde52889e138f18a99eb2c119e2e6694c67cabc97f0d492d7341f99ac50e8a8"
+    "tests/learningRelease.test.js": "6dde52889e138f18a99eb2c119e2e6694c67cabc97f0d492d7341f99ac50e8a8",
+    "frontend/src/utils/dashboardPath.js": "a49e7d597999cb89cd01c4a6d167474630ffb3f6312d43ce9bbce0819f983353"
+  },
+  "dashboardEntryValidation": {
+    "verifiedAt": "2026-12-05T12:58:18.795Z",
+    "passed": 18,
+    "failed": 0,
+    "method": "Real browser logins and navigation using synthetic local accounts for all six account types. Public guest homepage also verified.",
+    "productionBuild": "passed",
+    "checks": [
+      {
+        "role": "Main Admin",
+        "entry": "/",
+        "target": "/admin",
+        "pass": true
+      },
+      {
+        "role": "Main Admin",
+        "entry": "/login",
+        "target": "/admin",
+        "pass": true
+      },
+      {
+        "role": "Main Admin",
+        "entry": "/signup",
+        "target": "/admin",
+        "pass": true
+      },
+      {
+        "role": "Sub-admin",
+        "entry": "/",
+        "target": "/admin",
+        "pass": true
+      },
+      {
+        "role": "Sub-admin",
+        "entry": "/login",
+        "target": "/admin",
+        "pass": true
+      },
+      {
+        "role": "Sub-admin",
+        "entry": "/signup",
+        "target": "/admin",
+        "pass": true
+      },
+      {
+        "role": "Faculty",
+        "entry": "/",
+        "target": "/teacher",
+        "pass": true
+      },
+      {
+        "role": "Faculty",
+        "entry": "/login",
+        "target": "/teacher",
+        "pass": true
+      },
+      {
+        "role": "Faculty",
+        "entry": "/signup",
+        "target": "/teacher",
+        "pass": true
+      },
+      {
+        "role": "Educator",
+        "entry": "/",
+        "target": "/external-teacher",
+        "pass": true
+      },
+      {
+        "role": "Educator",
+        "entry": "/login",
+        "target": "/external-teacher",
+        "pass": true
+      },
+      {
+        "role": "Educator",
+        "entry": "/signup",
+        "target": "/external-teacher",
+        "pass": true
+      },
+      {
+        "role": "Student",
+        "entry": "/",
+        "target": "/dashboard",
+        "pass": true
+      },
+      {
+        "role": "Student",
+        "entry": "/login",
+        "target": "/dashboard",
+        "pass": true
+      },
+      {
+        "role": "Student",
+        "entry": "/signup",
+        "target": "/dashboard",
+        "pass": true
+      },
+      {
+        "role": "Guardian",
+        "entry": "/",
+        "target": "/guardian",
+        "pass": true
+      },
+      {
+        "role": "Guardian",
+        "entry": "/login",
+        "target": "/guardian",
+        "pass": true
+      },
+      {
+        "role": "Guardian",
+        "entry": "/signup",
+        "target": "/guardian",
+        "pass": true
+      }
+    ]
   }
 }
