@@ -1,0 +1,8 @@
+const {test}=require('node:test'),assert=require('node:assert/strict'),JSZip=require('jszip');
+const {validateWordArchive}=require('../services/wordArchive');
+async function archive(){const zip=new JSZip();zip.file('[Content_Types].xml','<Types/>');zip.file('word/document.xml','<document>'+ 'test '.repeat(100)+'</document>');return zip.generateAsync({type:'nodebuffer',compression:'DEFLATE'});}
+test('Word imports validate actual ZIP data before parsing',async t=>{
+ await t.test('valid compressed documents remain supported',async()=>validateWordArchive(await archive()));
+ await t.test('forged uncompressed sizes cannot hide compressed payloads',async()=>{const data=await archive();let offset=data.indexOf(Buffer.from('504b0102','hex'));while(offset>=0){const length=data.readUInt16LE(offset+28),name=data.subarray(offset+46,offset+46+length).toString();if(name==='word/document.xml'){data.writeUInt32LE(1,offset+24);break;}offset=data.indexOf(Buffer.from('504b0102','hex'),offset+46);}assert.throws(()=>validateWordArchive(data),/declared size/);});
+ await t.test('XML entities, corrupt checksums and non-documents are rejected',async()=>{const zip=new JSZip();zip.file('[Content_Types].xml','<Types/>');zip.file('word/document.xml','<!DOCTYPE x><document/>');const xml=await zip.generateAsync({type:'nodebuffer'});assert.throws(()=>validateWordArchive(xml),/XML declarations/);const data=await archive(),at=data.indexOf(Buffer.from('504b0102','hex'));data.writeUInt32LE(123,at+16);assert.throws(()=>validateWordArchive(data),/checksums/);assert.throws(()=>validateWordArchive(Buffer.alloc(30)),/readable/);});
+});
