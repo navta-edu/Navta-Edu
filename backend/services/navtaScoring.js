@@ -37,6 +37,7 @@ function snapshotQuestion(question) {
     correctAnswers: question.correctAnswers,
     numericAnswer: question.numericAnswer,
     maxMarks: question.maxMarks,
+    caseParts:question.caseParts,
     ...(question.questionType !== "mcq" && {
       question: question.question,
       modelAnswer: question.modelAnswer,

@@ -395,29 +395,7 @@ const normalizeExam = (
   return "";
 };
 
-const normalizeClassLevel = (
-  value
-) => {
-  const text = cleanString(
-    value
-  ).toLowerCase();
-
-  if (
-    text.includes("11") ||
-    text === "xi"
-  ) {
-    return "Class 11";
-  }
-
-  if (
-    text.includes("12") ||
-    text === "xii"
-  ) {
-    return "Class 12";
-  }
-
-  return "";
-};
+const normalizeClassLevel = value => {const name=require('./institutionDirectory').className(value);return require('../config/classLevels.json').includes(name)?name:'';};
 
 const normalizeCorrectAnswer = (
   value
@@ -1093,6 +1071,11 @@ JEE
 Boards
 
 SUPPORTED CLASSES:
+Class 6
+Class 7
+Class 8
+Class 9
+Class 10
 Class 11
 Class 12
 
@@ -3894,6 +3877,11 @@ Boards
 
 SUPPORTED CLASSES:
 
+Class 6
+Class 7
+Class 8
+Class 9
+Class 10
 Class 11
 Class 12
 

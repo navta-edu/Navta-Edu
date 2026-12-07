@@ -34,10 +34,7 @@ const VALID_EXAMS = new Set([
   "Boards",
 ]);
 
-const VALID_CLASSES = new Set([
-  "Class 11",
-  "Class 12",
-]);
+const VALID_CLASSES = new Set(["Class 6","Class 7","Class 8","Class 9","Class 10","Class 11","Class 12"]);
 
 const VALID_DIFFICULTIES = new Set([
   "Easy",
