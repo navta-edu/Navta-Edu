@@ -45,6 +45,10 @@ connectDB();
 // ============================================
 
 const app = express();
+app.disable('x-powered-by');
+app.set('trust proxy',process.env.NAVTA_TRUST_PROXY||'loopback');
+app.use(require('./middleware/security').headers);
+app.use('/api/auth',express.json({limit:'16kb'}));
 app.use((req, res, next) => require('./services/institutionAccess').storage.run({ institution: null }, next));
 
 // ============================================
@@ -141,6 +145,8 @@ app.use(
 // ============================================
 // DEVELOPMENT LOGGING
 // ============================================
+
+app.use('/api',require('./middleware/security').inputGuard);
 
 if (
   process.env.NODE_ENV === "development" ||
@@ -367,7 +373,7 @@ app.use(
     console.error(
       "================================"
     );
-    console.error(err);
+    console.error(err.name,err.code||'');
     console.error("");
 
     // ========================================
@@ -438,8 +444,7 @@ app.use(
         success: false,
 
         message:
-          err?.message ||
-          "Internal Server Error",
+          (err?.statusCode || err?.status || 500) < 500 ? err.message : 'The request could not be completed. Please retry.',
       });
   }
 );
