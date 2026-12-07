@@ -1,3 +1,4 @@
+import QuestionReview from '../components/QuestionReview';
 import React, { useEffect, useState } from 'react';
 import { useParams, Link } from 'react-router-dom';
 import { studentAPI } from '../utils/api';
@@ -89,56 +90,7 @@ export default function ResultDetail() {
       {/* Answer checklist details */}
       <h3 className="text-base font-bold text-slate-900 dark:text-white pl-1">Explanations Breakdown</h3>
       <div className="space-y-4">
-        {test.questions?.map((q, idx) => {
-          const userAnswer = result.answers.find(a => a.question === q._id);
-          const isCorrect = userAnswer?.isCorrect;
-          
-          return (
-            <Card key={q._id} className="p-6">
-              <div className="flex justify-between items-start gap-4">
-                <h4 className="text-sm font-bold text-slate-900 dark:text-white leading-relaxed">
-                  Q{idx + 1}. {q.text}
-                </h4>
-                <span className={`px-2 py-0.5 rounded-full text-[9px] font-bold uppercase shrink-0 mt-0.5 ${
-                  isCorrect ? 'bg-emerald-50 text-emerald-600' : 'bg-rose-50 text-rose-600'
-                }`}>
-                  {isCorrect ? 'Correct' : 'Incorrect'}
-                </span>
-              </div>
-
-              <div className="grid md:grid-cols-2 gap-3 mt-4">
-                {q.options.map((opt, oIdx) => {
-                  const isCorrectOption = q.correctOption === oIdx;
-                  const isUserChoice = userAnswer?.selectedOption === oIdx;
-
-                  let borderStyles = 'border-slate-100 dark:border-slate-800/40 bg-slate-50/50 dark:bg-slate-950/20 text-slate-655 dark:text-slate-400';
-                  if (isCorrectOption) {
-                    borderStyles = 'border-emerald-500 bg-emerald-50 dark:bg-emerald-950/20 text-emerald-600 dark:text-emerald-400 font-bold';
-                  } else if (isUserChoice && !isCorrect) {
-                    borderStyles = 'border-rose-500 bg-rose-50 dark:bg-rose-950/20 text-rose-600 dark:text-rose-400 font-bold';
-                  }
-
-                  return (
-                    <div key={oIdx} className={`p-3.5 rounded-xl border text-xs flex items-center justify-between ${borderStyles}`}>
-                      <span>{opt}</span>
-                      {isCorrectOption && <Check className="w-4 h-4 text-emerald-500" />}
-                      {isUserChoice && !isCorrect && <X className="w-4 h-4 text-rose-500" />}
-                    </div>
-                  );
-                })}
-              </div>
-
-              {q.explanation && (
-                <div className="mt-4 p-3.5 rounded-xl bg-slate-50 dark:bg-slate-800/30 text-xs text-slate-500 dark:text-slate-400 border border-slate-100 dark:border-slate-800/40 leading-relaxed flex items-start gap-2">
-                  <HelpCircle className="w-4.5 h-4.5 text-primary-500 shrink-0 mt-0.5" />
-                  <div>
-                    <span className="font-extrabold text-slate-700 dark:text-slate-350">Explanation:</span> {q.explanation}
-                  </div>
-                </div>
-              )}
-            </Card>
-          );
-        })}
+        {(test.questions||[]).map((question,index)=><QuestionReview key={question._id} question={question} number={index+1} answer={(result.answers||[]).find(answer=>String(answer.question?._id||answer.question)===String(question._id))||{}}/>)}
       </div>
     </div>
   );

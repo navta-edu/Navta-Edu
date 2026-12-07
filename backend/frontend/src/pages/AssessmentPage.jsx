@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useState, useRef } from 'react';
 import { useAuth } from '../context/AuthContext';
 import { contentAPI, studentAPI } from '../utils/api';
 import Card from '../components/Card';
@@ -28,6 +28,7 @@ export default function AssessmentPage() {
   const [loading, setLoading] = useState(true);
 
   // Active testing states
+  const submitRef=useRef(null),submissionBusy=useRef(false),serverClockOffset=useRef(0);
   const [activeTest, setActiveTest] = useState(null); // Hydrated test details with questions
   const [currentQIdx, setCurrentQIdx] = useState(0);
   const [selectedOptions, setSelectedOptions] = useState({}); // { questionId: optionIndex }
@@ -59,34 +60,21 @@ export default function AssessmentPage() {
     }
   }, [selectedSubject]);
 
-  // Handle countdown timer ticks
-  useEffect(() => {
-    if (isTestRunning && timeLeft > 0) {
-      const id = setInterval(() => {
-        setTimeLeft(prev => {
-          if (prev <= 1) {
-            clearInterval(id);
-            handleAutoSubmit();
-            return 0;
-          }
-          return prev - 1;
-        });
-      }, 1000);
-      setTimerIntervalId(id);
-      return () => clearInterval(id);
-    }
-  }, [isTestRunning, timeLeft]);
+  // The server deadline survives a resumed attempt and cannot be extended by changing the client clock.
+  useEffect(()=>{if(!isTestRunning||!activeTest)return;const timer=setInterval(()=>{const remaining=Math.max(0,Math.ceil((new Date(activeTest.deadline).getTime()-(Date.now()+serverClockOffset.current))/1000));setTimeLeft(remaining);if(!remaining){clearInterval(timer);submitRef.current?.();}},1000);setTimerIntervalId(timer);return()=>clearInterval(timer);},[isTestRunning,activeTest?.attemptId]);
 
   const handleStartTest = async (testId) => {
     try {
       setLoading(true);
-      const res = await contentAPI.getTestDetail(testId);
+      const res = await studentAPI.startTest(testId);
       const testDetail = res.data;
       
+      submissionBusy.current=false;
+      serverClockOffset.current=new Date(testDetail.serverTime).getTime()-Date.now();
       setActiveTest(testDetail);
       setCurrentQIdx(0);
       setSelectedOptions({});
-      setTimeLeft(testDetail.duration * 60);
+      setTimeLeft(Math.max(0,Math.ceil((new Date(testDetail.deadline).getTime()-new Date(testDetail.serverTime).getTime())/1000)));
       setIsTestRunning(true);
       setScoreResult(null);
     } catch (err) {
@@ -121,6 +109,7 @@ export default function AssessmentPage() {
   };
 
   const submitTestAnswers = async () => {
+    if(submissionBusy.current)return;submissionBusy.current=true;
     if (timerIntervalId) clearInterval(timerIntervalId);
     
     const formattedAnswers = activeTest.questions.map((q) => {
@@ -141,8 +130,9 @@ export default function AssessmentPage() {
 
     try {
       setLoading(true);
-      const response = await studentAPI.submitTest(activeTest._id, formattedAnswers, timeTaken);
+      const response = await studentAPI.submitTest(activeTest._id, formattedAnswers, timeTaken,activeTest.attemptId);
       setScoreResult(response.data);
+      if(response.data.reviewQuestions)setActiveTest(previous=>({...previous,questions:response.data.reviewQuestions}));
       setIsTestRunning(false);
       
       // Update global context coin/XP states
@@ -150,11 +140,14 @@ export default function AssessmentPage() {
         updateProfileStats(response.data.newCoins, response.data.newXp, response.data.newLevel);
       }
     } catch (err) {
-      alert('Submission failed: ' + err.message);
+      alert('Submission failed: ' + (err.response?.data?.message||err.message));
+      submissionBusy.current=false;
     } finally {
       setLoading(false);
     }
   };
+
+  submitRef.current=submitTestAnswers;
 
   const handleExitTest = () => {
     if (window.confirm('Are you sure you want to exit? Your progress on this quiz session will be lost.')) {
@@ -332,6 +325,7 @@ export default function AssessmentPage() {
         </Card>
 
         {/* Detailed question-by-question explanations review */}
+        <p className="mt-6 text-sm">Retakes support practice. Coin and XP rewards apply to the first completion of a quiz each day.</p>
         <h3 className="text-base font-bold text-slate-900 dark:text-white pl-1 mt-8">Review Answers Explanation</h3>
         <div className="space-y-4">
           {activeTest.questions.map((q, idx) => {

@@ -1,3 +1,5 @@
+import {Link} from 'react-router-dom';
+import {getPercentage,hasPassed,subjectKey} from '../utils/analyticsValues';
 import React, { useEffect, useMemo, useState } from 'react';
 import { studentAPI } from '../utils/api';
 import Card from '../components/Card';
@@ -120,21 +122,6 @@ const getObject = (...values) => {
   }
 
   return {};
-
-};
-
-
-const getPercentage = (value) => {
-
-  const number = getNumber(value);
-
-  return Math.max(
-    0,
-    Math.min(
-      100,
-      Math.round(number * 10) / 10
-    )
-  );
 
 };
 
@@ -490,8 +477,7 @@ export default function AnalyticsPage() {
           '';
 
         return (
-          String(name).toLowerCase() ===
-          subjectName.toLowerCase()
+          subjectKey(name) === subjectKey(subjectName)
         );
 
       });
@@ -523,6 +509,7 @@ export default function AnalyticsPage() {
       const accuracy = getPercentage(
         found.avgPercentage,
         found.averagePercentage,
+        found.averageScore,
         found.accuracy,
         found.score,
         attempted > 0
@@ -586,8 +573,7 @@ export default function AnalyticsPage() {
 
         return !SUBJECTS.some(
           (subject) =>
-            subject.toLowerCase() ===
-            String(name).toLowerCase()
+            subjectKey(subject) === subjectKey(name)
         );
 
       })
@@ -612,6 +598,7 @@ export default function AnalyticsPage() {
         const accuracy = getPercentage(
           item.avgPercentage,
           item.averagePercentage,
+          item.averageScore,
           item.accuracy,
           attempted > 0
             ? (correct / attempted) * 100
@@ -630,6 +617,7 @@ export default function AnalyticsPage() {
           correct,
           incorrect: getNumber(
             item.incorrect,
+            item.wrongAnswers,
             item.wrong
           ),
           skipped: getNumber(
@@ -789,7 +777,7 @@ export default function AnalyticsPage() {
   const weakestChapters = useMemo(() => {
 
     return [...chapterData]
-      .filter((item) => item.accuracy > 0)
+      .filter((item) => item.accuracy < 60)
       .sort(
         (a, b) =>
           a.accuracy - b.accuracy
@@ -947,10 +935,7 @@ export default function AnalyticsPage() {
             item?.createdAt ||
             '',
 
-          passed:
-            item?.passed ??
-            item?.status === 'Passed' ??
-            percentage >= 40
+          passed: hasPassed(item,percentage)
         };
 
       });
@@ -2408,7 +2393,7 @@ export default function AnalyticsPage() {
 
                         <p className="font-bold text-slate-800 dark:text-slate-200">
 
-                          {test.title}
+                          <Link className="underline" to={"/results/"+test.id}>{test.title}</Link>
 
                         </p>
 
