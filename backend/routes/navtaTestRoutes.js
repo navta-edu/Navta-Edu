@@ -41,6 +41,9 @@ const {
   authorizeRoles,
 } = require("../middleware/auth");
 
+router.post('/check-answer',protect,require('../middleware/auth').authorizeLearner,require('../services/requestLimits').limit({scope:'answer-check',max:240,windowMs:60000}),require('../services/navtaAnswerChecks').checkHandler);
+router.get('/attempts/:attemptId/review',protect,require('../middleware/auth').authorizeLearner,require('../services/navtaAnswerChecks').reviewHandler);
+
 router.post("/questions/structured", protect, authorizeRoles("admin"), createStructuredQuestions);
 
 router.post(
@@ -329,18 +332,21 @@ router.post(
 router.post(
   "/generate",
   protect,
+  require('../services/requestLimits').limit({scope:'practice-start',max:60}),
   generateTest
 );
 
 router.post(
   "/boss-battle",
   protect,
+  require('../services/requestLimits').limit({scope:'practice-start',max:60}),
   generateBossBattle
 );
 
 router.post(
   "/revenge-battle",
   protect,
+  require('../services/requestLimits').limit({scope:'practice-start',max:60}),
   generateRevengeBattle
 );
 
@@ -354,6 +360,7 @@ router.post(
 router.post(
   "/evaluate-answer",
   protect,
+  require('../middleware/aiLimits'),
   evaluateWrittenAnswer
 );
 

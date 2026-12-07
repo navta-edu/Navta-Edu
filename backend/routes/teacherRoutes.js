@@ -638,6 +638,7 @@ for (
 router.use(
   protect
 );
+router.use((req,res,next)=>{if(['GET','HEAD'].includes(req.method)&&/^\/questions(?:\/|$)/i.test(req.path)&&req.user.role!=='admin'&&!req.user.institution&&!req.portalTest)return res.status(403).json({message:'Answer-key access requires an enabled institution faculty account.'});next();});
 
 
 // =====================================================
