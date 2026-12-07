@@ -14,14 +14,18 @@ function normalizeQuestion(raw, allowedImages) {
   if (!["mcq", "short", "long"].includes(raw.questionType)) throw error("Select a valid question type.");
   const options = Array.isArray(raw.options) ? raw.options.map(text) : [];
   const written = raw.questionType !== "mcq";
-  const maxMarks = Number(raw.maxMarks);
+  const responseFormat = raw.responseFormat || (written ? raw.questionType : 'mcq');
+  require('../services/navtaResponseFormats').validateResponseFormat(responseFormat,raw.questionType);
+  if(raw.answerMode && raw.answerMode!=='single')throw error('This PYQ import supports single-answer objective and written questions.');
+  const structured = raw.caseParts?.length ? require('../services/questionStructure').caseFields({...raw,exam:'Boards',responseFormat,workflowStatus:'published'}) : {};
+  const maxMarks = Number(structured.maxMarks ?? raw.maxMarks);
   if (!Number.isFinite(maxMarks) || maxMarks <= 0) throw error("Enter positive marks for every question.");
   const correctAnswer = raw.correctAnswer === null || raw.correctAnswer === "" || raw.correctAnswer === undefined
     ? undefined : Number(raw.correctAnswer);
-  if (!written && (options.length !== 4 || options.some(option => !option))) {
+  if (!written && (options.length !== (responseFormat==='true-false-objective'?2:4) || options.some(option => !option))) {
     throw error("MCQs need four complete answer choices.");
   }
-  if (!written && correctAnswer !== undefined && (!Number.isInteger(correctAnswer) || correctAnswer < 0 || correctAnswer > 3)) {
+  if (!written && correctAnswer !== undefined && (!Number.isInteger(correctAnswer) || correctAnswer < 0 || correctAnswer >= options.length)) {
     throw error("Choose Option A, B, C or D as the answer.");
   }
   const candidates = [raw.questionImage, ...(Array.isArray(raw.questionImages) ? raw.questionImages : [])];
@@ -44,6 +48,8 @@ function normalizeQuestion(raw, allowedImages) {
     explanation: text(raw.explanation),
     keyPoints: written && Array.isArray(raw.keyPoints) ? raw.keyPoints.map(text).filter(Boolean) : [],
     evaluationInstructions: written ? text(raw.evaluationInstructions) : "",
+    ...structured, responseFormat, answerMode:'single',
+    ...(responseFormat==='matching'?{matchColumns:raw.matchColumns}:{}),
     maxMarks, questionImages: images,
     sourcePage: Number.isSafeInteger(Number(raw.sourcePage ?? raw.sourceDocument?.pageNumber))
       ? Number(raw.sourcePage ?? raw.sourceDocument?.pageNumber) : undefined,
@@ -85,6 +91,7 @@ async function saveImport(req, res) {
     if (chapter && (!mongoose.isObjectIdOrHexString(chapter) || !await Chapter.exists({ _id: chapter, subject }))) {
       throw error("Select a chapter belonging to the paper’s subject.");
     }
+    const classification=require('../services/pyqPaperBank').metadata(req.body,existing?.toObject()||{});
     await PYQ.init();
     const allowedImages = imageMap(job.result?.acceptedQuestions || []);
     const incoming = questions.map(question => normalizeQuestion(question, allowedImages));
@@ -101,11 +108,11 @@ async function saveImport(req, res) {
       const candidate = new PYQ({ ...existing.toObject(), questions: combined, questionCount: combined.length, scanJob: jobId });
       await candidate.validate();
       paper = await PYQ.findOneAndUpdate({ _id: existing._id, __v: existing.__v ?? { $exists: false }, archivedAt: null },
-        { $set: { questions: candidate.questions.toObject(), questionCount: combined.length, scanJob: jobId },
+        { $set: { ...classification,questions: candidate.questions.toObject(), questionCount: combined.length, scanJob: jobId },
           $addToSet: { importJobs: jobId }, $inc: { __v: 1 } }, { new: true });
       if (!paper) throw error("This paper changed. Reopen it before saving.", 409);
     } else {
-      paper = await PYQ.create({ subject, chapter, title: paperTitle, examName: exam, year: examYear,
+      paper = await PYQ.create({ ...classification,subject, chapter, title: paperTitle, examName: exam, year: examYear,
         questions: combined, questionCount: combined.length, scanJob: jobId, importJobs: [jobId], uploadedBy: req.user._id });
     }
     await recordAdminActivity(req.user, "Imported questions", "PYQ", paper._id);
