@@ -15,7 +15,8 @@ exports.listClasses = async (req, res) => {
       Chapter.distinct('classLevel')
     ]);
     const names = new Set(items.map(x => x.name.toLowerCase()));
-    const merged = [...items, ...legacy.filter(Boolean).filter(n => !names.has(String(n).toLowerCase())).map(name => ({ _id: null, name, code: slugCode(name), isActive: true, legacy: true }))];
+    const defaults = [...new Set([...require('../config/classLevels.json'), ...legacy.filter(Boolean)])];
+    const merged = [...items, ...defaults.filter(n => !names.has(String(n).toLowerCase())).map(name => ({ _id: null, name, code: slugCode(name), isActive: true, legacy: true }))].sort((a,b)=>a.name.localeCompare(b.name,undefined,{numeric:true}));
     res.json({ success: true, data: merged });
   } catch (error) { sendError(res, error); }
 };

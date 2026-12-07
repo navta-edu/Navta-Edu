@@ -7,7 +7,7 @@ const { createQuestionDiagram } = require("./navtaDiagramCropService");
 const { uploadQuestionImage } = require("./navtaImageService");
 
 const subjects = chapters.getSubjectNames();
-const classes = ["Class 11", "Class 12"];
+const classes = ["Class 6","Class 7","Class 8","Class 9","Class 10","Class 11","Class 12"];
 const exams = ["Boards", "JEE", "NEET"];
 const questionTypes = ["mcq", "short", "long"];
 const kinds = new Set(["study", "question", "solution", "review"]);

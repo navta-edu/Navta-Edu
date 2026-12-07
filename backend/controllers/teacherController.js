@@ -2700,6 +2700,7 @@ const normalizeQuestionType = (value) => {
 
 exports.getQuestionBank = async (req, res) => {
   try {
+    if(req.query.sourceMode==='pyq')return res.json(await require('../services/pyqPaperBank').list(req.query));
     const {
       subject,
       exam,
@@ -3029,6 +3030,7 @@ exports.getQuestionBank = async (req, res) => {
             questionType:
               type,
             responseFormat: question.responseFormat || '',
+            caseParts:require('../services/questionStructure').publicCaseParts(question.caseParts),
             matchColumns: question.matchColumns || null,
             answerMode: question.answerMode || 'single',
             caseStudy: question.caseStudy?.id ? question.caseStudy : null,
@@ -3124,7 +3126,7 @@ exports.getQuestionBank = async (req, res) => {
       error
     );
 
-    return res.status(500).json({
+    return res.status(error.statusCode || 500).json({
       success: false,
 
       message:

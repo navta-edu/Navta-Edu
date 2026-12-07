@@ -29,10 +29,7 @@ const navtaQuestionSchema = new mongoose.Schema(
 
     classLevel: {
       type: String,
-      enum: [
-        "Class 11",
-        "Class 12",
-      ],
+      enum: ["Class 6","Class 7","Class 8","Class 9","Class 10","Class 11","Class 12"],
       required: true,
     },
 
@@ -92,6 +89,7 @@ const navtaQuestionSchema = new mongoose.Schema(
       default: undefined,
     },
 
+    caseParts: {type:[new mongoose.Schema({question:String,marks:Number,modelAnswer:String,keyPoints:[String],alternative:{type:new mongoose.Schema({question:String,modelAnswer:String,keyPoints:[String]},{_id:false}),default:undefined}},{_id:false})],default:undefined},
     caseStudy: {
       id: String,
       passage: String,
@@ -434,7 +432,7 @@ const navtaQuestionSchema = new mongoose.Schema(
 
           return (
             Array.isArray(value) &&
-            value.length === 4 &&
+            value.length === (this.responseFormat==='true-false-objective'?2:4) &&
             value.every(
               (option) =>
                 typeof option === "string" &&
@@ -570,6 +568,7 @@ const navtaQuestionSchema = new mongoose.Schema(
 navtaQuestionSchema.pre(
   "validate",
   function (next) {
+    try{if(this.responseFormat==='true-false-objective'&&this.answerMode!=='single')throw Error('True / False objective questions use one correct choice.');if(this.caseParts?.length)Object.assign(this,require('../services/questionStructure').caseFields(this));if(this.responseFormat==='true-false-objective'&&this.questionType==='mcq'&&this.answerMode==='single'&&(!Number.isInteger(this.correctAnswer)||this.correctAnswer<0||this.correctAnswer>1))throw Error('True / False answer must be True or False.');}catch(e){return next(e);}
     // ---------------------------------------------
     // NEET AND JEE
     // Only MCQ questions are currently supported.

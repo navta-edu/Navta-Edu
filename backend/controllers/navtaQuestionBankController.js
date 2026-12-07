@@ -59,6 +59,7 @@ function validMarks(value, minimum = 1) {
 }
 
 function applyEditableFields(question, updates) {
+  if(Object.hasOwn(updates,'caseParts')){const value={...question.toObject(),...updates};Object.assign(question,require('../services/questionStructure').caseFields(value));}
   const written = ["short", "long"].includes(question.questionType);
   const answerMode = question.answerMode || "single";
   if (Object.hasOwn(updates, "responseFormat")) {

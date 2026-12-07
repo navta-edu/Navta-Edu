@@ -1,7 +1,7 @@
 const { gradeQuestion, roundMarks } = require('./navtaScoring');
 const publicQuestion = question => {
   const { questionId, questionType, responseFormat, question: text, options, answerMode, questionImage, questionImages, caseStudy, matchColumns, marks } = question;
-  return { questionId, questionType, responseFormat, question: text, options, answerMode, questionImage, questionImages, caseStudy, matchColumns, marks };
+  return { questionId, questionType, responseFormat, question: text, options, answerMode, questionImage, questionImages, caseStudy, caseParts:require('./questionStructure').publicCaseParts(question.caseParts), matchColumns, marks };
 };
 function cleanAnswers(input, questions) {
   if (!Array.isArray(input) || input.length > questions.length) throw Object.assign(new Error('Invalid answers.'), { statusCode: 400 });

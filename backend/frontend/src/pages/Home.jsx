@@ -46,7 +46,7 @@ export default function Home() {
     {
       icon: BookOpen,
       title: 'Chapter-wise Learning',
-      desc: 'Structured notes and focused revision paths for Class 11 and Class 12.',
+      desc: 'Structured notes and focused revision paths for Class 6 to Class 12.',
       accent: 'from-sky-500/20 to-cyan-500/5',
       iconClass: 'text-sky-500'
     },

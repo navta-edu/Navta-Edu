@@ -47,10 +47,7 @@ const VALID_DIFFICULTIES = [
   "Hard",
 ];
 
-const VALID_CLASS_LEVELS = [
-  "Class 11",
-  "Class 12",
-];
+const VALID_CLASS_LEVELS = ["Class 6","Class 7","Class 8","Class 9","Class 10","Class 11","Class 12"];
 
 const FIX_TEST_QUESTION_COUNT = 10;
 

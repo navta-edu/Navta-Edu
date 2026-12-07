@@ -63,7 +63,7 @@ const panicFixAttemptSchema = new mongoose.Schema(
 
     classLevel: {
       type: String,
-      enum: ["Class 11", "Class 12"],
+      enum: ["Class 6","Class 7","Class 8","Class 9","Class 10","Class 11","Class 12"],
       default: undefined,
     },
 

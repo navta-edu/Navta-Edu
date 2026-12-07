@@ -165,8 +165,8 @@ router.delete('/announcements/:id', requireStaff('announcements.manage'), wrap(a
 }));
 router.get('/question-bank', requireStaff('tests.manage'), wrap(async (req,res) => {
   const {page,size}=paging(req), filter=buildQuestionBankFilter({...req.query,workflowStatus:'published'});
-  const [questions,total]=await Promise.all([NavtaQuestion.find(filter).select('question questionType responseFormat subject exam classLevel chapter difficulty options answerMode questionImage questionImages caseStudy matchColumns maxMarks').sort({_id:-1}).skip((page-1)*size).limit(size).lean(),NavtaQuestion.countDocuments(filter)]);
-  res.json({questions,total,page,pages:Math.ceil(total/size)});
+  const [questions,total]=await Promise.all([NavtaQuestion.find(filter).select('question questionType responseFormat subject exam classLevel chapter difficulty options answerMode questionImage questionImages caseStudy caseParts matchColumns maxMarks').sort({_id:-1}).skip((page-1)*size).limit(size).lean(),NavtaQuestion.countDocuments(filter)]);
+  res.json({questions:questions.map(q=>({...q,caseParts:require('../services/questionStructure').publicCaseParts(q.caseParts)})),total,page,pages:Math.ceil(total/size)});
 }));
 router.get('/tests', wrap(async (req,res) => {
   if(req.user.role==='student'&&!require('../services/institutionFeatures').hasFeature(req,'assigned-tests'))throw fail(403,'Assigned tests are disabled for your account.');
@@ -183,7 +183,7 @@ router.post('/tests', requireStaff('tests.manage'), wrap(async (req,res) => {
   questionIds.forEach(objectId);
   const questions=await NavtaQuestion.find({...buildQuestionBankFilter({workflowStatus:'published'}),_id:{$in:questionIds}}).lean();
   if(questions.length!==questionIds.length)throw fail(400,'Some questions are unavailable. Refresh the question bank.');
-  const selected=questionIds.map(id=>{const q=questions.find(q=>String(q._id)===id);const max=Number(marks?.[id] ?? q.maxMarks ?? 1);if(!Number.isFinite(max)||max<1||max>100||require('../services/navtaScoring').roundMarks(max)!==max)throw fail(400,'Marks must be between 1 and 100, with at most two decimal places.');return {...q,questionId:id,marks:max};});
+  const selected=questionIds.map(id=>{const q=questions.find(q=>String(q._id)===id);const max=Number(marks?.[id] ?? q.maxMarks ?? 1);if(!Number.isFinite(max)||max<1||max>100||require('../services/navtaScoring').roundMarks(max)!==max)throw fail(400,'Marks must be between 1 and 100, with at most two decimal places.');if(q.caseParts?.length&&max!==require('../services/navtaScoring').roundMarks(q.caseParts.reduce((n,p)=>n+p.marks,0)))throw fail(400,'Case marks must match the sum of its parts. Edit the question parts to change marks.');return {...q,questionId:id,marks:max};});
   // Keep every case-study group complete, including groups spanning bank pages.
   for(const question of selected){const group=question.caseStudy?.id;if(!group)continue;const groupIds=await NavtaQuestion.find({...buildQuestionBankFilter({workflowStatus:'published'}),'caseStudy.id':group}).distinct('_id');if(groupIds.some(id=>!questionIds.includes(String(id))))throw fail(400,'Select all questions belonging to each case study.');}
   const assessment=await Assessment.create({title,description:text(req.body.description,3000),classLevel,section:text(req.body.section,30),duration,opensAt,closesAt,createdBy:req.user.id,questions:selected,totalMarks:require('../services/navtaScoring').roundMarks(selected.reduce((sum,q)=>sum+q.marks,0))});

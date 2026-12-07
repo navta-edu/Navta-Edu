@@ -13,6 +13,7 @@ const questionProjection = {
   numericAnswer: 1,
   answerMode: 1,
   caseStudy: 1,
+  caseParts:1,
   matchColumns: 1,
   explanation: 1,
   chapter: 1,
@@ -94,7 +95,7 @@ async function selectStandardQuestions(filter, count) {
 
 function publicQuestion(question) {
   const { modelAnswer, keyPoints, evaluationInstructions, ...studentQuestion } = question;
-  return studentQuestion;
+  return {...studentQuestion,caseParts:require('./questionStructure').publicCaseParts(question.caseParts)};
 }
 
 module.exports = { selectStandardQuestions, publicQuestion };

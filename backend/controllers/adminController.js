@@ -608,7 +608,7 @@ async function savePYQ(req, res, updating) {
       return res.status(400).json({ success: false, message: 'Select a chapter that belongs to the subject.' });
     }
 
-    const fields = { subject, chapter, title: paperTitle, examName: exam, year: examYear, pdfUrl: url };
+    const fields = { subject, chapter, title: paperTitle, examName: exam, year: examYear, pdfUrl: url,...require('../services/pyqPaperBank').metadata(req.body,paper?.toObject()||{}) };
     if (paper) {
       paper.set(fields);
       paper.increment();
@@ -620,7 +620,7 @@ async function savePYQ(req, res, updating) {
     await recordAdminActivity(req.user, updating ? 'Updated' : 'Created', 'PYQ', paper._id);
     return res.status(updating ? 200 : 201).json({ success: true, data: paper });
   } catch (error) {
-    const invalid = error.name === 'ValidationError';
+    const invalid = error.name === 'ValidationError'||error.statusCode===400;
     return res.status(invalid ? 400 : 500).json({
       success: false,
       message: invalid ? 'Check the paper details before saving.' : 'Unable to save this PYQ.'

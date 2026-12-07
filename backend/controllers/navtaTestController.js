@@ -1665,10 +1665,7 @@ exports.createPDFCropQuestion = async (
     }
 
     if (
-      classLevel !==
-        "Class 11" &&
-      classLevel !==
-        "Class 12"
+      !["Class 6","Class 7","Class 8","Class 9","Class 10","Class 11","Class 12"].includes(classLevel)
     ) {
       return res.status(400).json({
         success: false,
@@ -2051,6 +2048,7 @@ exports.createQuestion = async (req, res) => {
   const uploadedIds = [];
   let persisted = false;
   try {
+    if(req.body.caseParts?.length)req.body={...req.body,...require('../services/questionStructure').caseFields(req.body)};
     const {
       subject,
       exam,
@@ -2098,8 +2096,7 @@ exports.createQuestion = async (req, res) => {
     }
 
     if (
-      classLevel !== "Class 11" &&
-      classLevel !== "Class 12"
+      !["Class 6","Class 7","Class 8","Class 9","Class 10","Class 11","Class 12"].includes(classLevel)
     ) {
       return res.status(400).json({
         success: false,
@@ -2140,6 +2137,8 @@ exports.createQuestion = async (req, res) => {
       questionType: resolvedQuestionType,
       ...(req.body.responseFormat ? { responseFormat: req.body.responseFormat } : {}),
       question: question.trim(),
+      ...(req.body.caseParts?.length?{caseParts:req.body.caseParts}:{}),
+      ...(req.body.matchColumns?{matchColumns:req.body.matchColumns}:{}),
 
       explanation: String(
         explanation || ""
@@ -2154,12 +2153,12 @@ exports.createQuestion = async (req, res) => {
     if (resolvedQuestionType === "mcq") {
       if (
         !Array.isArray(options) ||
-        options.length !== 4
+        options.length !== (req.body.responseFormat==='true-false-objective'?2:4)
       ) {
         return res.status(400).json({
           success: false,
           message:
-            "Exactly 4 options are required for MCQ questions.",
+            "Use two choices for objective True / False, or four for other MCQs.",
         });
       }
 
@@ -2176,7 +2175,7 @@ exports.createQuestion = async (req, res) => {
         return res.status(400).json({
           success: false,
           message:
-            "All 4 MCQ options must contain text.",
+            "All answer choices must contain text.",
         });
       }
 
@@ -2186,7 +2185,7 @@ exports.createQuestion = async (req, res) => {
       if (
         !Number.isInteger(answerIndex) ||
         answerIndex < 0 ||
-        answerIndex > 3
+        answerIndex >= options.length
       ) {
         return res.status(400).json({
           success: false,
@@ -3222,8 +3221,7 @@ exports.confirmAIImport = async (req, res) => {
 
       if (
         classLevel &&
-        classLevel !== "Class 11" &&
-        classLevel !== "Class 12"
+        !["Class 6","Class 7","Class 8","Class 9","Class 10","Class 11","Class 12"].includes(classLevel)
       ) {
         reasons.push(
           "Invalid class."
@@ -3403,7 +3401,7 @@ exports.confirmAIImport = async (req, res) => {
           )
         ) {
           reasons.push(
-            "All 4 MCQ options must contain text."
+            "All answer choices must contain text."
           );
         }
 
@@ -4062,7 +4060,7 @@ exports.generateTest = async (req, res) => {
       typeof subject !== "string" ||
       !Object.hasOwn(allowedExams, subject) ||
       !allowedExams[subject].includes(exam) ||
-      !["Class 11", "Class 12"].includes(classLevel) ||
+      !["Class 6","Class 7","Class 8","Class 9","Class 10","Class 11","Class 12"].includes(classLevel) ||
       typeof chapter !== "string" ||
       !chapter.trim() ||
       !validDifficulties.includes(difficulty)
@@ -4260,8 +4258,7 @@ exports.generateBossBattle = async (req, res) => {
     }
 
     if (
-      classLevel !== "Class 11" &&
-      classLevel !== "Class 12"
+      !["Class 6","Class 7","Class 8","Class 9","Class 10","Class 11","Class 12"].includes(classLevel)
     ) {
       return res.status(400).json({
         success: false,
@@ -5063,8 +5060,7 @@ exports.generateRevengeBattle = async (req, res) => {
     }
 
     if (
-      classLevel !== "Class 11" &&
-      classLevel !== "Class 12"
+      !["Class 6","Class 7","Class 8","Class 9","Class 10","Class 11","Class 12"].includes(classLevel)
     ) {
       return res.status(400).json({
         success: false,

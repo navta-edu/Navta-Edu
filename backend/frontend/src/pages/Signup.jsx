@@ -17,7 +17,7 @@ export default function Signup() {
   const [password, setPassword] = useState('');
   const [role, setRole] = useState(preselectedRole);
   const [classLevel, setClassLevel] = useState('');
-  const [classOptions, setClassOptions] = useState(['Class 10', 'Class 11', 'Class 12']);
+  const [classOptions, setClassOptions] = useState(["Class 6","Class 7","Class 8","Class 9","Class 10","Class 11","Class 12"]);
   const [qualification, setQualification] = useState('');
   const [bio, setBio] = useState('');
   
@@ -47,7 +47,7 @@ export default function Signup() {
         const apiNames = rows
           .map((item) => typeof item === 'string' ? item : item?.name)
           .filter(Boolean);
-        const standardNames = ['Class 10', 'Class 11', 'Class 12'];
+        const standardNames = ["Class 6","Class 7","Class 8","Class 9","Class 10","Class 11","Class 12"];
         const merged = [...new Set([...standardNames, ...apiNames])];
         if (!cancelled) setClassOptions(merged);
       })

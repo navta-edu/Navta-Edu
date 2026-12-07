@@ -80,7 +80,7 @@ preparations: ["NEET", "Boards"],
 },
 };
 
-const CLASSES = ["Class 11", "Class 12"];
+const CLASSES = ["Class 6","Class 7","Class 8","Class 9","Class 10","Class 11","Class 12"];
 
 // NAVTA Test uses "Maths". Older Study Notes data may still say
 // "Math" or "Mathematics", so keep all three names compatible.

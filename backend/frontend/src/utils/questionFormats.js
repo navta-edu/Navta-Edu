@@ -6,6 +6,8 @@ export const QUESTION_FORMATS = [
   ['essay', 'Essay / Extended Answer', 'long'],
   ['fill-blank', 'Fill in the Blanks', 'short'],
   ['true-false', 'True / False with Reason', 'short'],
+  ['statement-based','Statement Based','mcq'],
+  ['true-false-objective','True / False Objective','mcq'],
   ['assertion-reason', 'Assertion and Reason', 'mcq'],
   ['case-study', 'Case Study', null],
   ['diagram-based', 'Diagram Based', null],
@@ -31,6 +33,7 @@ export function sectionLetter(index) {
   return label;
 }
 export function compatibleFormats(question) {
+  if(question.caseParts?.length)return QUESTION_FORMATS.filter(([value])=>value==='case-study');
   const type = question.questionType || 'mcq';
   return QUESTION_FORMATS.filter(([value, , core]) => (!core || core === type) &&
     (!['numeric', 'multiple', 'matching'].includes(value) || questionFormat(question) === value) &&
@@ -39,8 +42,8 @@ export function compatibleFormats(question) {
 export function usedQuestionIds(questions) {
   return new Set(questions.flatMap(question => [question._id, question.orQuestion?._id].filter(Boolean)));
 }
-export function canUseAlternative(slot, candidate, questions) {
-  return !slot.caseStudy?.id && !candidate.caseStudy?.id && !usedQuestionIds(questions).has(candidate._id) &&
+export function canUseAlternative(slot, candidate, questions, allowStructured=false) {
+  return (!slot.caseParts?.length&&!candidate.caseParts?.length||allowStructured&&slot.caseParts?.length&&candidate.caseParts?.length&&Number(slot.paperMarks??slot.maxMarks)===Number(candidate.maxMarks)) && !slot.caseStudy?.id && !candidate.caseStudy?.id && !usedQuestionIds(questions).has(candidate._id) &&
     (slot.questionType || 'mcq') === (candidate.questionType || 'mcq') && (slot.answerMode || 'single') === (candidate.answerMode || 'single') &&
     slot.subject === candidate.subject && (slot.exam || slot.preparation) === (candidate.exam || candidate.preparation) &&
     slot.classLevel === candidate.classLevel && questionFormat(slot) === questionFormat(candidate);
