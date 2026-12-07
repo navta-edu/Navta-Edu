@@ -1,3 +1,4 @@
+import {CasePartsView} from '../components/StructuredQuestions';
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import { useStudyAuth as useAuth } from "../context/AuthContext";
@@ -76,7 +77,7 @@ const PREPARATION_OPTIONS = {
   },
 };
 
-const CLASSES = ["Class 11", "Class 12"];
+const CLASSES = ["Class 6","Class 7","Class 8","Class 9","Class 10","Class 11","Class 12"];
 
 const CHAPTERS = {
   Physics: {
@@ -1303,6 +1304,7 @@ function NavtaQuestionBody({ question }) {
           visualShellClassName="navta-question-image-shell"
         />
       </h2>
+      <CasePartsView parts={question.caseParts}/>
     </div>
   );
 }
@@ -4275,7 +4277,7 @@ export default function NavtaTestPage() {
                 </div>
 
                 <h2>{item}</h2>
-                <p>Class 11 and Class 12 chapter-wise tests</p>
+                <p>Class 6 to Class 12 chapter-wise tests</p>
                 <span className="navta-continue">
                   Continue →
                 </span>

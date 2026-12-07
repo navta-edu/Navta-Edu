@@ -15,7 +15,7 @@ export default function Onboarding() {
   const [department, setDepartment] = useState('');
   const [schoolName, setSchoolName] = useState('');
   const [classLevel, setClassLevel] = useState(user?.classLevel || '');
-  const [classOptions, setClassOptions] = useState(['Class 10', 'Class 11', 'Class 12']);
+  const [classOptions, setClassOptions] = useState(["Class 6","Class 7","Class 8","Class 9","Class 10","Class 11","Class 12"]);
   
   const [loading, setLoading] = useState(false);
   const [errorMsg, setErrorMsg] = useState('');
@@ -33,7 +33,7 @@ export default function Onboarding() {
         const names = rows
           .map((item) => typeof item === 'string' ? item : item?.name)
           .filter(Boolean);
-        const standardClasses = ['Class 10', 'Class 11', 'Class 12'];
+        const standardClasses = ["Class 6","Class 7","Class 8","Class 9","Class 10","Class 11","Class 12"];
         const merged = [...new Set([...standardClasses, ...names])];
 
         if (!cancelled) {

@@ -1,3 +1,4 @@
+import StructuredQuestionCreator from '../components/StructuredQuestions';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { Database, PenLine, ListTree, FileUp, SlidersHorizontal } from 'lucide-react';
 import { QUESTION_FORMATS } from '../utils/questionFormats';
@@ -47,10 +48,7 @@ export const DIFFICULTIES = [
   "Hard",
 ];
 
-export const CLASSES = [
-  "Class 11",
-  "Class 12",
-];
+export const CLASSES = ["Class 6","Class 7","Class 8","Class 9","Class 10","Class 11","Class 12"];
 
 export const CHAPTERS = {
   Physics: {
@@ -6842,6 +6840,7 @@ export default function AdminNavtaTest() {
             buildHeaders={buildAdminHeaders}
             onSaved={fetchSavedQuestions}
           /></div>
+          {studioView==='manual'&&<StructuredQuestionCreator onSaved={()=>fetchSavedQuestions(appliedQuestionFilters,1)}/>}
           <div hidden={studioView !== 'manual'} id="manual-question-entry" className="admin-navta-test-card scroll-mt-24" tabIndex={-1}>
 
             <form

@@ -1,3 +1,6 @@
+import PaperFormatting from '../components/PaperFormatting';
+import {CasePartsView,MatchColumnsView} from '../components/StructuredQuestions';
+import {paperLayout,paperSection} from '../utils/paperLayout';
 import PaperDrafts from '../components/PaperDrafts';
 import React, {
   memo,
@@ -52,10 +55,7 @@ const EXAMS = [
   'Boards'
 ];
 
-const CLASSES = [
-  'Class 11',
-  'Class 12'
-];
+const CLASSES = ["Class 6","Class 7","Class 8","Class 9","Class 10","Class 11","Class 12"];
 
 const DIFFICULTIES = [
   'Easy',
@@ -421,7 +421,7 @@ function SelectedQuestionPreview({ question }) {
   const { text, images } = getQuestionDisplay(question);
   return (
     <div className="min-w-0 flex-1 text-xs font-semibold text-slate-700 dark:text-slate-200">
-      <PaperMathText value={text} />
+      {question.sourceReference?.type==='pyq'&&<p className="mb-2 text-primary-600">Actual PYQ · {question.sourceReference.examAuthority} · {question.sourceReference.year}</p>}<PaperMathText value={text} /><CasePartsView parts={question.caseParts}/><MatchColumnsView columns={question.matchColumns}/>
       {images.map(image => <QuestionImage key={image.url} src={image.url} alt={image.altText || 'Question diagram'} />)}
     </div>
   );
@@ -548,6 +548,7 @@ export default function QuestionPaperBuilder() {
     filters,
     setFilters
   ] = useState({
+    sourceMode:'bank',pyqExam:'',pyqYear:'',responseFormat:'',
     subject: '',
     exam: '',
     classLevel: '',
@@ -588,11 +589,11 @@ export default function QuestionPaperBuilder() {
   const [replacementSearch, setReplacementSearch] = useState('');
   const [showSections, setShowSections] = useState(true);
   const chooserSlot = selectedQuestions.find(question => question._id === choosingFor?.id);
-  const candidates = chooserSlot ? questions.filter(candidate => canUseAlternative(chooserSlot, candidate, selectedQuestions) &&
+  const candidates = chooserSlot ? questions.filter(candidate => canUseAlternative(chooserSlot, candidate, selectedQuestions,choosingFor?.mode==='replace') &&
     (candidate.question || '').toLowerCase().includes(replacementSearch.toLowerCase())) : [];
   function chooseQuestion(candidate) {
     setSelectedQuestions(current => current.map(slot => {
-      if (slot._id !== choosingFor?.id || !canUseAlternative(slot, candidate, current)) return slot;
+      if (slot._id !== choosingFor?.id || !canUseAlternative(slot, candidate, current,choosingFor.mode==='replace')) return slot;
       if (choosingFor.mode === 'or') return { ...slot, orQuestion: candidate };
       return { ...candidate, paperMarks: slot.paperMarks, paperFormat: slot.paperFormat, orQuestion: slot.orQuestion };
     }));
@@ -602,7 +603,7 @@ export default function QuestionPaperBuilder() {
     setSelectedQuestions(current => current.map(slot => slot._id === id ? { ...slot, paperFormat: value } : slot));
   }
   function organiseSections() {
-    const order = value => QUESTION_FORMATS.findIndex(format => format[0] === questionFormat(value));
+    const layout=paperLayout(paperDetails);const order = value => layout.preset==='board'?paperSection(value,layout).order:QUESTION_FORMATS.findIndex(format => format[0] === questionFormat(value));
     setSelectedQuestions(current => [...current].sort((a,b) => order(a) - order(b)));
   }
 
@@ -677,6 +678,7 @@ export default function QuestionPaperBuilder() {
           );
         }
 
+        for(const key of ['sourceMode','pyqExam','pyqYear','responseFormat'])if(filters[key])params.set(key,filters[key]);
         const query =
           params.toString();
 
@@ -770,7 +772,7 @@ export default function QuestionPaperBuilder() {
     filters.chapter,
     filters.difficulty,
     filters.questionType,
-    filters.search,bankPage
+    filters.search,filters.sourceMode,filters.pyqExam,filters.pyqYear,filters.responseFormat,bankPage
   ]);
 
   // ===================================================
@@ -804,6 +806,7 @@ export default function QuestionPaperBuilder() {
 
   const resetFilters = () => {
     setFilters({
+      sourceMode:'bank',pyqExam:'',pyqYear:'',responseFormat:'',
       subject: '',
       exam: '',
       classLevel: '',
@@ -1054,11 +1057,15 @@ export default function QuestionPaperBuilder() {
         window.alert(`Question ${invalid + 1} needs question text and valid marks with up to two decimal places.`);
         return;
       }
+      const layout=paperLayout(paperDetails);
+      if(filters.sourceMode==='pyq'&&selectedQuestions.some(q=>!q.sourceReference||q.sourceReference.type!=='pyq')){window.alert('This paper contains a non-PYQ question. Clear the selection and choose actual PYQs only.');return;}
       const printQuestions = selectedQuestions.flatMap(question => [question, question.orQuestion].filter(Boolean));
       const hasMath = printQuestions.some(question => [
         getQuestionDisplay(question).text,
         ...getQuestionDisplay(question).options,
         question.caseStudy?.passage,
+        ...(question.caseParts||[]).flatMap(p=>[p.question,p.alternative?.question||'']),
+        ...(question.matchColumns?.left||[]).map(p=>p.text),...(question.matchColumns?.right||[]).map(p=>p.text),
       ].some(value => preparePaperMath(value).split(paperMathSegments).length > 1));
 
       const printWindow =
@@ -1076,26 +1083,17 @@ export default function QuestionPaperBuilder() {
         return;
       }
 
-      const renderChoice = (question, label, marks, includePassage = true) => {
-        const { text, images, imageOnly, options } = getQuestionDisplay(question);
-        const passage = includePassage && question.caseStudy?.passage
-          ? '<p class="case-passage"><strong>Case study</strong><br>' + renderPaperText(question.caseStudy.passage) + '</p>' : '';
-        const optionsHtml = question.answerMode === 'numeric' ? '<p>Numerical answer ____________________</p>' :
-          normalizeQuestionType(question.questionType) === 'mcq' && options.length ?
-          (question.answerMode === 'multiple' ? '<p class="answer-note">Select all correct choices.</p>' : '') +
-          '<div class="options' + (options.some(option => option.length > 75 || /[\r\n]|\$\$|\\\[/.test(option)) ? ' options-wide' : '') + '">' +
-          options.map((option,i) => '<div class="option"><strong>' + String.fromCharCode(65+i) + '.</strong> ' + renderPaperText(option) + '</div>').join('') + '</div>' : '';
-        return '<div class="question">' + passage + '<div class="question-row"><div class="question-text"><strong>' + label + '.</strong> ' + renderPaperText(text) + '</div><div class="marks">[' + escapeHtml(String(marks)) + (Number(marks) === 1 ? ' Mark]' : ' Marks]') + '</div></div>' +
-          images.map((image,i) => '<div class="question-image-wrap' + (imageOnly && i === 0 ? ' question-crop' : '') + '"><img class="question-image" src="' + escapeHtml(image.url) + '" alt="' + escapeHtml(image.altText || 'Question diagram') + '" /></div>').join('') + optionsHtml + '</div>';
+      const renderChoice = (question,label,marks,includePassage=true) => {
+        const {text,images,imageOnly,options}=getQuestionDisplay(question);
+        const passage=includePassage&&question.caseStudy?.passage?'<p class="case-passage"><strong>Case study</strong><br>'+renderPaperText(question.caseStudy.passage)+'</p>':'';
+        const columns=question.matchColumns;const table=columns?.left?.length?'<table class="match-table"><thead><tr><th>'+escapeHtml(columns.leftTitle||'List I')+'</th><th>'+escapeHtml(columns.rightTitle||'List II')+'</th></tr></thead><tbody>'+Array.from({length:Math.max(columns.left.length,columns.right?.length||0)},(_,i)=>'<tr><td>'+escapeHtml(columns.left[i]?.label||'')+'. '+renderPaperText(columns.left[i]?.text||'')+'</td><td>'+escapeHtml(columns.right?.[i]?.label||'')+'. '+renderPaperText(columns.right?.[i]?.text||'')+'</td></tr>').join('')+'</tbody></table>':'';
+        const parts=(question.caseParts||[]).map((part,i)=>'<div class="case-part"><p><strong>('+String.fromCharCode(97+i)+')</strong> '+renderPaperText(part.question)+' <span class="part-marks">['+escapeHtml(String(part.marks))+' marks]</span></p>'+(part.alternative?'<p class="paper-or">OR</p><p><strong>('+String.fromCharCode(97+i)+')</strong> '+renderPaperText(part.alternative.question)+' <span class="part-marks">['+escapeHtml(String(part.marks))+' marks]</span></p>':'')+'</div>').join('');
+        const optionsHtml=question.answerMode==='numeric'?'<p>Numerical answer ____________________</p>':normalizeQuestionType(question.questionType)==='mcq'&&options.length?(question.answerMode==='multiple'?'<p class="answer-note">Select all correct choices.</p>':'')+'<div class="options'+(options.some(o=>o.length>75||/[\r\n]|\$\$|\\\[/.test(o))?' options-wide':'')+'">'+options.map((o,i)=>'<div class="option"><strong>'+String.fromCharCode(65+i)+'.</strong> '+renderPaperText(o)+'</div>').join('')+'</div>':'';
+        return '<article class="question'+(parts?' structured-case':'')+'">'+passage+'<div class="question-row"><div class="question-text"><strong>'+label+'.</strong> '+renderPaperText(text)+'</div><div class="marks">['+escapeHtml(String(marks))+' Marks]</div></div>'+images.map((img,i)=>'<div class="question-image-wrap'+(imageOnly&&i===0?' question-crop':'')+'"><img class="question-image" src="'+escapeHtml(img.url)+'" alt="'+escapeHtml(img.altText||'Question diagram')+'" /></div>').join('')+table+parts+optionsHtml+'</article>';
       };
-      let sectionIndex = 0;
-      const questionHtml = selectedQuestions.map((question,index) => {
-        const newSection = showSections && (!index || questionFormat(selectedQuestions[index-1]) !== questionFormat(question));
-        const section = newSection ? '<h2 class="paper-section">Section ' + sectionLetter(sectionIndex++) + ' — ' + escapeHtml(formatLabel(questionFormat(question))) + '</h2>' : '';
-        const includePassage = !index || selectedQuestions[index-1]?.caseStudy?.id !== question.caseStudy?.id || newSection;
-        const primary = renderChoice(question, String(index+1) + (question.orQuestion ? ' (a)' : ''), question.paperMarks, includePassage);
-        return section + primary + (question.orQuestion ? '<p class="paper-or">OR</p>' + renderChoice(question.orQuestion, String(index+1) + ' (b)', question.paperMarks) : '');
-      }).join('');
+      let sectionIndex=0;
+      const groupKey=q=>layout.preset==='board'?paperSection(q,layout).key:questionFormat(q);
+      const questionHtml=selectedQuestions.map((question,index)=>{const newSection=showSections&&(!index||groupKey(selectedQuestions[index-1])!==groupKey(question)),sectionQuestions=selectedQuestions.filter(q=>groupKey(q)===groupKey(question)),sectionMarks=sectionQuestions.reduce((n,q)=>n+Number(q.paperMarks),0),label=layout.preset==='board'?paperSection(question,layout).label:formatLabel(questionFormat(question));const section=newSection?'<h2 class="paper-section">Section '+sectionLetter(sectionIndex++)+' — '+escapeHtml(label)+'<small>'+sectionQuestions.length+' questions · '+sectionMarks+' marks</small></h2>':'';const includePassage=!index||selectedQuestions[index-1]?.caseStudy?.id!==question.caseStudy?.id||newSection;return section+'<div class="question-unit">'+renderChoice(question,String(index+1)+(question.orQuestion?' (a)':''),question.paperMarks,includePassage)+(question.orQuestion?'<p class="paper-or">OR</p>'+renderChoice(question.orQuestion,String(index+1)+' (b)',question.paperMarks):'')+'</div>';}).join('');
 
       printWindow.document.write(`
         <!DOCTYPE html>
@@ -1131,7 +1129,8 @@ export default function QuestionPaperBuilder() {
 
             @page {
               size: A4;
-              margin: 14mm;
+              margin: ${layout.margin}mm;
+              @bottom-right {content: "Page " counter(page) " of " counter(pages);font-size:8pt;}
             }
 
             * {
@@ -1151,8 +1150,8 @@ export default function QuestionPaperBuilder() {
 
               background: white;
 
-              font-size: 10.5pt;
-              line-height: 1.35;
+              font-size: ${layout.fontSize}pt;
+              line-height: ${layout.lineHeight};
             }
 
             .brand {
@@ -1301,11 +1300,19 @@ export default function QuestionPaperBuilder() {
               font-size: 10px;
             }
 
+
+            .questions{column-count:${layout.columns};column-gap:9mm;column-rule:${layout.columns===2?'0.2mm solid #d1d5db':'none'}}
+            .question-unit{break-inside:avoid;margin-bottom:${layout.gap}mm}
+            .question{margin-bottom:0}.structured-case{break-inside:auto}.case-part{break-inside:avoid;margin-top:3mm}.case-part p{margin:2mm 0}.part-marks{font-weight:bold;white-space:nowrap}
+            .paper-section{break-after:avoid;column-span:all;border-block:0.3mm solid #333;padding:2mm 0}.paper-section small{display:block;font-size:9pt;font-weight:normal;margin-top:1mm}
+            .match-table{border-collapse:collapse;width:100%;margin:3mm 0;break-inside:avoid}.match-table th,.match-table td{border:0.2mm solid #555;padding:2mm;text-align:left;vertical-align:top;width:50%}
+            .layout-board .question-unit{border:0.2mm solid #555;padding:3mm}.layout-board .marks{border-left:0.2mm solid #aaa;padding-left:3mm}.question-image{max-width:100%;max-height:100mm;object-fit:contain}.question-image-wrap{margin-left:0}
+            .student-identification{display:flex;justify-content:space-between;margin:4mm 0;font-size:10pt}.additional-meta{text-align:center;font-size:10pt;margin:2mm 0}.instructions{white-space:normal}.instructions p{white-space:pre-line}.layout-compact .brand{font-size:20px}
           </style>
 
         </head>
 
-        <body>
+        <body class="layout-${layout.preset}">
 
           <div class="brand">
             NAVTA
@@ -1323,6 +1330,7 @@ export default function QuestionPaperBuilder() {
             )}
           </div>
 
+          <p class="additional-meta">${escapeHtml(paperDetails.academicSession||'')} ${paperDetails.subjectCode?' · Subject code: '+escapeHtml(paperDetails.subjectCode):''}</p><p class="student-identification"><span>Name: ____________________</span><span>Roll No.: ______________</span></p>
           <div class="meta">
 
             <div>
@@ -1421,7 +1429,7 @@ export default function QuestionPaperBuilder() {
                     General Instructions
                   </strong>
 
-                  <p>${escapeHtml(paperDetails.instructions)}</p>${selectedQuestions.some(question => question.orQuestion) ? '<p>Attempt either alternative wherever OR is shown. Each OR pair carries the displayed marks once.</p>' : ''}
+                  <p>${escapeHtml(paperDetails.instructions)}</p>${selectedQuestions.some(question => question.orQuestion||question.caseParts?.some(part=>part.alternative)) ? '<p>Attempt either alternative wherever OR is shown. Each OR pair carries the displayed marks once.</p>' : ''}
 
                 </div>
               `
@@ -1436,7 +1444,7 @@ export default function QuestionPaperBuilder() {
 
           <p id="print-error" class="print-error" role="alert" hidden></p>
           <div class="footer">
-            Generated using NAVTA Paper Builder
+            ${escapeHtml(paperDetails.footerText||'Generated using NAVTA Paper Builder')}
           </div>
 
           <script>
@@ -1450,7 +1458,7 @@ export default function QuestionPaperBuilder() {
                   return;
                 }
                 try {
-                  const sections = Array.from(document.querySelectorAll('.question-text, .option, .case-passage'));
+                  const sections = Array.from(document.querySelectorAll('.question-text, .option, .case-passage, .case-part, .match-table td'));
                   if (${hasMath}) {
                     if (!window.MathJax?.startup?.promise) throw Error('MathJax unavailable');
                     await window.MathJax.startup.promise;
@@ -1496,6 +1504,7 @@ export default function QuestionPaperBuilder() {
         pb-16
       "
     >
+<PaperFormatting details={paperDetails} onChange={next=>{if(next.layout!==paperDetails.layout){if(next.layout==='compact')setShowSections(false);if(next.layout==='board')setShowSections(true);}setPaperDetails(next);}} onOrganise={organiseSections}/>
       <PaperDrafts snapshot={{selectedQuestions,paperDetails,showSections}} onDirtyChange={setPaperDraftDirty} onRestore={value=>{setSelectedQuestions(value.selectedQuestions||[]);setPaperDetails(previous=>({...previous,...value.paperDetails}));setShowSections(value.showSections!==false);}}/>
       {/* HEADER */}
 
@@ -1742,6 +1751,7 @@ export default function QuestionPaperBuilder() {
               </div>
             </div>
 
+<div className="grid gap-3 sm:grid-cols-3 my-4"><label>Question source<select className="block w-full rounded border bg-transparent p-2" value={filters.sourceMode||'bank'} onChange={e=>{if(selectedQuestions.length&&!window.confirm('Switch question source and clear the selected paper?'))return;setSelectedQuestions([]);setQuestions([]);setLoading(true);bankRequest.current++;setFilters(f=>({...f,sourceMode:e.target.value,pyqExam:'',pyqYear:''}));}}><option value="bank">NAVTA / institution question bank</option><option value="pyq">Only actual PYQs</option></select></label>{filters.sourceMode==='pyq'&&<><label>PYQ examination<select className="block w-full rounded border bg-transparent p-2" value={filters.pyqExam} onChange={e=>setFilter('pyqExam',e.target.value)}><option value="">CBSE + NEET + JEE</option>{['CBSE','NEET','JEE Main','JEE Advanced'].map(x=><option key={x}>{x}</option>)}</select></label><label>PYQ year · blank for all<input className="block w-full rounded border bg-transparent p-2" type="number" min={1950} max={2099} value={filters.pyqYear} onChange={e=>setFilter('pyqYear',e.target.value)}/></label></>}<label>Question format<select className="block w-full rounded border bg-transparent p-2" value={filters.responseFormat||''} onChange={e=>setFilter('responseFormat',e.target.value)}><option value="">All formats</option>{QUESTION_FORMATS.map(([id,label])=><option key={id} value={id}>{label}</option>)}</select></label></div>{filters.sourceMode==='pyq'&&<p className="text-sm my-2">PYQ-only uses source-tagged actual exam papers with scanned questions. Sample, practice and unclassified papers are excluded. Classify papers in the PYQ Library to include them.</p>}
             <div
               className="
                 relative
@@ -2261,6 +2271,8 @@ export default function QuestionPaperBuilder() {
                                 <PaperMathText value={text} />
                               </p>
 
+                              {question.sourceReference?.type==='pyq'&&<p className="mt-2 text-xs font-bold text-primary-600">Actual PYQ · {question.sourceReference.examAuthority} · {question.sourceReference.year}</p>}
+                              <CasePartsView parts={question.caseParts}/><MatchColumnsView columns={question.matchColumns}/>
                               {images.map(image => <QuestionImage key={image.url} src={image.url} alt={image.altText || 'Question diagram'} />)}
 
                               {normalizeQuestionType(
@@ -2779,6 +2791,7 @@ export default function QuestionPaperBuilder() {
                           min="0"
                           step="0.01"
                           aria-label={`Marks for question ${index + 1}`}
+                          disabled={!!question.caseParts?.length}
                           value={
                             question.paperMarks
                           }
@@ -2809,7 +2822,7 @@ export default function QuestionPaperBuilder() {
                     <div className="mt-3 flex flex-wrap items-center gap-2 text-sm">
                       <label>Paper format <select aria-label={"Format for question " + (index+1)} className="rounded border p-1 dark:bg-slate-900" value={questionFormat(question)} onChange={event => updatePaperFormat(question._id,event.target.value)} disabled={Boolean(question.orQuestion) || Boolean(question.caseStudy?.id)}>{compatibleFormats(question).map(([value,label]) => <option key={value} value={value}>{label}</option>)}</select></label>
                       <button type="button" className="rounded border px-2 py-1 disabled:opacity-40" disabled={Boolean(question.caseStudy?.id)} onClick={() => {setReplacementSearch('');setChoosingFor({id:question._id,mode:'replace'});}}>Replace</button>
-                      <button type="button" className="rounded border px-2 py-1 disabled:opacity-40" disabled={Boolean(question.caseStudy?.id)} onClick={() => {setReplacementSearch('');setChoosingFor({id:question._id,mode:'or'});}}>{question.orQuestion ? 'Replace OR question' : 'Add OR question'}</button>
+                      <button type="button" className="rounded border px-2 py-1 disabled:opacity-40" disabled={Boolean(question.caseStudy?.id)||!!question.caseParts?.length} onClick={() => {setReplacementSearch('');setChoosingFor({id:question._id,mode:'or'});}}>{question.orQuestion ? 'Replace OR question' : 'Add OR question'}</button>
                     </div>
                     {question.caseStudy?.id && <p className="mt-2 text-xs text-slate-500">Grouped case study questions keep their shared passage. Choose individual questions for OR alternatives.</p>}
                     {question.orQuestion && <div className="mt-3 space-y-2 rounded-lg border border-primary-300 p-3"><p className="text-center font-bold">OR</p><SelectedQuestionPreview question={question.orQuestion} /><p className="text-sm">Same question number · {question.paperMarks} marks</p><button type="button" className="text-sm text-red-600" onClick={() => setSelectedQuestions(current => current.map(slot => slot._id === question._id ? {...slot,orQuestion:null} : slot))}>Remove OR question</button></div>}

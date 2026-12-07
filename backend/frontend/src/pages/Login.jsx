@@ -12,7 +12,7 @@ const GOOGLE_CLIENT_ID = '936476255415-6lglsb7amgin8bk7h66g0u29vjmh24vv.apps.goo
 // Keep the established class names used by existing curriculum records.
 // Classes returned by the admin curriculum API are added to these defaults,
 // rather than replacing them.
-const DEFAULT_CLASS_OPTIONS = ['Class 10', 'Class 11', 'Class 12'];
+const DEFAULT_CLASS_OPTIONS = ["Class 6","Class 7","Class 8","Class 9","Class 10","Class 11","Class 12"];
 
 function getClassName(item) {
   const value = typeof item === 'string' ? item : item?.name;
