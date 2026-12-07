@@ -2368,11 +2368,14 @@ export const studentAPI = {
       }
     },
 
+  startTest:async(testId)=>{const response=await api.post(`/student/tests/${testId}/start`,{});return response.data;},
+
   submitTest:
     async (
       testId,
       answers,
-      timeTaken = null
+      timeTaken = null,
+      attemptId
     ) => {
       try {
         const response =
@@ -2380,7 +2383,8 @@ export const studentAPI = {
             `/student/tests/${testId}/submit`,
             {
               answers,
-              timeTaken
+              timeTaken,
+              attemptId
             }
           );
 
