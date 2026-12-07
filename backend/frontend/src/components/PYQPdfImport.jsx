@@ -103,7 +103,7 @@ export default function PYQPdfImport({ metadata, subjectName, paperId, onSaved, 
       form.append("file", file);
       const subject = subjectName === "Mathematics" ? "Maths" : subjectName;
       if (["Physics", "Chemistry", "Maths", "Biology"].includes(subject)) form.append("subject", subject);
-      if (classLevel) form.append("classLevel", classLevel);
+      if (classLevel||metadata.classLevel) form.append("classLevel", classLevel||metadata.classLevel);
       for (const [key, value] of Object.entries(range)) if (value) form.append(key, value);
       const data = await request("navta-test/import", { method: "POST", body: form });
       sessionStorage.setItem(storageKey, data.jobId);
@@ -133,7 +133,7 @@ export default function PYQPdfImport({ metadata, subjectName, paperId, onSaved, 
     setError("");
     try {
       const data = await request("admin/pyqs/import", { method: "POST", body: JSON.stringify({
-        ...metadata, jobId, paperId: paperId || undefined, version,
+        ...metadata,classLevel:metadata.classLevel||classLevel, jobId, paperId: paperId || undefined, version,
         questions: selected.map(({ reviewId, include, ...question }) => question),
       }) });
       sessionStorage.removeItem(storageKey);
@@ -158,7 +158,7 @@ export default function PYQPdfImport({ metadata, subjectName, paperId, onSaved, 
     <fieldset disabled={busy} className="space-y-3">
       <label className="grid gap-1 text-sm font-semibold">PYQ PDF file<input type="file" accept=".pdf,application/pdf" className={field} onChange={event => setFile(event.target.files[0] || null)} /></label>
       <label className="grid gap-1 text-sm font-semibold">Class hint<select className={field} value={classLevel} onChange={event => setClassLevel(event.target.value)}>
-        <option value="">Auto detect</option><option>Class 11</option><option>Class 12</option>
+        <option value="">Auto detect</option>{["Class 6","Class 7","Class 8","Class 9","Class 10","Class 11","Class 12"].map(level=><option key={level}>{level}</option>)}
       </select></label>
       <div className="grid grid-cols-2 gap-2">
         {Object.entries({ startPage: "First page", endPage: "Last page" }).map(([key, label]) => (

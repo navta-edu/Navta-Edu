@@ -1,3 +1,4 @@
+import {CasePartsEditor,CasePartsView,defaultCaseParts} from './StructuredQuestions';
 import { useEffect, useRef, useState } from "react";
 import QuestionAttachments, { getQuestionAttachments } from "./QuestionAttachments";
 
@@ -12,6 +13,7 @@ function EditField({ label, children }) {
 
 function makeDraft(question) {
   return {
+    caseParts:question.caseParts||[],
     responseFormat: questionFormat(question),
     question: question.question || "",
     explanation: question.explanation || "",
@@ -37,6 +39,7 @@ export default function QuestionBankEditor({ question, mode, onClose, onSave, re
   const [showFeedback, setShowFeedback] = useState(false);
   const written = ["short", "long"].includes(question.questionType);
   const answerMode = question.answerMode || "single";
+  const choices=draft.responseFormat==='true-false-objective'?['A','B']:['A','B','C','D'];
   const preview = mode === "preview";
 
   useEffect(() => {
@@ -56,7 +59,8 @@ export default function QuestionBankEditor({ question, mode, onClose, onSave, re
       question: draft.question,
       explanation: draft.explanation,
       difficulty: draft.difficulty,
-      maxMarks: Number(draft.maxMarks),
+      maxMarks: draft.caseParts.length?draft.caseParts.reduce((n,p)=>n+Number(p.marks),0):Number(draft.maxMarks),
+      ...(draft.caseParts.length?{caseParts:draft.caseParts}:{}),
     };
     if (written) {
       changes.modelAnswer = draft.modelAnswer;
@@ -65,7 +69,7 @@ export default function QuestionBankEditor({ question, mode, onClose, onSave, re
     } else if (answerMode === "numeric") {
       changes.numericAnswer = { value: Number(draft.value), tolerance: Number(draft.tolerance) };
     } else {
-      changes.options = draft.options;
+      changes.options = draft.options.slice(0,choices.length);
       if (answerMode === "multiple") changes.correctAnswers = draft.correctAnswers;
       else if (draft.correctAnswer !== "") changes.correctAnswer = Number(draft.correctAnswer);
     }
@@ -109,7 +113,7 @@ export default function QuestionBankEditor({ question, mode, onClose, onSave, re
 
       {preview ? (
         <div className="space-y-4">
-          <div className="whitespace-pre-wrap">{renderQuestion(question)}</div>
+          <div className="whitespace-pre-wrap">{renderQuestion(question)}</div><CasePartsView parts={question.caseParts}/>
           {written || answerMode === "numeric" ? (
             <EditField label={written ? "Your answer" : "Numerical answer"}>
               {written ? <textarea rows={4} className={fieldClass} /> : <input type="number" step="any" className={fieldClass} />}
@@ -139,7 +143,7 @@ export default function QuestionBankEditor({ question, mode, onClose, onSave, re
       ) : (
         <form className="space-y-4" onSubmit={save}>
           <EditField label="Response format">
-            <select className={fieldClass} value={draft.responseFormat} onChange={event => update('responseFormat', event.target.value)}>
+            <select className={fieldClass} value={draft.responseFormat} onChange={event => setDraft(current=>({...current,responseFormat:event.target.value,...(event.target.value==='true-false-objective'?{options:['True','False'],correctAnswer:0}:{})}))}>
               {compatibleFormats(question).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
             </select>
           </EditField>
@@ -157,10 +161,12 @@ export default function QuestionBankEditor({ question, mode, onClose, onSave, re
               </select>
             </EditField>
             <EditField label="Maximum marks">
-              <input type="number" min="1" step="any" className={fieldClass} value={draft.maxMarks} onChange={event => update("maxMarks", event.target.value)} required />
+              <input type="number" min="1" step="any" className={fieldClass} disabled={!!draft.caseParts.length} value={draft.caseParts.length?draft.caseParts.reduce((n,p)=>n+Number(p.marks||0),0):draft.maxMarks} onChange={event => update("maxMarks", event.target.value)} required />
             </EditField>
           </div>
-          {written && (
+          {written&&draft.responseFormat==='case-study'&&!question.caseStudy?.id&&!draft.caseParts.length&&<button type="button" onClick={()=>update('caseParts',defaultCaseParts())}>Use three-part subjective case template</button>}
+          {!!draft.caseParts.length&&<CasePartsEditor parts={draft.caseParts} onChange={parts=>update('caseParts',parts)} draft={question.workflowStatus==='draft'}/>}
+          {written && !draft.caseParts.length && (
             <>
               <EditField label="Model answer"><textarea rows={3} className={fieldClass} value={draft.modelAnswer} onChange={event => update("modelAnswer", event.target.value)} required /></EditField>
               <EditField label="Key points (one per line)"><textarea rows={3} className={fieldClass} value={draft.keyPoints} onChange={event => update("keyPoints", event.target.value)} required /></EditField>

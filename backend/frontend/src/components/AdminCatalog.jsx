@@ -1,3 +1,4 @@
+import PYQSourceFields from './PYQSourceFields';
 import { useEffect, useState } from 'react';
 import { adminAPI } from '../utils/api';
 import AdminPagination from './AdminPagination';
@@ -8,7 +9,7 @@ import PYQQuestions from './PYQQuestions';
 
 const fieldClass = 'w-full rounded-xl border border-slate-200 px-3 py-2 text-sm text-slate-800 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100';
 const labelClass = 'grid gap-1 text-sm font-semibold text-slate-700 dark:text-slate-300';
-const emptyPaper = { subjectId: '', chapterId: '', title: '', examName: '', year: '', pdfUrl: '' };
+const emptyPaper = {paperKind:'unclassified',examAuthority:'',classLevel:'', subjectId: '', chapterId: '', title: '', examName: '', year: '', pdfUrl: '' };
 const emptyReward = { title: '', description: '', costCoins: '', type: 'badge', badgeImage: 'star' };
 
 export default function AdminCatalog({ kind, subjects = [] }) {
@@ -94,6 +95,7 @@ export default function AdminCatalog({ kind, subjects = [] }) {
         subjectId: item.subject?._id || '',
         chapterId: item.chapter?._id || '',
         title: item.title,
+        paperKind:item.paperKind||'unclassified',examAuthority:item.examAuthority||'',classLevel:item.classLevel||'',
         examName: item.examName,
         year: String(item.year),
         pdfUrl: item.pdfUrl || ''
@@ -198,6 +200,7 @@ export default function AdminCatalog({ kind, subjects = [] }) {
                 </select>
               </label>
               {subjectId && chapterError && <p role="alert" className="text-sm text-red-600">{chapterError}</p>}
+              <PYQSourceFields value={form} onChange={updateField}/>
               <div className="grid gap-3 sm:grid-cols-2">
                 <label className={labelClass}>
                   Exam year
