@@ -53,7 +53,7 @@ export const AuthProvider = ({ children }) => {
          */
         if (
           !currentUser ||
-          currentUser.role !== 'student' && !currentUser.isFaculty
+          (currentUser.role !== 'student' && !currentUser.isFaculty) || (Array.isArray(currentUser.features)&&!currentUser.features.includes('analytics'))
         ) {
           setStreak(
             fallbackStreak || null
