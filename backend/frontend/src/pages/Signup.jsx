@@ -252,7 +252,9 @@ export default function Signup() {
                 required
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
-                placeholder="Min 6 characters"
+                minLength={12}
+                maxLength={72}
+                placeholder="At least 12 characters"
                 className="w-full pl-10.5 pr-4 py-2.5 rounded-xl border border-slate-200/70 bg-white/50 dark:border-slate-800 dark:bg-slate-950/50 text-slate-800 dark:text-slate-100 placeholder-slate-400/60 focus:border-primary-500 dark:focus:border-primary-500 focus:outline-none transition-colors text-sm"
               />
             </div>
