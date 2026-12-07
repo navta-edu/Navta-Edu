@@ -729,573 +729,8 @@ exports.getNavtaStreakSnapshot =
 // @desc    Submit test answers and get score
 // @route   POST /api/student/tests/:testId/submit
 // @access  Private
-exports.submitTest = async (req, res) => {
-  try {
-    const {
-      answers = [],
-      timeTaken,
-      selectedDuration,
-      attemptId,
-      testType = 'standard'
-    } = req.body;
+exports.submitTest = require('../services/quizAttempts').submitHandler;
 
-    const userId = req.user.id;
-
-    /*
-    |--------------------------------------------------------------------------
-    | Duplicate attempt protection
-    |--------------------------------------------------------------------------
-    |
-    | If frontend sends the same attemptId twice,
-    | we DO NOT give coins again.
-    |
-    */
-    if (attemptId) {
-      const existingResult =
-        await Result.findOne({
-          user: userId,
-          attemptId: String(attemptId).trim()
-        });
-
-      if (existingResult) {
-        const existingStudent =
-          await Student.findOne({
-            user: userId
-          });
-
-        return res.status(200).json({
-          success: true,
-
-          alreadySubmitted: true,
-
-          message:
-            'This test attempt has already been submitted.',
-
-          data: {
-            result: existingResult,
-
-            xpEarned: 0,
-
-            coinsEarned: 0,
-
-            newCoins:
-              existingStudent
-                ? existingStudent.coins
-                : 0,
-
-            newXp:
-              existingStudent
-                ? existingStudent.xp
-                : 0,
-
-            newLevel:
-              existingStudent
-                ? existingStudent.level
-                : 1
-          }
-        });
-      }
-    }
-
-    /*
-    |--------------------------------------------------------------------------
-    | Find test
-    |--------------------------------------------------------------------------
-    */
-
-    const test =
-      await Test.findById(
-        req.params.testId
-      ).populate('questions');
-
-    if (!test) {
-      return res.status(404).json({
-        success: false,
-        message: 'Test not found'
-      });
-    }
-
-    if (!Array.isArray(answers)) {
-      return res.status(400).json({
-        success: false,
-        message: 'answers must be an array'
-      });
-    }
-
-    /*
-    |--------------------------------------------------------------------------
-    | Selected duration
-    |--------------------------------------------------------------------------
-    */
-
-    const selectedDurationMinutes =
-      getSelectedDurationMinutes(
-        test,
-        selectedDuration
-      );
-
-    if (!selectedDurationMinutes) {
-      return res.status(400).json({
-        success: false,
-
-        message:
-          'A valid selected test duration is required.'
-      });
-    }
-
-    /*
-    |--------------------------------------------------------------------------
-    | Grade answers
-    |--------------------------------------------------------------------------
-    */
-
-    let correctCount = 0;
-
-    const gradedAnswers =
-      test.questions.map((q) => {
-        const submitted =
-          answers.find(
-            (a) =>
-              a.questionId ===
-              q._id.toString()
-          );
-
-        let isCorrect = false;
-        let selectedOption = null;
-        let textAnswer = null;
-
-        if (submitted) {
-          if (
-            q.questionType === 'mcq'
-          ) {
-            selectedOption =
-              submitted.selectedOption;
-
-            isCorrect =
-              selectedOption !== null &&
-              selectedOption !== undefined &&
-              selectedOption ===
-                q.correctOption;
-          } else {
-            textAnswer =
-              submitted.textAnswer || '';
-
-            if (
-              q.correctAnswer &&
-              textAnswer
-                .trim()
-                .toLowerCase() ===
-                q.correctAnswer
-                  .trim()
-                  .toLowerCase()
-            ) {
-              isCorrect = true;
-            }
-          }
-        }
-
-        if (isCorrect) {
-          correctCount += 1;
-        }
-
-        return {
-          question: q._id,
-          selectedOption,
-          textAnswer,
-          isCorrect
-        };
-      });
-
-    /*
-    |--------------------------------------------------------------------------
-    | Calculate result
-    |--------------------------------------------------------------------------
-    */
-
-    const totalQuestions =
-      test.questions.length;
-
-    if (totalQuestions === 0) {
-      return res.status(400).json({
-        success: false,
-        message:
-          'This test has no questions.'
-      });
-    }
-
-    const score = correctCount;
-
-    const percentage =
-      Math.round(
-        (correctCount /
-          totalQuestions) *
-          100
-      );
-
-    const isPassed =
-      percentage >= test.passingScore;
-
-    /*
-    |--------------------------------------------------------------------------
-    | NAVTA Test coin calculation
-    |--------------------------------------------------------------------------
-    */
-
-    const coinsEarned =
-      calculateTestCoins(
-        percentage,
-        selectedDurationMinutes
-      );
-
-    /*
-    |--------------------------------------------------------------------------
-    | Actual time taken
-    |--------------------------------------------------------------------------
-    |
-    | timeTaken is still stored for analytics,
-    | but it DOES NOT control the coin reward.
-    |
-    */
-
-    const normalizedTimeTaken =
-      Number(timeTaken);
-
-    const safeTimeTaken =
-      Number.isFinite(
-        normalizedTimeTaken
-      ) &&
-      normalizedTimeTaken >= 0
-        ? normalizedTimeTaken
-        : 0;
-
-    /*
-    |--------------------------------------------------------------------------
-    | Save result
-    |--------------------------------------------------------------------------
-    */
-
-    const result =
-      await Result.create({
-        user: userId,
-
-        test: test._id,
-
-        answers: gradedAnswers,
-
-        score,
-
-        percentage,
-
-        timeTaken: safeTimeTaken,
-
-        selectedDuration:
-          selectedDurationMinutes,
-
-        testType: String(
-          testType ||
-            test.type ||
-            'standard'
-        ),
-
-        attemptId:
-          attemptId
-            ? String(
-                attemptId
-              ).trim()
-            : undefined,
-
-        coinsAwarded:
-          coinsEarned,
-
-        coinRewardProcessed: true,
-
-        coinRewardProcessedAt:
-          new Date(),
-
-        correctAnswers:
-          correctCount,
-
-        totalQuestions,
-
-        isPassed
-      });
-
-    /*
-    |--------------------------------------------------------------------------
-    | Student gamification
-    |--------------------------------------------------------------------------
-    */
-
-    const student =
-      await Student.findOne({
-        user: userId
-      });
-
-    /*
-    |--------------------------------------------------------------------------
-    | XP
-    |--------------------------------------------------------------------------
-    |
-    | Existing XP system remains unchanged.
-    |
-    */
-
-    let xpEarned =
-      correctCount * 15;
-
-    if (isPassed) {
-      xpEarned += 50;
-    }
-
-    /*
-    |--------------------------------------------------------------------------
-    | Achievement bonus tracking
-    |--------------------------------------------------------------------------
-    */
-
-    let achievementCoinsEarned = 0;
-
-    if (student) {
-      /*
-      |--------------------------------------------------------------------------
-      | Add XP
-      |--------------------------------------------------------------------------
-      */
-
-      student.xp += xpEarned;
-
-      /*
-      |--------------------------------------------------------------------------
-      | Add ONLY the NAVTA Test coin reward
-      |--------------------------------------------------------------------------
-      */
-
-      student.coins +=
-        coinsEarned;
-
-      /*
-      |--------------------------------------------------------------------------
-      | Level calculation
-      |--------------------------------------------------------------------------
-      */
-
-      const newLevel =
-        Math.floor(
-          student.xp / 500
-        ) + 1;
-
-      student.level =
-        newLevel;
-
-      /*
-      |--------------------------------------------------------------------------
-      | Achievement checks
-      |--------------------------------------------------------------------------
-      */
-
-      const resultsCount =
-        await Result.countDocuments({
-          user: userId
-        });
-
-      const currentStreakValue =
-        Number(
-          student.currentStreak
-        ) || 0;
-
-      const allAchievements =
-        await Achievement.find();
-
-      const currentBadgeNames =
-        student.badges.map(
-          (b) => b.name
-        );
-
-      for (
-        const ach of
-        allAchievements
-      ) {
-        if (
-          !currentBadgeNames.includes(
-            ach.name
-          )
-        ) {
-          let meetsReq = false;
-
-          /*
-          |--------------------------------------------------------------------------
-          | XP achievement
-          |--------------------------------------------------------------------------
-          */
-
-          if (
-            ach.requirementType ===
-              'xp' &&
-            student.xp >=
-              ach.requirementValue
-          ) {
-            meetsReq = true;
-          }
-
-          /*
-          |--------------------------------------------------------------------------
-          | Streak achievement
-          |--------------------------------------------------------------------------
-          */
-
-          if (
-            ach.requirementType ===
-              'streak' &&
-            currentStreakValue >=
-              ach.requirementValue
-          ) {
-            meetsReq = true;
-          }
-
-          /*
-          |--------------------------------------------------------------------------
-          | Test count achievement
-          |--------------------------------------------------------------------------
-          */
-
-          if (
-            ach.requirementType ===
-              'test_count' &&
-            resultsCount >=
-              ach.requirementValue
-          ) {
-            meetsReq = true;
-          }
-
-          /*
-          |--------------------------------------------------------------------------
-          | Grant achievement
-          |--------------------------------------------------------------------------
-          */
-
-          if (meetsReq) {
-            student.badges.push({
-              name: ach.name,
-              icon: ach.icon,
-              earnedAt:
-                new Date()
-            });
-
-            /*
-            |--------------------------------------------------------------------------
-            | Preserve existing achievement reward
-            |--------------------------------------------------------------------------
-            |
-            | This is separate from the NAVTA Test reward.
-            |
-            */
-
-            student.xp += 100;
-
-            student.coins += 50;
-
-            achievementCoinsEarned +=
-              50;
-          }
-        }
-      }
-
-      await student.save();
-    }
-
-    /*
-    |--------------------------------------------------------------------------
-    | Response
-    |--------------------------------------------------------------------------
-    */
-
-    return res.status(201).json({
-      success: true,
-
-      alreadySubmitted: false,
-
-      data: {
-        result,
-
-        percentage,
-
-        selectedDuration:
-          selectedDurationMinutes,
-
-        xpEarned,
-
-        /*
-        |--------------------------------------------------------------------------
-        | Coin reward from THIS test
-        |--------------------------------------------------------------------------
-        */
-
-        coinsEarned,
-
-        /*
-        |--------------------------------------------------------------------------
-        | Separate achievement coins
-        |--------------------------------------------------------------------------
-        */
-
-        achievementCoinsEarned,
-
-        /*
-        |--------------------------------------------------------------------------
-        | Current total coin balance
-        |--------------------------------------------------------------------------
-        */
-
-        newCoins:
-          student
-            ? student.coins
-            : 0,
-
-        newXp:
-          student
-            ? student.xp
-            : 0,
-
-        newLevel:
-          student
-            ? student.level
-            : 1
-      }
-    });
-  } catch (err) {
-    /*
-    |--------------------------------------------------------------------------
-    | Duplicate attemptId safety
-    |--------------------------------------------------------------------------
-    */
-
-    if (
-      err &&
-      err.code === 11000
-    ) {
-      return res.status(409).json({
-        success: false,
-
-        message:
-          'This test attempt has already been submitted.'
-      });
-    }
-
-    return res.status(500).json({
-      success: false,
-      message: err.message
-    });
-  }
-};
-
-
-// ============================================================================
-// GET RESULTS
-// ============================================================================
-
-// @desc    Get student scorecard and test history
-// @route   GET /api/student/results
-// @access  Private
 exports.getResults = async (
   req,
   res
@@ -1339,83 +774,13 @@ exports.getResults = async (
 // @desc    Get student detailed scorecard
 // @route   GET /api/student/results/:resultId
 // @access  Private
-exports.getResultDetail = async (
-  req,
-  res
-) => {
-  try {
-    const result =
-      await Result.findById(
-        req.params.resultId
-      ).populate({
-        path: 'test',
+exports.getResultDetail = require('../services/resultReview').handler;
 
-        populate: [
-          {
-            path: 'subject',
-            select: 'name'
-          },
-
-          {
-            path: 'questions'
-          }
-        ]
-      });
-
-    if (!result) {
-      return res.status(404).json({
-        success: false,
-
-        message:
-          'Result scorecard not found'
-      });
-    }
-
-    /*
-    |--------------------------------------------------------------------------
-    | Student can only view own result
-    |--------------------------------------------------------------------------
-    */
-
-    if (
-      result.user.toString() !==
-        req.user.id &&
-      (req.user.role === 'student' || req.portalTest || require('../services/institutionFeatures').isFaculty(req.user) && !require('../services/institutionFeatures').hasFeature(req,'student-performance'))
-    ) {
-      return res.status(403).json({
-        success: false,
-
-        message:
-          'Not authorized to view this scorecard'
-      });
-    }
-
-    return res.status(200).json({
-      success: true,
-      data: result
-    });
-  } catch (err) {
-    return res.status(500).json({
-      success: false,
-      message: err.message
-    });
-  }
-};
-
-
-// ============================================================================
-// ANALYTICS
-// ============================================================================
-
-// @desc    Get student performance analytics
-// @route   GET /api/student/analytics
-// @access  Private
-// @desc    Get NAVTA TEST analytics
-// @route   GET /api/student/analytics
-// @access  Private
 exports.getAnalytics = async (req, res) => {
   try {
     const userId = req.user.id;
+    const streak=getNavtaStreakSnapshot(await Student.findOne({user:userId}).lean());
+    streak.status=streak.lastNavtaTestDate===getDatePartsInTimeZone(new Date()).key?'same-day':'ready';
 
     const results = await Result.find({
       user: userId,
@@ -1434,6 +799,7 @@ exports.getAnalytics = async (req, res) => {
       return res.status(200).json({
         success: true,
         data: {
+          streak,
           summary: {
             testsCompleted: 0,
             averageScore: 0,
@@ -1479,12 +845,7 @@ exports.getAnalytics = async (req, res) => {
 
       const answeredCount =
         Array.isArray(result.answers)
-          ? result.answers.filter((answer) => {
-              return (
-                answer?.selectedOption !== undefined &&
-                answer?.selectedOption !== null
-              );
-            }).length
+          ? result.answers.filter(require('../services/analyticsBreakdown').answerIsPresent).length
           : questionCount;
 
       const skippedCount =
@@ -1561,83 +922,7 @@ exports.getAnalytics = async (req, res) => {
     // SUBJECT PERFORMANCE
     // ============================================
 
-    const subjectMap = {};
-
-    results.forEach((result) => {
-      const subject =
-        String(
-          result.subject ||
-          ''
-        ).trim();
-
-      if (!subject) {
-        return;
-      }
-
-      if (!subjectMap[subject]) {
-        subjectMap[subject] = {
-          subject,
-          tests: 0,
-          totalPercentage: 0,
-          totalQuestions: 0,
-          correctAnswers: 0
-        };
-      }
-
-      subjectMap[subject].tests += 1;
-
-      subjectMap[subject]
-        .totalPercentage +=
-        Number(
-          result.percentage
-        ) || 0;
-
-      subjectMap[subject]
-        .totalQuestions +=
-        Number(
-          result.totalQuestions
-        ) || 0;
-
-      subjectMap[subject]
-        .correctAnswers +=
-        Number(
-          result.correctAnswers
-        ) || 0;
-    });
-
-    const subjectPerformance =
-      Object.values(
-        subjectMap
-      ).map((item) => ({
-        subject:
-          item.subject,
-
-        tests:
-          item.tests,
-
-        averageScore:
-          item.tests > 0
-            ? Math.round(
-                item.totalPercentage /
-                item.tests
-              )
-            : 0,
-
-        accuracy:
-          item.totalQuestions > 0
-            ? Math.round(
-                (
-                  item.correctAnswers /
-                  item.totalQuestions
-                ) * 100
-              )
-            : 0
-      }));
-
-    // ============================================
-    // CHAPTER PERFORMANCE
-    // STANDARD TESTS ONLY
-    // ============================================
+    const {subjectPerformance,difficultyAnalysis,examPerformance}=require('../services/analyticsBreakdown').breakdown(results);
 
     const chapterMap = {};
 
@@ -1804,6 +1089,7 @@ exports.getAnalytics = async (req, res) => {
               result.timeTaken
             ) || 0,
 
+          isPassed:result.isPassed,
           createdAt:
             result.createdAt
         }));
@@ -1816,6 +1102,7 @@ exports.getAnalytics = async (req, res) => {
       success: true,
 
       data: {
+        streak,
         summary: {
           testsCompleted,
           averageScore,
@@ -1832,7 +1119,7 @@ exports.getAnalytics = async (req, res) => {
 
         performanceTrend,
 
-        subjectPerformance,
+        subjectPerformance,difficultyAnalysis,examPerformance,
 
         chapterPerformance,
 
@@ -1860,119 +1147,21 @@ exports.getAnalytics = async (req, res) => {
 // @desc    Redeem a store reward
 // @route   POST /api/student/rewards/:rewardId/redeem
 // @access  Private
-exports.redeemReward = async (
-  req,
-  res
-) => {
-  try {
-    const userId =
-      req.user.id;
-
-    const reward =
-      await Reward.findOne({
-        _id: req.params.rewardId,
-        archivedAt: null
-      });
-
-    if (!reward) {
-      return res.status(404).json({
-        success: false,
-        message:
-          'Reward item not found'
-      });
-    }
-
-    const student =
-      await Student.findOne({
-        user: userId
-      });
-
-    if (!student) {
-      return res.status(404).json({
-        success: false,
-
-        message:
-          'Student profile not found'
-      });
-    }
-
-    /*
-    |--------------------------------------------------------------------------
-    | Check coin balance
-    |--------------------------------------------------------------------------
-    */
-
-    if (
-      student.coins <
-      reward.costCoins
-    ) {
-      return res.status(400).json({
-        success: false,
-
-        message:
-          `Insufficient coins. This reward costs ${reward.costCoins} coins, but you only have ${student.coins}.`
-      });
-    }
-
-    /*
-    |--------------------------------------------------------------------------
-    | Deduct coins
-    |--------------------------------------------------------------------------
-    */
-
-    student.coins -=
-      reward.costCoins;
-
-    student.rewardsRedeemed.push({
-      reward: reward._id,
-      redeemedAt:
-        new Date()
-    });
-
-    /*
-    |--------------------------------------------------------------------------
-    | Digital badge reward
-    |--------------------------------------------------------------------------
-    */
-
-    if (
-      reward.type ===
-      'badge'
-    ) {
-      student.badges.push({
-        name:
-          reward.title,
-
-        icon:
-          reward.badgeImage,
-
-        earnedAt:
-          new Date()
-      });
-    }
-
-    await student.save();
-
-    return res.status(200).json({
-      success: true,
-
-      message:
-        `Successfully redeemed '${reward.title}'!`,
-
-      coinsRemaining:
-        student.coins,
-
-      badges:
-        student.badges
-    });
-  } catch (err) {
-    return res.status(500).json({
-      success: false,
-      message: err.message
-    });
-  }
+exports.redeemReward = async(req,res)=>{
+ try{
+  if(!require('mongoose').isValidObjectId(req.params.rewardId))return res.status(400).json({message:'Choose a valid reward.'});
+  const reward=await Reward.findOne({_id:req.params.rewardId,archivedAt:null}).lean();
+  if(!reward)return res.status(404).json({message:'Reward item not found.'});
+  if(!Number.isFinite(reward.costCoins)||reward.costCoins<0)return res.status(400).json({message:'This reward is unavailable. Contact your administrator.'});
+  const push={rewardsRedeemed:{reward:reward._id,redeemedAt:new Date()}};
+  if(reward.type==='badge')push.badges={name:reward.title,icon:reward.badgeImage,earnedAt:new Date()};
+  const filter={user:req.user.id,coins:{$gte:reward.costCoins}};
+  if(reward.costCoins===0||reward.type==='badge')filter['rewardsRedeemed.reward']={$ne:reward._id};
+  const saved=await Student.findOneAndUpdate(filter,{$inc:{coins:-reward.costCoins},$push:push},{new:true,runValidators:true});
+  if(!saved)return res.status(400).json({message:'Insufficient coins, or student profile unavailable.'});
+  res.json({success:true,message:"Successfully redeemed '"+reward.title+"'!",coinsRemaining:saved.coins,badges:saved.badges});
+ }catch(error){console.error('Reward redemption failed:',error.name);res.status(500).json({message:'The reward could not be redeemed. Please retry.'});}
 };
-
 
 // ============================================================================
 // LEADERBOARD

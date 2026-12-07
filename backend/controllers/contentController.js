@@ -807,7 +807,7 @@ exports.getTestDetail = async (req, res) => {
 
     return res.status(200).json({
       success: true,
-      data: test
+      data: req.user.role==='admin'?test:{...test.toObject(),questions:test.questions.map(q=>{const {correctOption,correctAnswer,explanation,...question}=q.toObject();return question;})}
     });
 
   } catch (err) {

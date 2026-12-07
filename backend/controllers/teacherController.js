@@ -1570,6 +1570,7 @@ exports.createTest =
 
 exports.getStudentMetrics = async (req, res) => {
   try {
+    if(req.user.role!=='admin'&&!req.user.institution&&!req.portalTest)return res.status(403).json({message:'Student performance is available only for enabled faculty in their own institution.'});
     const portalTestOwner = req.portalTest?.ownerId || null;
     const students =
       await Student.find({ portalTestOwner, isFacultyLearner:{$ne:true} })
@@ -1696,6 +1697,7 @@ exports.getStudentMetrics = async (req, res) => {
 
 exports.getQuestions = async (req, res) => {
   try {
+    if(req.user.role!=='admin'&&!req.user.institution&&!req.portalTest)return res.status(403).json({message:'Answer-key access requires an enabled institution faculty account.'});
     const {
       subject,
       chapter,
