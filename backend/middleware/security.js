@@ -9,7 +9,7 @@ function headers(req, res, next) {
     'Content-Security-Policy': "base-uri 'self'; object-src 'none'; frame-ancestors 'none'",
     'Cross-Origin-Opener-Policy': 'same-origin-allow-popups',
   });
-  if (process.env.NODE_ENV === 'production') res.set('Strict-Transport-Security', 'max-age=15552000');
+  if (process.env.NODE_ENV === 'production' || req.secure || ['navta.in','www.navta.in'].includes(req.hostname)) res.set('Strict-Transport-Security', 'max-age=15552000');
   next();
 }
 
