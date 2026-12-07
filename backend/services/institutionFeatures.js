@@ -21,7 +21,7 @@ function staffCan(req, permission) {
   return hasPermission(req.user,permission) || facultyRoles.includes(req.user.role) && hasFeature(req,staffFeature[permission] || permission);
 }
 function requiredFeature(method, originalUrl) {
-  const path = originalUrl.split('?')[0];
+  const path = originalUrl.split('?')[0].toLowerCase();
   if (/^\/api\/auth\//.test(path) || /^\/api\/institutions\//.test(path)) return null;
   if (/^\/api\/teacher\/question-bank/.test(path)) return ['paper-builder','test-create'];
   if (/^\/api\/teacher\/student-metrics/.test(path)) return 'student-performance';
@@ -32,6 +32,7 @@ function requiredFeature(method, originalUrl) {
   if (/^\/api\/student\/rewards|^\/api\/student\/leaderboard/.test(path)) return 'rewards';
   if (/^\/api\/student\/tests/.test(path)) return 'practice';
   if (/^\/api\/student\/analytics/.test(path)) return 'analytics';
+  if (/^\/api\/student\/results\//.test(path))return ['student-performance','analytics','practice'];
   if (/^\/api\/student\//.test(path)) return ['analytics','practice'];
   if (/^\/api\/mistake-notebook/.test(path)) return 'mistakes';
   if (/^\/api\/panic-mode/.test(path)) return 'panic';
@@ -43,7 +44,7 @@ function requiredFeature(method, originalUrl) {
   return null;
 }
 function enforceFeature(req,res,next) {
-  if (req.institution && req.method === 'POST' && /^\/api\/teacher\/notes(?:\?|$)/.test(req.originalUrl)) return res.status(409).json({message:'Use Faculty Notes in your institute workspace for private, authenticated uploads.'});
+  if (req.institution && req.method === 'POST' && /^\/api\/teacher\/notes(?:\?|$)/.test(req.originalUrl.toLowerCase())) return res.status(409).json({message:'Use Faculty Notes in your institute workspace for private, authenticated uploads.'});
   if (!req.user.institution || req.user.role === 'admin') return next();
   const needed = requiredFeature(req.method,req.originalUrl);
   if (needed && !(Array.isArray(needed)?needed.some(key=>hasFeature(req,key)):hasFeature(req,needed))) return res.status(403).json({code:'FEATURE_DISABLED',message:'Your administrator has not enabled this feature for your account.'});

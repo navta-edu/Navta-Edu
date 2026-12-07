@@ -150,7 +150,7 @@ router.get('/performance', requireStaff('reports.view'), wrap(async (req,res) =>
   if (req.query.classLevel) filter.classLevel=text(req.query.classLevel,40);
   if(req.query.section)filter.section=text(req.query.section,30);
   if(typeof req.query.search==='string'&&req.query.search.trim()){const pattern=new RegExp(require('../services/institutionDirectory').escapeSearch(req.query.search.trim().slice(0,120)),'i');filter.$or=['name','email','memberId'].map(key=>({[key]:pattern}));}
-  const students=await User.find(filter).select('name email memberId classLevel section').sort({name:1,_id:1}).skip((page-1)*size).limit(size).lean();
+  const students=await User.find(filter).select('name email memberId classLevel section role').sort({name:1,_id:1}).skip((page-1)*size).limit(size).lean();
   const [institutionResults,practiceResults,total]=await Promise.all([Attempt.find({ user:{$in:students.map(s=>s._id)},status:{$ne:'in_progress'} }).select('user score totalMarks status assessment submittedAt').lean(),require('../models/Result').find({user:{$in:students.map(s=>s._id)}}).select('user percentage score createdAt').lean(),User.countDocuments(filter)]);
   res.json({ students: students.map(student=>{ const tests=institutionResults.filter(r=>String(r.user)===String(student._id)), practices=practiceResults.filter(r=>String(r.user)===String(student._id)); const graded=tests.filter(r=>r.status==='graded'); return {...student,tests:tests.length,pendingReview:tests.length-graded.length,average:graded.length ? Math.round(graded.reduce((sum,r)=>sum+100*r.score/r.totalMarks,0)/graded.length):null,practiceTests:practices.length}; }), total,page,pages:Math.ceil(total/size) });
 }));

@@ -124,6 +124,9 @@ router.get(
 
 router.post(
   "/upload",
+  require('../middleware/auth').protect,
+  require('../middleware/auth').authorizeRoles('admin'),
+  require('../services/requestLimits').limit({scope:'question-separator',max:10,windowMs:3600000}),
 
   upload.single(
     "file"

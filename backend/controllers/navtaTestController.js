@@ -1120,19 +1120,7 @@ function normalizeAdminCropBox(value = {}) {
   return { x, y, width, height };
 }
 
-async function downloadImageBuffer(url) {
-  const response = await fetch(url);
-
-  if (!response.ok) {
-    throw new Error(
-      `Could not download current question image (${response.status}).`
-    );
-  }
-
-  return Buffer.from(
-    await response.arrayBuffer()
-  );
-}
+const {downloadImageBuffer}=require('../services/safeImageFetch');
 
 async function cropCurrentQuestionImage({
   imageUrl,
@@ -4969,7 +4957,7 @@ exports.generateBossBattle = async (req, res) => {
           durationMinutes *
           60,
 
-        questions,
+        questions:questions.map(publicQuestion),
       },
     });
   } catch (error) {
@@ -6015,7 +6003,7 @@ exports.generateRevengeBattle = async (req, res) => {
 
         repeatedQuestionCount,
 
-        questions,
+        questions:questions.map(publicQuestion),
       },
     });
   } catch (error) {
@@ -6094,6 +6082,7 @@ exports.completeNavtaTest =
       // DUPLICATE ATTEMPT PROTECTION
       // ========================================
 
+      await Result.init();
       const existingResult =
         await Result.findOne({
           user: userId,
@@ -6102,6 +6091,7 @@ exports.completeNavtaTest =
         });
 
       if (existingResult) {
+        await require('../services/resultRewards').grant(userId,existingResult);
         // A retry must not create another streak day.
         // Using the original result creation date also
         // lets us safely repair a streak update if the
@@ -6154,6 +6144,7 @@ exports.completeNavtaTest =
       }
 
       const attempt = await findAttempt(userId, cleanedAttemptId);
+      if(attempt)require('../services/navtaAttempts').ensureOpen(attempt,['short','long'].includes(attempt.setup.questionType)?120000:30000);
       if (!attempt) {
         return res.status(409).json({
           success: false,
@@ -6189,7 +6180,9 @@ exports.completeNavtaTest =
       const resultChapter = testType === "standard" ? chapter : undefined;
       const resultChapters = [...new Set(attempt.questions.map((question) => question.chapter).filter(Boolean))];
       const gradedAnswers = attempt.questions.map((question) => {
-        const submitted = submittedAnswers.get(question.questionId);
+        let submitted = submittedAnswers.get(question.questionId);
+        const locked=attempt.objectiveAnswers?.find(answer=>answer.questionId===question.questionId);
+        if(locked)submitted={...submitted,selectedAnswer:locked.response,selectedOption:locked.response};
         const grade = gradeQuestion(
           question,
           submitted,
@@ -6269,16 +6262,7 @@ exports.completeNavtaTest =
       // ACTUAL TIME TAKEN
       // ========================================
 
-      const numericTimeTaken =
-        Number(timeTaken);
-
-      const safeTimeTaken =
-        Number.isFinite(
-          numericTimeTaken
-        ) &&
-        numericTimeTaken >= 0
-          ? Math.min(Math.round(numericTimeTaken), numericDuration * 60)
-          : 0;
+      const safeTimeTaken=Math.max(0,Math.min(numericDuration*60,Math.round((Date.now()-new Date(attempt.createdAt).getTime())/1000)));
 
       // ========================================
       // STUDENT PROFILE
@@ -6315,6 +6299,7 @@ exports.completeNavtaTest =
         result =
           await Result.create({
             user: userId,
+            questionSnapshots:attempt.questions,
             answers:
               gradedAnswers,
             score,
@@ -6368,6 +6353,7 @@ exports.completeNavtaTest =
                 cleanedAttemptId,
             });
 
+          await require('../services/resultRewards').grant(userId,duplicateResult);
           const streak =
             await applyNavtaStreakSafely(
               userId,
@@ -6423,45 +6409,7 @@ exports.completeNavtaTest =
       // APPLY COINS ONCE
       // ========================================
 
-      const claimedReward =
-        await Result.findOneAndUpdate(
-          {
-            _id: result._id,
-            coinRewardProcessed:
-              false,
-          },
-          {
-            $set: {
-              coinRewardProcessed:
-                true,
-              coinRewardProcessedAt:
-                new Date(),
-            },
-          },
-          {
-            new: true,
-          }
-        );
-
-      if (
-        claimedReward &&
-        coinsEarned > 0
-      ) {
-        // Atomic increment avoids overwriting streak
-        // fields if another NAVTA TEST completion is
-        // updating the Student document at the same time.
-        await Student.updateOne(
-          {
-            user: userId,
-          },
-          {
-            $inc: {
-              coins:
-                coinsEarned,
-            },
-          }
-        );
-      }
+      await require('../services/resultRewards').grant(userId,result);
 
       // ========================================
       // NAVTA TEST DAILY STREAK
@@ -6546,7 +6494,7 @@ exports.completeNavtaTest =
         error
       );
 
-      return res.status(500).json({
+      return res.status(error.statusCode||500).json({
         success: false,
         message:
           "Failed to save NAVTA Test performance.",
@@ -6584,6 +6532,7 @@ exports.evaluateWrittenAnswer =
 
       const userId = req.user._id;
       const attempt = await findAttempt(userId, attemptId);
+      if(attempt)require('../services/navtaAttempts').ensureOpen(attempt,0);
       if (!attempt || attempt.mode !== "standard" || attempt.setup.exam !== "Boards") {
         return res.status(409).json({
           success: false,
@@ -6888,7 +6837,7 @@ incorrect
         error
       );
 
-      return res.status(500).json({
+      return res.status(error.statusCode||500).json({
         success: false,
         message:
           "Failed to evaluate written answer.",

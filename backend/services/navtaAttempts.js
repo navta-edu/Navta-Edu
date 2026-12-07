@@ -27,7 +27,8 @@ function findAttempt(user, id) {
   if (typeof id !== "string" || !mongoose.isObjectIdOrHexString(id)) {
     return Promise.resolve(null);
   }
-  return NavtaTestAttempt.findOne({ _id: id, user, expiresAt: { $gt: new Date() } }).lean();
+  return NavtaTestAttempt.findOne({ _id: id, user, securityVersion:1, expiresAt: { $gt: new Date() } }).lean();
 }
 
-module.exports = { createAttempt, findAttempt };
+function ensureOpen(attempt,grace=0){const deadline=new Date(attempt.createdAt).getTime()+Number(attempt.setup.durationMinutes)*60000;if(!Number.isFinite(deadline)||Date.now()>deadline+grace)throw Object.assign(new Error('This test attempt has ended. Start a new test.'),{statusCode:409});}
+module.exports = { createAttempt, findAttempt,ensureOpen };

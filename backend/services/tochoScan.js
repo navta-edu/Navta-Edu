@@ -34,25 +34,7 @@ function textUnits(text) {
   return units;
 }
 
-function validateWordArchive(buffer) {
-  // Check the central directory before Mammoth inflates any archive entries.
-  let end = buffer.length - 22;
-  const earliest = Math.max(0, end - 65535);
-  while (end >= earliest && (buffer.readUInt32LE(end) !== 0x06054b50 ||
-      end + 22 + buffer.readUInt16LE(end + 20) !== buffer.length)) end--;
-  if (end < earliest) throw new Error("This file is not a readable DOCX document.");
-  const count = buffer.readUInt16LE(end + 10);
-  let offset = buffer.readUInt32LE(end + 16);
-  let expanded = 0;
-  for (let index = 0; index < count; index++) {
-    if (offset + 46 > end || buffer.readUInt32LE(offset) !== 0x02014b50) {
-      throw new Error("This DOCX archive is damaged or unsupported.");
-    }
-    expanded += buffer.readUInt32LE(offset + 24);
-    if (expanded > 400 * 1024 * 1024) throw new Error("This DOCX expands beyond Tocho's 400 MB processing limit.");
-    offset += 46 + buffer.readUInt16LE(offset + 28) + buffer.readUInt16LE(offset + 30) + buffer.readUInt16LE(offset + 32);
-  }
-}
+const {validateWordArchive}=require('./wordArchive');
 
 async function openWord(buffer) {
   validateWordArchive(buffer);

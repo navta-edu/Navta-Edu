@@ -40,12 +40,12 @@ exports.protect = async (req, res, next) => {
       req.institution = institution;
       req.features = require('../services/institutionFeatures').effectiveFeatures(account,institution);
     }
-    if (account.mustChangePassword && !/^\/api\/auth\/(me|change-password)(?:\?|$)/.test(req.originalUrl)) return res.status(403).json({ code: 'PASSWORD_CHANGE_REQUIRED', message: 'Set a new password before continuing.' });
+    if (account.mustChangePassword && !/^\/api\/auth\/(me|change-password)(?:\?|$)/.test(req.originalUrl.toLowerCase())) return res.status(403).json({ code: 'PASSWORD_CHANGE_REQUIRED', message: 'Set a new password before continuing.' });
     if (account.role === 'admin' && !access.isMain(account)) {
       const permission = access.subAdminPermission(req.method, req.originalUrl, account);
       if (!permission || permission !== true && !access.hasPermission(account, permission)) return res.status(403).json({ message: 'The Main Admin has not granted access to this feature.' });
     }
-    if(account.role==='parent'&&!/^\/api\/(?:guardian(?:\/|$)|auth\/(?:me|profile|preferences|account-services|change-password|request-verification|verify-email)(?:\?|$))/.test(req.originalUrl))return res.status(403).json({message:'Guardian accounts have read-only access to Main Admin-linked student records.'});
+    if(account.role==='parent'&&!/^\/api\/(?:guardian(?:\/|$)|auth\/(?:me|profile|preferences|account-services|change-password|request-verification|verify-email)(?:\?|$))/.test(req.originalUrl.toLowerCase()))return res.status(403).json({message:'Guardian accounts have read-only access to Main Admin-linked student records.'});
     const role = req.get('X-Navta-Portal-Test');
     if (role !== undefined) {
       const testUser = access.isMain(account) && isPortalTestRole(role)
@@ -68,9 +68,9 @@ exports.protect = async (req, res, next) => {
       req.portalTest = { role, ownerId: account._id };
       req.user = testUser;
     }
-    const controlPlane = account.role === 'admin' && /^\/api\/(?:guardian-admin|auth\/(?:me|profile|preferences|request-verification|verify-email|change-password)|institutions\/(?:registry|subadmins|template|import|access))(?:\/|\?|$)/.test(req.originalUrl);
+    const controlPlane = account.role === 'admin' && /^\/api\/(?:guardian-admin|auth\/(?:me|profile|preferences|request-verification|verify-email|change-password)|institutions\/(?:registry|subadmins|template|import|access))(?:\/|\?|$)/.test(req.originalUrl.toLowerCase());
     const context = access.contextFor(req.user, controlPlane ? undefined : req.get('X-Navta-Institution'));
-    if (context.institution && /^\/api\/tocho(?:\/|$)/.test(req.originalUrl)) return res.status(403).json({ message: 'Tocho publishes to the shared NAVTA library. Select All institutions / NAVTA library before using book imports.' });
+    if (context.institution && /^\/api\/tocho(?:\/|$)/.test(req.originalUrl.toLowerCase())) return res.status(403).json({ message: 'Tocho publishes to the shared NAVTA library. Select All institutions / NAVTA library before using book imports.' });
     if (context.institution && !req.institution) {
       const institution = await require('../models/Institution').findById(context.institution).lean();
       if (!institution || institution.status !== 'active') return res.status(403).json({ message: 'Institution access is unavailable.' });

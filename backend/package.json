@@ -22,7 +22,7 @@
     "jsonwebtoken": "^9.0.2",
     "jszip": "3.10.1",
     "mammoth": "^1.8.0",
-    "mongoose": "^8.3.1",
+    "mongoose": "8.24.12",
     "morgan": "^1.10.0",
     "multer": "^2.0.2",
     "nodemailer": "10.6.3",
@@ -37,10 +37,16 @@
   "license": "ISC",
   "overrides": {
     "nodemon": {
-      "minimatch": "11.0.8"
+      "minimatch": "11.0.10"
     },
     "exceljs": {
-      "uuid": "11.1.1"
-    }
+      "uuid": "11.1.1",
+      "unzipper": "0.12.5"
+    },
+    "archiver-utils": {
+      "glob": "14.0.8"
+    },
+    "tmp": "0.2.7",
+    "minimatch@>=11.0.6 <=11.0.9": "11.0.10"
   }
 }

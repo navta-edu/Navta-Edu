@@ -3,9 +3,10 @@ const { register, login, getMe, verifyEmail, forgotPassword, googleAuth, complet
 const { protect, authorizeRoles } = require('../middleware/auth');
 
 const router = express.Router();
+router.use(require('../services/requestLimits').authentication);
 router.use(require('./accountRoutes'));
 
-router.post('/change-password', protect, require('../controllers/authController').changePassword);
+router.post('/change-password', protect, require('../services/requestLimits').limit({scope:'password-change',max:8}), require('../controllers/authController').changePassword);
 router.post('/register', register);
 router.post('/login', login);
 router.post('/google', googleAuth);

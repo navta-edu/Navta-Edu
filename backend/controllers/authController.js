@@ -44,6 +44,11 @@ const sendTokenResponse = async (user, statusCode, res) => {
 // @route POST /api/auth/register
 exports.register = async (req, res) => {
   try {
+    req.body ||= {};
+    if(typeof req.body.password==='string'&&(req.body.password.length<12||Buffer.byteLength(req.body.password)>72))return res.status(400).json({message:'Use a password with at least 12 characters and at most 72 UTF-8 bytes.'});
+    if(typeof req.body.name==='string')req.body.name=req.body.name.trim();
+    if(typeof req.body.name==='string'&&req.body.name.length>160||typeof req.body.email==='string'&&req.body.email.length>254)return res.status(400).json({message:'Check the length of your name and email.'});
+    if((req.body.role||'student')==='student'){const level=require('../services/institutionDirectory').className(req.body.classLevel);if(!require('../config/classLevels.json').includes(level))return res.status(400).json({message:'Choose Class 6 through Class 12.'});req.body.classLevel=level;}
     if (typeof req.body.email !== 'string' || typeof req.body.name !== 'string' || typeof req.body.password !== 'string') return res.status(400).json({ message: 'Enter a name, email and password.' });
     req.body.email = req.body.email.trim().toLowerCase();
     if (['institution', 'institutionId', 'institutionCode', 'adminTier', 'permissions', 'assignedInstitutions'].some(key => Object.hasOwn(req.body, key))) return res.status(403).json({ message: 'Institution accounts are registered by the Main Admin only.' });
@@ -118,10 +123,10 @@ exports.register = async (req, res) => {
 
     return sendTokenResponse(user, 201, res);
   } catch (err) {
-    console.error('Registration error:', err);
+    console.error('Registration error:', err.name,err.code);
     return res.status(500).json({
       success: false,
-      message: err.message
+      message: err.name==='ValidationError'?'Check the required account fields.':'Your account could not be created. Please retry.'
     });
   }
 };
@@ -129,6 +134,9 @@ exports.register = async (req, res) => {
 // @route POST /api/auth/login
 exports.login = async (req, res) => {
   try {
+    req.body ||= {};
+    if(typeof req.body.password==='string'&&Buffer.byteLength(req.body.password)>72||typeof req.body.email==='string'&&req.body.email.length>254)return res.status(400).json({message:'Check your email and password length.'});
+    if(req.body.classLevel){const level=require('../services/institutionDirectory').className(req.body.classLevel);if(!require('../config/classLevels.json').includes(level))return res.status(400).json({message:'Choose Class 6 through Class 12.'});req.body.classLevel=level;}
     if (typeof req.body.email !== 'string' || typeof req.body.password !== 'string') return res.status(400).json({ message: 'Enter your email and password.' });
     req.body.email = req.body.email.trim();
     const { email, password, classLevel } = req.body;
@@ -158,39 +166,14 @@ exports.login = async (req, res) => {
       await user.save();
     }
 
-    if (user.role === 'student') {
-      const streak = await Streak.findOne({ user: user._id });
-
-      if (streak) {
-        const today = new Date();
-        const lastActive = new Date(streak.lastActiveDate);
-        const diffTime = Math.abs(today - lastActive);
-        const diffDays = Math.ceil(
-          diffTime / (1000 * 60 * 60 * 24)
-        );
-
-        if (diffDays === 1) {
-          streak.currentStreak += 1;
-          streak.longestStreak = Math.max(
-            streak.currentStreak,
-            streak.longestStreak
-          );
-          streak.lastActiveDate = today;
-          await streak.save();
-        } else if (diffDays > 1) {
-          streak.currentStreak = 1;
-          streak.lastActiveDate = today;
-          await streak.save();
-        }
-      }
-    }
+    if(user.role==='student')await require('../services/loginStreak').update(user._id);
 
     return sendTokenResponse(user, 200, res);
   } catch (err) {
-    console.error('Login error:', err);
+    console.error('Login error:', err.name,err.code);
     return res.status(500).json({
       success: false,
-      message: err.message
+      message:'Sign-in is temporarily unavailable. Please retry.'
     });
   }
 };
@@ -276,13 +259,14 @@ exports.googleAuth = async (req, res) => {
   try {
     const { credential, classLevel } = req.body;
 
-    if (!credential) {
+    if (typeof credential!=='string'||!credential||credential.length>8192) {
       return res.status(400).json({
         success: false,
         message: 'Google credential is required'
       });
     }
 
+    if(classLevel&&!require('../config/classLevels.json').includes(require('../services/institutionDirectory').className(classLevel)))return res.status(400).json({message:'Choose Class 6 through Class 12.'});
     if (!process.env.GOOGLE_CLIENT_ID) {
       return res.status(500).json({
         success: false,
@@ -451,7 +435,7 @@ for (const name of ['register', 'login', 'googleAuth', 'forgotPassword']) {
 }
 exports.changePassword = async (req, res) => {
   const { currentPassword, newPassword } = req.body || {};
-  if (typeof currentPassword !== 'string' || typeof newPassword !== 'string' || newPassword.length < 12 || Buffer.byteLength(newPassword) > 72 || newPassword === currentPassword) return res.status(400).json({ message: 'Use a different password with at least 12 characters and at most 72 UTF-8 bytes.' });
+  if (typeof currentPassword !== 'string' || Buffer.byteLength(currentPassword)>72 || typeof newPassword !== 'string' || newPassword.length < 12 || Buffer.byteLength(newPassword) > 72 || newPassword === currentPassword) return res.status(400).json({ message: 'Use a different password with at least 12 characters and at most 72 UTF-8 bytes.' });
   try {
     const account = await institutionAccess.system(() => User.findById(req.user.id).select('+password'));
     if (!account || !await account.matchPassword(currentPassword)) return res.status(400).json({ message: 'Current password is incorrect.' });

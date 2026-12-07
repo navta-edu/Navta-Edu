@@ -1536,6 +1536,7 @@ export default function NavtaTestPage() {
   const [updatedCoinBalance, setUpdatedCoinBalance] = useState(null);
 
   const attemptIdRef = useRef("");
+  const answerCheckBusy=useRef(false);
   const completionSubmitKeyRef = useRef("");
 
   const isBoss = testMode === "boss";
@@ -1685,6 +1686,7 @@ export default function NavtaTestPage() {
     setCoinsAwarded(0);
     setUpdatedCoinBalance(null);
     attemptIdRef.current = "";
+    answerCheckBusy.current=false;
     completionSubmitKeyRef.current = "";
     questionStartedAtRef.current = null;
   };
@@ -2235,37 +2237,18 @@ export default function NavtaTestPage() {
     }
   };
 
-  const selectAnswer = (response) => {
-    if (answerFeedback[currentQuestion]) return;
-
-    recordCurrentQuestionTime();
-
-    const question = questions[currentQuestion];
-    const isCorrect = isObjectiveAnswerCorrect(question, response);
-    const isPartial = scoringPolicy.partialCredit && getObjectivePartialFraction(question, response) > 0;
-
-    setAnswers((previous) => ({
-      ...previous,
-      [currentQuestion]: response,
-    }));
-
-    setAnswerFeedback((previous) => ({
-      ...previous,
-      [currentQuestion]: {
-        isCorrect,
-        isPartial,
-      },
-    }));
-
-    if (isCorrect) {
-      setTimeout(() => {
-        if (currentQuestion < questions.length - 1) {
-          setCurrentQuestion((previous) => previous + 1);
-        } else {
-          setSubmitted(true);
-        }
-      }, 300);
-    }
+  const selectAnswer = async(response) => {
+    if(answerFeedback[currentQuestion]||evaluatingAnswer||answerCheckBusy.current)return;
+    answerCheckBusy.current=true;
+    const attemptId=attemptIdRef.current,index=currentQuestion,question=questions[index];setEvaluatingAnswer(true);setEvaluationError('');
+    try{
+      const result=await fetch('/api/navta-test/check-answer',{method:'POST',headers:buildAttemptHeaders(),credentials:'include',body:JSON.stringify({attemptId,questionId:question._id,selectedAnswer:response})});
+      const data=await result.json();if(!result.ok)throw Error(data.message||'Your answer could not be checked.');if(attemptIdRef.current!==attemptId)return;
+      recordCurrentQuestionTime();setAnswers(previous=>({...previous,[index]:data.selectedAnswer}));
+      setQuestions(previous=>previous.map((q,i)=>i===index?{...q,...data.evaluation}:q));
+      setAnswerFeedback(previous=>({...previous,[index]:{isCorrect:data.evaluation.isCorrect,isPartial:data.evaluation.isPartial}}));
+      if(data.evaluation.isCorrect)setTimeout(()=>{if(attemptIdRef.current===attemptId){if(index<questions.length-1)setCurrentQuestion(previous=>previous===index?previous+1:previous);else setSubmitted(true);}},300);
+    }catch(error){if(attemptIdRef.current===attemptId)setEvaluationError(error.message);}finally{if(attemptIdRef.current===attemptId){answerCheckBusy.current=false;setEvaluatingAnswer(false);}}
   };
 
   const evaluateWrittenAnswer = async () => {
@@ -2517,6 +2500,7 @@ export default function NavtaTestPage() {
       }
 
       if (attemptIdRef.current !== attemptId) return;
+      try {const review=await fetch('/api/navta-test/attempts/'+attemptId+'/review',{headers:buildAttemptHeaders(),credentials:'include'});if(review.ok){const details=await review.json();if(attemptIdRef.current!==attemptId)return;setQuestions(previous=>previous.map(q=>({...q,...(details.questions||[]).find(item=>item._id===q._id)})));}}catch{ /* The saved score remains available if review is temporarily unavailable. */ }
       const result = data?.data?.result;
       if (result) {
         setSavedScore({
@@ -5116,12 +5100,13 @@ export default function NavtaTestPage() {
                   <NavtaQuestionBody
                     question={currentTestQuestion}
                   />
+                  {evaluationError&&<p role="alert" className="text-red-600">{evaluationError}</p>}
 
                   {objectiveAnswerMode !== "single" ? (
                     <StructuredAnswerInput
                       key={currentTestQuestion._id}
                       question={currentTestQuestion}
-                      disabled={Boolean(answerFeedback[currentQuestion])}
+                      disabled={Boolean(answerFeedback[currentQuestion])||evaluatingAnswer}
                       onAnswer={selectAnswer}
                       renderContent={renderNavtaContent}
                       submitStyle={styles.nextButton}
@@ -5163,7 +5148,7 @@ export default function NavtaTestPage() {
                           <button
                             key={`${currentQuestion}-${index}`}
                             type="button"
-                            disabled={Boolean(feedback)}
+                            disabled={Boolean(feedback)||evaluatingAnswer}
                             className="navta-option"
                             onClick={() => selectAnswer(index)}
                             style={{

@@ -1,3 +1,4 @@
+import EducatorHome from '../components/EducatorHome';
 import React, { useEffect, useState } from 'react';
 import { useAuth } from '../context/AuthContext';
 import { teacherAPI, contentAPI } from '../utils/api';
@@ -67,8 +68,7 @@ export default function TeacherDashboard() {
 
   const fetchMetrics = async () => {
     try {
-      const res = await teacherAPI.getStudentMetrics();
-      setMetrics(res.data);
+      if(user?.institution||user?.role==='admin'){const res=await teacherAPI.getStudentMetrics();const rows=Array.isArray(res.data)?res.data:[];const results=rows.flatMap(row=>row.results||[]);setMetrics({studentsCount:rows.length,totalSubmissions:results.length,passPercentage:results.length?Math.round(100*results.filter(result=>result.isPassed).length/results.length):0,students:rows});}else setMetrics({studentsCount:0,totalSubmissions:0,passPercentage:0,students:[]});
       
       const subs = await contentAPI.getSubjects();
       setSubjects(subs.data || []);
@@ -86,6 +86,7 @@ export default function TeacherDashboard() {
   };
 
   useEffect(() => {
+    if(!user?.institution&&user?.role!=='admin'){setLoading(false);return;}
     fetchMetrics();
   }, []);
 
@@ -238,6 +239,8 @@ export default function TeacherDashboard() {
       alert(err.message);
     }
   };
+
+  if(!user?.institution&&user?.role!=='admin')return <EducatorHome/>;
 
   if (loading) {
     return (

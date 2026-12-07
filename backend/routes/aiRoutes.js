@@ -89,6 +89,7 @@ function normalizeHistory(history) {
 
 router.post(
   "/chat",
+  require('../middleware/aiLimits'),
   async (req, res) => {
     try {
       const {
@@ -125,6 +126,8 @@ router.post(
       // ========================================
       // ENVIRONMENT VARIABLES
       // ========================================
+
+      if(!Array.isArray(history)||history.length>24||history.some(item=>!item||!['user','assistant'].includes(item.role)||typeof item.content!=='string'||item.content.length>3000)||history.reduce((n,item)=>n+item.content.length,0)>24000)return res.status(400).json({message:'Chat history is too large or contains unsupported messages.'});
 
       const apiKey =
         process.env.AI_API_KEY;
@@ -185,6 +188,7 @@ router.post(
           apiUrl,
           {
             method: "POST",
+            signal:AbortSignal.timeout(45000),
 
             headers: {
               "Content-Type":
@@ -223,9 +227,7 @@ router.post(
           "NAVTA AI Provider Error:"
         );
 
-        console.error(
-          errorText
-        );
+        console.error('AI provider status:',aiResponse.status);
 
         return res.status(502).json({
           success: false,

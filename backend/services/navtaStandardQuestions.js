@@ -94,7 +94,7 @@ async function selectStandardQuestions(filter, count) {
 }
 
 function publicQuestion(question) {
-  const { modelAnswer, keyPoints, evaluationInstructions, ...studentQuestion } = question;
+  const { correctAnswer,correctAnswers,numericAnswer,explanation,modelAnswer, keyPoints, evaluationInstructions, ...studentQuestion } = question;
   return {...studentQuestion,caseParts:require('./questionStructure').publicCaseParts(question.caseParts)};
 }
 

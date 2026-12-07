@@ -59,6 +59,7 @@ const extractTxt = async (file) => {
 const extractDocx = async (file) => {
   validateFile(file);
 
+  require('./wordArchive').validateWordArchive(file.buffer);
   const extractedImages = [];
   const warnings = [];
 
@@ -69,6 +70,7 @@ const extractDocx = async (file) => {
     const htmlResult = await mammoth.convertToHtml(
       { buffer: file.buffer },
       {
+        externalFileAccess:false,
         convertImage: mammoth.images.imgElement(async (image) => {
           const imageBuffer = await image.read();
           const mimeType = image.contentType || "image/png";

@@ -20,10 +20,12 @@ const router = express.Router();
 // Apply protect middleware to all routes
 router.use(protect);
 
+router.post('/tests/:testId/start',require('../middleware/auth').authorizeLearner,require('../services/requestLimits').limit({scope:'quiz-start',max:60}),require('../services/quizAttempts').startHandler);
+
 router.post(
   '/tests/:testId/submit',
   require('../middleware/auth').authorizeLearner,
-  submitTest
+  require('../services/quizAttempts').submitHandler
 );
 
 router.get(

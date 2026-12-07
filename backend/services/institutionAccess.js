@@ -73,7 +73,7 @@ function tenantPlugin(schema, { shared = false } = {}) {
 }
 
 function subAdminPermission(method, url, user) {
-  const path = url.split('?')[0];
+  const path = url.split('?')[0].toLowerCase();
   const platform=user?.role==='admin'&&!isMain(user)&&!user.assignedInstitutions?.length;
   if (/^\/api\/auth\/(me|profile|preferences|complete-profile|change-password|verify-email|request-verification)$/.test(path)) return true;
   if(/^\/api\/learning-ops(?:\/|$)/.test(path))return true;
@@ -96,7 +96,9 @@ function subAdminPermission(method, url, user) {
   if (/^\/api\/teacher\/question-bank/.test(path)) return 'tests.manage';
   if(platform&&method==='GET'&&/^\/api\/navta-test\/(subjects|chapters)(?:\/|$)/.test(path))return user.permissions?.includes('questions.manage')?'questions.manage':'tests.manage';
   if(platform&&/^\/api\/admin\/quizzes(?:\/|$)/.test(path))return 'tests.manage';
+  if (/^\/api\/question-separator(?:\/|$)/.test(path)) return 'questions.manage';
   if (/^\/api\/navta-test\//.test(path) || /^\/api\/teacher\/(question|bank)/.test(path)) return 'questions.manage';
+  if(method==='GET'&&/^\/api\/student\/results\/[a-f0-9]{24}\/?$/.test(path))return 'reports.view';
   if (/student-metrics/.test(path)) return 'reports.view';
   if (/^\/api\/teacher\/tests/.test(path)) return 'tests.manage';
   if (/^\/api\/(admin|teacher)\/(chapters|notes|pyqs)/.test(path) || /^\/api\/chapter-revision/.test(path)) return 'content.manage';

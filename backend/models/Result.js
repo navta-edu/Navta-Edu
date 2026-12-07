@@ -1,6 +1,7 @@
 const mongoose = require("mongoose");
 
 const ResultSchema = new mongoose.Schema({
+  questionSnapshots:{type:[mongoose.Schema.Types.Mixed],default:undefined,select:false},
   user: {
     type: mongoose.Schema.ObjectId,
     ref: "User",

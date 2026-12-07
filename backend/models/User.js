@@ -29,6 +29,7 @@ const UserSchema = new mongoose.Schema({
   password: {
     type: String,
     minlength: 6,
+    validate:{validator:value=>!value||Buffer.byteLength(value)<=72,message:'Passwords must be at most 72 UTF-8 bytes.'},
     select: false,
     required: function () {
       return !this.googleId && !this.portalTestOwner;
