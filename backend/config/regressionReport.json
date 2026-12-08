@@ -1,7 +1,7 @@
 {
   "release": "Portal security, server-owned test attempts and accurate learning analytics",
-  "executedAt": "2026-12-07T16:12:36.452Z",
-  "passed": 162,
+  "executedAt": "2026-12-08T06:54:55.137Z",
+  "passed": 164,
   "failed": 0,
   "environment": "Disposable local MongoDB replica set; synthetic users; no production data or external email/AI calls",
   "suites": [
@@ -11,7 +11,7 @@
     },
     {
       "name": "Authentication, privacy, attempts, rewards, uploads, analytics and private route inventory",
-      "passed": 65
+      "passed": 67
     }
   ],
   "build": "Vite production build passed",
@@ -44,7 +44,7 @@
     "frontend/src/components/PaperDrafts.jsx": "a0a56097a2228a84c40b8eff80ca90c8fc640d94457be217bc72b58f3e11389b",
     "frontend/src/pages/GuardianPortal.jsx": "c352154955304f8c544b1ca57301fc64b4e9582832998134b03472be971c55fb",
     "frontend/src/pages/InstitutionWorkspace.jsx": "d998973eae28fbdcc73066aebba231d5dc072e2524b1ac3eabd0ff66f42129c0",
-    "frontend/src/pages/QualityDesk.jsx": "de52d800f8614a9f199af7f4ac65d2595f63da2c1a8273e1cb3e79e44836d9c4",
+    "frontend/src/pages/QualityDesk.jsx": "8c54d545c8c3f0000803d398895ab635442bd4c03540dee78d726ea35bab2683",
     "frontend/src/utils/adminNavigation.js": "acd06d61fd355ffc0defb9e8dd8b82ecba9e7901e0d77323f40143b6f71f97e9",
     "frontend/src/utils/institutionAccess.js": "74ba9de40b676e8ec664e9e47889c2e5c8527fcea22d079597aeb0304b5b6378",
     "frontend/src/utils/memberFeatures.js": "aec3663c900d01cf758d2f84668bc8e752521a64e11c13a262fdef27b2ff86a8",
@@ -57,7 +57,7 @@
     "routes/guardianRoutes.js": "0ab12442bdb1c2400ffdf37001a1a175908dd01277927b71f4f8fb7531da1f23",
     "routes/learningOperationsRoutes.js": "1dc5faa890c8c7d5f94b3a70527b023230fe85e36a52794749fbd04e2cbcd1bb",
     "routes/paperDraftRoutes.js": "365ef81b9e198d57c6b7763bdd4a92b03f9b9c68689a7c224210aea65ca1490a",
-    "routes/qualityRoutes.js": "a1a4a992330f42936a48941bb52586b47f9ae1538edf14aee3fd7050352465f0",
+    "routes/qualityRoutes.js": "c7dcf213bc9c86b318fc7299c18df2e3e845af4f6234d26ec6d203bd9b22f2d8",
     "services/importQuality.js": "b728768932dd83dcbce2f2c28a0d9a2fc22daed319fe12205b998cacd11b030d",
     "services/institutionAccess.js": "2da4ef35cff7d63655ded84116a5ecf34f0b5e958d6e1e09ae8f6c4406b8b2f4",
     "services/institutionFeatures.js": "b1f0ecb47b64afce4b038e18ab83f932202a5595e156450073f7f5c3f2c3b0a7",
@@ -149,7 +149,9 @@
     "tests/privateRoutes.test.js": "bd8090c7f9d5a99958c32ffa7466d1e8058e0f0f1da9992971b3a58f2774e9c2",
     "tests/securityFlows.test.js": "f3a1c760338294db42f625c8e324360f1ace3b5d9b15b53c5d04de7cdb50c322",
     "tests/securityRegression.test.js": "9c538d6a60061ce1587bc8af9392ff0c67c04102b79dcc06ebf00cd402e001e2",
-    "tests/wordArchive.test.js": "ec5418f8c4d7fd887cad6b4a198f4e34c823337d6bddf048a4374f8f4d1ffc72"
+    "tests/wordArchive.test.js": "ec5418f8c4d7fd887cad6b4a198f4e34c823337d6bddf048a4374f8f4d1ffc72",
+    "services/releaseIntegrity.js": "ca580eff19993095ae13e85a341f230fcc99408fab07e63c381997b688586f77",
+    "tests/releaseIntegrity.test.js": "da5baf8ee1d79fce9bd81f90e3e467903bfaada28ec9df758eb94e846fc7572e"
   },
   "dashboardEntryValidation": {
     "verifiedAt": "2026-12-05T12:58:18.795Z",
