@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { getAuthenticatedHeaders } from "../utils/portalTest";
 import { PYQQuestionBody } from "./PYQQuestions";
+import { COMBINED_SENIOR_CLASS } from '../utils/preparationScope';
 
 const field = "w-full rounded-lg border border-slate-300 bg-transparent p-2 text-sm dark:border-slate-600";
 const button = "rounded-lg border border-slate-300 px-3 py-2 text-sm font-semibold disabled:opacity-50 dark:border-slate-600";
@@ -29,6 +30,9 @@ export default function PYQPdfImport({ metadata, subjectName, paperId, onSaved, 
   const [error, setError] = useState("");
   const inFlight = useRef(false);
   const busy = processing || scanning || saving;
+  const fullPaper = metadata.paperScope === 'full';
+  const competitive = /\b(neet|jee)\b/i.test(metadata.examAuthority || metadata.examName || '');
+  const questionSubjects = /\bneet\b/i.test(metadata.examAuthority || metadata.examName || '') ? ['Physics', 'Chemistry', 'Biology'] : ['Physics', 'Chemistry', 'Maths'];
   useEffect(() => {
     onBusy(busy || questions.length > 0);
     return () => onBusy(false);
@@ -58,6 +62,7 @@ export default function PYQPdfImport({ metadata, subjectName, paperId, onSaved, 
         if (data.status === "completed") {
           setQuestions((data.acceptedQuestions || []).map((question, index) => ({
             ...question, reviewId: index, include: true,
+            subject: /^(maths?|mathematics)$/i.test(question.subject || '') ? 'Maths' : question.subject || '',
             maxMarks: question.maxMarks || ({ short: 3, long: 5 }[question.questionType] || 1),
             questionImages: question.questionImages?.length ? question.questionImages : question.questionImage ? [question.questionImage] : [],
           })));
@@ -102,8 +107,10 @@ export default function PYQPdfImport({ metadata, subjectName, paperId, onSaved, 
       const form = new FormData();
       form.append("file", file);
       const subject = subjectName === "Mathematics" ? "Maths" : subjectName;
-      if (["Physics", "Chemistry", "Maths", "Biology"].includes(subject)) form.append("subject", subject);
-      if (classLevel||metadata.classLevel) form.append("classLevel", classLevel||metadata.classLevel);
+      if (!fullPaper && ["Physics", "Chemistry", "Maths", "Biology"].includes(subject)) form.append("subject", subject);
+      const hint = classLevel || metadata.classLevel;
+      if (hint && hint !== COMBINED_SENIOR_CLASS) form.append("classLevel", hint);
+      if (competitive) form.append('exam', /\bneet\b/i.test(metadata.examAuthority || metadata.examName) ? 'NEET' : 'JEE');
       for (const [key, value] of Object.entries(range)) if (value) form.append(key, value);
       const data = await request("navta-test/import", { method: "POST", body: form });
       sessionStorage.setItem(storageKey, data.jobId);
@@ -125,15 +132,16 @@ export default function PYQPdfImport({ metadata, subjectName, paperId, onSaved, 
     if (inFlight.current) return;
     const selected = questions.filter(question => question.include);
     if (!selected.length || selected.length > 200) return setError("Select between 1 and 200 questions.");
-    if (!metadata.subjectId || !metadata.title.trim() || !metadata.examName.trim() || !metadata.year) {
-      return setError("Fill in the subject, title, exam name and year above.");
+    if ((!fullPaper && !metadata.subjectId) || !metadata.title.trim() || !metadata.examName.trim() || !metadata.year) {
+      return setError("Fill in the paper title, exam name, year and subject for subject-wise papers.");
     }
+    if (fullPaper && selected.some(question => !questionSubjects.includes(question.subject))) return setError('Choose a subject for every selected question in the full paper.');
     inFlight.current = true;
     setSaving(true);
     setError("");
     try {
       const data = await request("admin/pyqs/import", { method: "POST", body: JSON.stringify({
-        ...metadata,classLevel:metadata.classLevel||classLevel, jobId, paperId: paperId || undefined, version,
+        ...metadata,classLevel:competitive ? COMBINED_SENIOR_CLASS : metadata.classLevel||classLevel, jobId, paperId: paperId || undefined, version,
         questions: selected.map(({ reviewId, include, ...question }) => question),
       }) });
       sessionStorage.removeItem(storageKey);
@@ -180,6 +188,14 @@ export default function PYQPdfImport({ metadata, subjectName, paperId, onSaved, 
         {questions.map((question, index) => <article key={question.reviewId} className="space-y-3 rounded-xl border border-slate-200 p-3 dark:border-slate-700">
           <label className="flex items-center gap-2 text-sm font-semibold"><input type="checkbox" checked={question.include} onChange={event => edit(index, "include", event.target.checked)} />Include question {index + 1}</label>
           <PYQQuestionBody number={index + 1} question={question} />
+          {fullPaper && <div className="grid grid-cols-2 gap-2">
+            <label className="grid gap-1 text-sm">Question subject<select required className={field} value={question.subject || ''} onChange={event => edit(index, 'subject', event.target.value)}>
+              <option value="">Choose subject</option>{questionSubjects.map(subject => <option key={subject}>{subject}</option>)}
+            </select></label>
+            <label className="grid gap-1 text-sm">Question class<select className={field} value={question.classLevel || ''} onChange={event => edit(index, 'classLevel', event.target.value)}>
+              <option value="">Class 11 &amp; 12 / auto</option><option>Class 11</option><option>Class 12</option>
+            </select></label>
+          </div>}
           {(question.visualWarning || question.visualReviewReason) && <p className="text-sm text-amber-700">{question.visualWarning || question.visualReviewReason}</p>}
           <label className="grid gap-1 text-sm">Question text<textarea className={field} rows={3} value={question.question} onChange={event => edit(index, "question", event.target.value)} /></label>
           <div className="grid grid-cols-2 gap-2">
