@@ -29,6 +29,7 @@ const Subject = require("../models/Subject");
 require('../models/PreparationMethod');
 require('../models/CurriculumClass');
 const Chapter = require("../models/Chapter");
+const { preparationClassLevels, preparationClassFilter } = require("../services/preparationScope");
 
 const router =
   express.Router();
@@ -69,6 +70,7 @@ router.get(
   "/subjects/:subjectId/pyqs",
   getPYQs
 );
+router.get("/pyqs", getPYQs);
 router.get("/pyqs/:id/questions", protect, require("../controllers/pyqImportController").getQuestions);
 
 router.get(
@@ -168,7 +170,7 @@ router.get(
         // Legacy static subjects are still served from chapterConfig; a custom subject with no DB match has no DB chapters.
         dbQuery.subject = { $exists: false };
       }
-      if (classLevel) dbQuery.classLevel = classLevel;
+      if (classLevel) dbQuery.classLevel = preparationClassFilter(examination, classLevel);
       if (examination) dbQuery.examination = examination;
 
       let dbChapters = [];
@@ -178,7 +180,10 @@ router.get(
 
       let staticChapters = [];
       try {
-        staticChapters = chapterConfig.getStructuredChapters(require('../services/subjectCatalog').name(subjectInput && databaseSubject ? databaseSubject.name : subjectInput), classLevel) || [];
+        const classes = preparationClassLevels(examination, classLevel);
+        staticChapters = (classes.length ? classes : [""]).flatMap((name) =>
+          chapterConfig.getStructuredChapters(require('../services/subjectCatalog').name(subjectInput && databaseSubject ? databaseSubject.name : subjectInput), name) || []
+        );
       } catch (_) {
         staticChapters = [];
       }
