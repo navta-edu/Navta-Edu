@@ -1,11 +1,18 @@
 export async function getQuestionCropLayers(pdf) {
-  const config = await pdf.getOptionalContentConfig();
+  if (typeof pdf?.getOptionalContentConfig !== "function") return null;
+  let config;
+  try {
+    config = await pdf.getOptionalContentConfig({ intent: "display" });
+  } catch {
+    return null;
+  }
+  if (!config || typeof config.setVisibility !== "function") return null;
   const groups = typeof config[Symbol.iterator] === "function"
     ? config
-    : Object.entries(config.getGroups() ?? {});
+    : Object.entries(config.getGroups?.() ?? {});
 
   for (const [id, group] of groups) {
-    if (typeof group.name !== "string") continue;
+    if (typeof group?.name !== "string") continue;
     if (/\bwater\s*marks?\b/i.test(group.name.replace(/[_-]/g, " "))) {
       config.setVisibility(id, false, false);
     }
@@ -15,6 +22,7 @@ export async function getQuestionCropLayers(pdf) {
 }
 
 export function removeLightGrayWatermark({ data }, threshold = 220) {
+  threshold = Math.max(200, Math.min(240, Number(threshold) || 220));
   const fadeStart = threshold - 20;
 
   for (let index = 0; index < data.length; index += 4) {
