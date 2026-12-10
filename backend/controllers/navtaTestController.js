@@ -6,6 +6,7 @@ const NavtaTestAttempt = require("../models/NavtaTestAttempt");
 const { createAttempt, findAttempt } = require("../services/navtaAttempts");
 const { gradeQuestion, parseNumber, roundMarks, writtenAnswerDigest } = require("../services/navtaScoring");
 const { selectStandardQuestions, publicQuestion } = require("../services/navtaStandardQuestions");
+const { COMBINED_SENIOR_CLASS, isEntrancePreparation, preparationClassFilter, validStudentPreparationClass } = require("../services/preparationScope");
 const {
   getSavedAttachments,
   planQuestionAttachments,
@@ -4037,18 +4038,20 @@ exports.generateTest = async (req, res) => {
     const {
       subject,
       exam,
-      classLevel,
+      classLevel: requestedClassLevel,
       chapter,
       difficulty,
       questionType,
       duration,
     } = req.body ?? {};
 
+    const classLevel = isEntrancePreparation(exam) ? COMBINED_SENIOR_CLASS : requestedClassLevel;
+
     if (
       typeof subject !== "string" ||
       !Object.hasOwn(allowedExams, subject) ||
       !allowedExams[subject].includes(exam) ||
-      !["Class 6","Class 7","Class 8","Class 9","Class 10","Class 11","Class 12"].includes(classLevel) ||
+      !validStudentPreparationClass(exam, requestedClassLevel) ||
       typeof chapter !== "string" ||
       !chapter.trim() ||
       !validDifficulties.includes(difficulty)
@@ -4110,7 +4113,7 @@ exports.generateTest = async (req, res) => {
     const matchFilter = {
       subject,
       exam,
-      classLevel,
+      classLevel: preparationClassFilter(exam, classLevel),
       chapter,
       difficulty,
 
@@ -4204,10 +4207,12 @@ exports.generateBossBattle = async (req, res) => {
     const {
       subject,
       exam,
-      classLevel,
+      classLevel: requestedClassLevel,
       chapters,
       totalQuestions,
     } = req.body;
+
+    const classLevel = isEntrancePreparation(exam) ? COMBINED_SENIOR_CLASS : requestedClassLevel;
 
     // ========================================
     // VALIDATE BASIC DETAILS
@@ -4216,7 +4221,7 @@ exports.generateBossBattle = async (req, res) => {
     if (
       !subject ||
       !exam ||
-      !classLevel
+      !requestedClassLevel
     ) {
       return res.status(400).json({
         success: false,
@@ -4246,7 +4251,7 @@ exports.generateBossBattle = async (req, res) => {
     }
 
     if (
-      !["Class 6","Class 7","Class 8","Class 9","Class 10","Class 11","Class 12"].includes(classLevel)
+      !validStudentPreparationClass(exam, requestedClassLevel)
     ) {
       return res.status(400).json({
         success: false,
@@ -4334,7 +4339,7 @@ exports.generateBossBattle = async (req, res) => {
         await NavtaQuestion.find({
           subject,
           exam,
-          classLevel,
+          classLevel: preparationClassFilter(exam, classLevel),
           chapter,
 
           questionType: "mcq",
@@ -4415,7 +4420,7 @@ exports.generateBossBattle = async (req, res) => {
       await NavtaQuestion.find({
         subject,
         exam,
-        classLevel,
+        classLevel: preparationClassFilter(exam, classLevel),
 
         chapter: {
           $in:
@@ -5001,7 +5006,7 @@ exports.generateRevengeBattle = async (req, res) => {
     const {
       subject,
       exam,
-      classLevel,
+      classLevel: requestedClassLevel,
       chapters,
       totalQuestions,
       previousQuestionIds = [],
@@ -5011,6 +5016,8 @@ exports.generateRevengeBattle = async (req, res) => {
       originalPercentage,
     } = req.body;
 
+    const classLevel = isEntrancePreparation(exam) ? COMBINED_SENIOR_CLASS : requestedClassLevel;
+
     // ========================================
     // BASIC VALIDATION
     // ========================================
@@ -5018,7 +5025,7 @@ exports.generateRevengeBattle = async (req, res) => {
     if (
       !subject ||
       !exam ||
-      !classLevel
+      !requestedClassLevel
     ) {
       return res.status(400).json({
         success: false,
@@ -5048,7 +5055,7 @@ exports.generateRevengeBattle = async (req, res) => {
     }
 
     if (
-      !["Class 6","Class 7","Class 8","Class 9","Class 10","Class 11","Class 12"].includes(classLevel)
+      !validStudentPreparationClass(exam, requestedClassLevel)
     ) {
       return res.status(400).json({
         success: false,
@@ -5211,7 +5218,7 @@ exports.generateRevengeBattle = async (req, res) => {
 
             subject,
             exam,
-            classLevel,
+            classLevel: preparationClassFilter(exam, classLevel),
 
             chapter: {
               $in:
@@ -5415,7 +5422,7 @@ exports.generateRevengeBattle = async (req, res) => {
       await NavtaQuestion.find({
         subject,
         exam,
-        classLevel,
+        classLevel: preparationClassFilter(exam, classLevel),
 
         chapter: {
           $in:

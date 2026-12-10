@@ -106,8 +106,8 @@ export default function PDFQuestionCropper() {
 
   const [selection, setSelection] = useState(null);
   const [cropPreview, setCropPreview] = useState("");
-  const [removeFaintWatermark, setRemoveFaintWatermark] = useState(false);
-  const [watermarkStrength, setWatermarkStrength] = useState(20);
+  const [removeFaintWatermark, setRemoveFaintWatermark] = useState(true);
+  const [watermarkStrength, setWatermarkStrength] = useState(10);
 
   const [subject, setSubject] = useState("");
   const [exam, setExam] = useState("");
@@ -205,7 +205,7 @@ export default function PDFQuestionCropper() {
       renderTask = page.render({
         canvasContext: context,
         viewport,
-        optionalContentConfigPromise: Promise.resolve(cropLayers),
+        ...(cropLayers ? { optionalContentConfigPromise: Promise.resolve(cropLayers) } : {}),
       });
 
       await renderTask.promise;
@@ -270,8 +270,8 @@ export default function PDFQuestionCropper() {
       setPageNumber(1);
       setScale(1.35);
       setFitToWidth(true);
-      setRemoveFaintWatermark(false);
-      setWatermarkStrength(20);
+      setRemoveFaintWatermark(true);
+      setWatermarkStrength(10);
     } catch (error) {
       console.error("PDF load error:", error);
       setPdfFile(null);
@@ -858,7 +858,7 @@ export default function PDFQuestionCropper() {
                       />
                     </label>
                     <p className="text-xs">
-                      Check the printed options and any pale diagram details before saving.
+                      Check the printed options and pale diagram details. Turn cleanup off to restore the original crop.
                     </p>
                   </>
                 )}

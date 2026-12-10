@@ -15,6 +15,7 @@ import "katex/dist/katex.min.css";
 import "katex/contrib/mhchem";
 import AdvancedQuestionAuthoring from "../components/AdvancedQuestionAuthoring";
 import QuestionBankEditor from "../components/QuestionBankEditor";
+import MathTextField from "../components/MathTextField";
 import QuestionAttachments, { getQuestionAttachments, questionAttachmentRequest } from "../components/QuestionAttachments";
 
 const questionStatusLabels = {
@@ -921,7 +922,7 @@ function humaniseNavtaLatex(input = "") {
       "√($1)"
     )
     .replace(
-      /\\(?:text|mathrm|mathbf|mathit|mathbb|mathcal)\s*\{([^{}]*)\}/g,
+      /\\(?:text|textrm|textbf|mathrm|mathbf|mathit|mathbb|mathcal|ce|pu)\s*\{([^{}]*)\}/g,
       "$1"
     )
     .replace(
@@ -937,6 +938,7 @@ function humaniseNavtaLatex(input = "") {
       /\\([A-Za-z]+)\b/g,
       "$1"
     )
+    .replace(/\\([%_$#{}])/g, "$1")
     .replace(/[{}]/g, "")
     .replace(
       /\s{2,}/g,
@@ -1187,7 +1189,7 @@ function renderNavtaContent(
       // Plain prose should remain untouched. If raw LaTeX
       // commands leak into prose, show a readable fallback.
       if (
-        /\\(?:begin|end|sum|prod|int|iint|iiint|oint|lim|frac|dfrac|tfrac|sqrt|binom|sin|cos|tan|cot|sec|csc|alpha|beta|gamma|delta|theta|lambda|mu|nu|rho|sigma|tau|phi|psi|omega|cdot|times|div|vec|hat|bar|dot|partial|nabla|ce|pu)\b/.test(
+        /\\(?:[A-Za-z]+|[%_$#{}])/.test(
           part
         )
       ) {
@@ -1578,7 +1580,6 @@ export default function AdminNavtaTest() {
   const isAssertionReason = form.questionFormat === "assertion-reason";
   const isCaseStudy = form.questionFormat === "case-study";
   const choiceFields = isAssertionReason ? form.assertionChoices : form;
-  const ChoiceInput = isAssertionReason ? "textarea" : "input";
 
   const [message, setMessage] =
     useState("");
@@ -5970,7 +5971,7 @@ export default function AdminNavtaTest() {
                                     Question Text
                                   </label>
 
-                                  <textarea
+                                  <MathTextField renderText={renderNavtaContent}
                                     className="admin-navta-textarea"
                                     value={
                                       question.question ||
@@ -6011,7 +6012,7 @@ export default function AdminNavtaTest() {
                                               )}
                                             </label>
 
-                                            <input
+                                            <MathTextField renderText={renderNavtaContent} multiline={false}
                                               className="admin-navta-input"
                                               value={
                                                 question
@@ -6110,7 +6111,7 @@ export default function AdminNavtaTest() {
                                         Model Answer
                                       </label>
 
-                                      <textarea
+                                      <MathTextField renderText={renderNavtaContent}
                                         className="admin-navta-textarea"
                                         value={
                                           question.modelAnswer ||
@@ -6137,7 +6138,7 @@ export default function AdminNavtaTest() {
                                         Key Points
                                       </label>
 
-                                      <textarea
+                                      <MathTextField renderText={renderNavtaContent}
                                         className="admin-navta-textarea"
                                         value={question.keyPoints?.join("\n") || ""}
                                         onChange={(event) =>
@@ -6152,7 +6153,7 @@ export default function AdminNavtaTest() {
 
                                     <label className="admin-navta-field mt-3.5">
                                       <span className="admin-navta-label">Marking instructions (optional)</span>
-                                      <textarea className="admin-navta-textarea" value={question.evaluationInstructions || ""} onChange={event => updateAcceptedQuestion(index, "evaluationInstructions", event.target.value)} />
+                                      <MathTextField renderText={renderNavtaContent} className="admin-navta-textarea" value={question.evaluationInstructions || ""} onChange={event => updateAcceptedQuestion(index, "evaluationInstructions", event.target.value)} />
                                     </label>
                                     {(!question.modelAnswer?.trim() || !question.keyPoints?.some(point => point.trim())) && (
                                       <p className="mt-2 text-sm">You can save this as a draft. Add a model answer and key points before publishing.</p>
@@ -6179,7 +6180,7 @@ export default function AdminNavtaTest() {
                                     AI Explanation / Feedback
                                   </label>
 
-                                  <textarea
+                                  <MathTextField renderText={renderNavtaContent}
                                     className="admin-navta-textarea admin-navta-explanation"
                                     value={
                                       question.explanation ||
@@ -6833,6 +6834,7 @@ export default function AdminNavtaTest() {
           ================================================= */}
 
           <div hidden={studioView !== 'advanced'}><AdvancedQuestionAuthoring
+            renderText={renderNavtaContent}
             subjects={SUBJECT_EXAMS}
             classes={CLASSES}
             chapters={CHAPTERS}
@@ -7141,7 +7143,7 @@ export default function AdminNavtaTest() {
                         <label className="admin-navta-label" htmlFor={`manual-question-${field}`}>
                           {label}
                         </label>
-                        <textarea
+                        <MathTextField renderText={renderNavtaContent}
                           id={`manual-question-${field}`}
                           className="admin-navta-textarea"
                           value={form[field]}
@@ -7157,7 +7159,7 @@ export default function AdminNavtaTest() {
                           <label className="admin-navta-label" htmlFor="manual-question-passage">
                             Case Study Passage
                           </label>
-                          <textarea
+                          <MathTextField renderText={renderNavtaContent}
                             id="manual-question-passage"
                             className="admin-navta-textarea"
                             value={form.casePassage}
@@ -7170,7 +7172,7 @@ export default function AdminNavtaTest() {
                         <label className="admin-navta-label" htmlFor="manual-question-text">
                           {isCaseStudy ? "Question About the Passage" : "Question"}
                         </label>
-                        <textarea
+                        <MathTextField renderText={renderNavtaContent}
                           id="manual-question-text"
                           className="admin-navta-textarea"
                           value={form.question}
@@ -7213,7 +7215,7 @@ export default function AdminNavtaTest() {
                                 }
                               </label>
 
-                              <ChoiceInput
+                              <MathTextField renderText={renderNavtaContent} multiline={isAssertionReason}
                                 id={`manual-question-${key}`}
                                 className={isAssertionReason ? "admin-navta-textarea" : "admin-navta-input"}
                                 placeholder={`Enter Option ${letter}`}
@@ -7279,7 +7281,7 @@ export default function AdminNavtaTest() {
                             Model Answer
                           </label>
 
-                          <textarea
+                          <MathTextField renderText={renderNavtaContent}
                             id="manual-question-model-answer"
                             className="admin-navta-textarea"
                             placeholder="Enter the model / ideal answer"
@@ -7301,7 +7303,7 @@ export default function AdminNavtaTest() {
                             Key Points
                           </label>
 
-                          <textarea
+                          <MathTextField renderText={renderNavtaContent}
                             id="manual-question-key-points"
                             className="admin-navta-textarea"
                             placeholder={
@@ -7349,7 +7351,7 @@ export default function AdminNavtaTest() {
                             Custom Marking Scheme (Optional)
                           </label>
 
-                          <textarea
+                          <MathTextField renderText={renderNavtaContent}
                             id="manual-question-marking-scheme"
                             className="admin-navta-textarea"
                             rows={3}
@@ -7373,7 +7375,7 @@ export default function AdminNavtaTest() {
                       Explanation / Feedback
                     </label>
 
-                    <textarea
+                    <MathTextField renderText={renderNavtaContent}
                       id="manual-question-explanation"
                       className="admin-navta-textarea admin-navta-explanation"
                       placeholder={

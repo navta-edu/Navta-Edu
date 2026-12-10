@@ -3,13 +3,14 @@ const mongoose = require('mongoose');
 const PYQSchema = new mongoose.Schema({
   paperKind:{type:String,enum:['unclassified','pyq','sample','practice'],default:'unclassified'},
   examAuthority:{type:String,enum:['','CBSE','NEET','JEE Main','JEE Advanced'],default:''},
-  classLevel:{type:String,enum:['',...require('../config/classLevels.json')],default:''},
+  classLevel:{type:String,enum:['',require('../services/preparationScope').COMBINED_SENIOR_CLASS,...require('../config/classLevels.json')],default:''},
+  paperScope:{type:String,enum:['subject','full'],default:'subject'},
   section: {type:String,default:''},
   privateFile: {name:String,size:Number,data:{type:Buffer,select:false}},
   subject: {
     type: mongoose.Schema.ObjectId,
     ref: 'Subject',
-    required: true
+    required: function () { return this.paperScope !== 'full'; }
   },
   chapter: {
     type: mongoose.Schema.ObjectId,
@@ -43,6 +44,9 @@ const PYQSchema = new mongoose.Schema({
   },
   questions: {
     type: [{
+      subject: { type: String, default: '' },
+      classLevel: { type: String, default: '' },
+      chapter: { type: String, default: '' },
       responseFormat:String,caseParts:{type:[mongoose.Schema.Types.Mixed],default:undefined},matchColumns:mongoose.Schema.Types.Mixed,answerMode:{type:String,default:'single'},
       question: { type: String, required: true, trim: true },
       questionType: { type: String, enum: ['mcq', 'short', 'long'], required: true },

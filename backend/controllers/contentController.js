@@ -4,8 +4,10 @@ const Subject = require('../models/Subject');
 const Chapter = require('../models/Chapter');
 const Note = require('../models/Note');
 const PYQ = require('../models/PYQ');
+const { competitiveExam, normalizeClass: normalizePYQClass } = require('../services/pyqMetadata');
 const Test = require('../models/Test');
 const Question = require('../models/Question');
+const { preparationClassFilter } = require('../services/preparationScope');
 
 
 // =====================================================
@@ -266,7 +268,7 @@ exports.getChapters = async (req, res) => {
 
     const exam =
       cleanString(
-        req.query.exam
+        req.query.exam || req.query.examination || req.query.preparation
       );
 
     // Only filter if those fields actually exist
@@ -279,7 +281,7 @@ exports.getChapters = async (req, res) => {
       )
     ) {
       chapterQuery.className =
-        className;
+        preparationClassFilter(exam, className);
     }
 
     if (
@@ -289,7 +291,7 @@ exports.getChapters = async (req, res) => {
       )
     ) {
       chapterQuery.classLevel =
-        className;
+        preparationClassFilter(exam, className);
     }
 
     if (
@@ -300,6 +302,10 @@ exports.getChapters = async (req, res) => {
     ) {
       chapterQuery.exam =
         exam;
+    }
+
+    if (exam && Chapter.schema.path('examination')) {
+      chapterQuery.examination = normalizePreparationName(exam);
     }
 
     // -------------------------------------------------
@@ -491,7 +497,7 @@ exports.getNotes = async (req, res) => {
           )
         ) {
           chapterQuery.className =
-            requestedClassName;
+            preparationClassFilter(requestedPreparation, requestedClassName);
         }
 
         if (
@@ -501,7 +507,11 @@ exports.getNotes = async (req, res) => {
           )
         ) {
           chapterQuery.classLevel =
-            requestedClassName;
+            preparationClassFilter(requestedPreparation, requestedClassName);
+        }
+
+        if (requestedPreparation && Chapter.schema.path('examination')) {
+          chapterQuery.examination = requestedPreparation;
         }
 
         chapter =
@@ -544,7 +554,7 @@ exports.getNotes = async (req, res) => {
       )
     ) {
       noteQuery.className =
-        requestedClassName;
+        preparationClassFilter(requestedPreparation, requestedClassName);
     }
 
 
@@ -643,32 +653,28 @@ exports.getNotes = async (req, res) => {
 
 exports.getPYQs = async (req, res) => {
   try {
-    const subjectId =
-      cleanString(
-        req.params.subjectId
-      );
-
-    if (!isObjectId(subjectId)) {
-      return res.status(200).json({
-        success: true,
-        count: 0,
-        data: []
-      });
+    const subjectId = cleanString(req.params.subjectId || req.query.subjectId);
+    const examInput = cleanString(req.query.exam || req.query.examination);
+    const exam = competitiveExam(examInput);
+    const classLevel = normalizePYQClass(req.query.classLevel || req.query.className);
+    const paperScope = cleanString(req.query.paperScope);
+    const query = { archivedAt: null };
+    if (subjectId) {
+      if (!isObjectId(subjectId)) return res.status(400).json({ success: false, message: 'Invalid subject.' });
+      query.subject = { $in: await require('../services/subjectCatalog').ids(subjectId) };
     }
-
-    const pyqs =
-      await PYQ.find({
-        subject: {$in:await require('../services/subjectCatalog').ids(subjectId)},
-        archivedAt: null
-      })
-        .populate(
-          'chapter',
-          'title chapterNumber'
-        )
-        .sort({
-          year: -1,
-          createdAt: -1
-        });
+    if (exam) {
+      query.$or = [{ examAuthority: exam === 'JEE' ? { $in: ['JEE Main', 'JEE Advanced'] } : 'NEET' },
+        { $and: [{ examAuthority: { $in: ['', null] } }, { examName: new RegExp(`\\b${exam}\\b`, 'i') }] }];
+    } else if (/^(boards?|school|cbse)$/i.test(examInput)) {
+      query.$or = [{ examAuthority: 'CBSE' }, { $and: [{ examAuthority: { $in: ['', null] } }, { examName: { $not: /\b(jee|neet)\b/i } }] }];
+    } else if (examInput) query.examName = new RegExp(`^${escapeRegex(examInput)}$`, 'i');
+    if (paperScope) {
+      if (!['full', 'subject'].includes(paperScope)) return res.status(400).json({ success: false, message: 'Invalid paper type.' });
+      query.paperScope = paperScope === 'subject' ? { $ne: 'full' } : 'full';
+    }
+    let pyqs = await PYQ.find(query).populate('subject', 'name').populate('chapter', 'title chapterNumber classLevel').sort({ year: -1, createdAt: -1 });
+    if (classLevel && !exam) pyqs = pyqs.filter(paper => normalizePYQClass(paper.classLevel || paper.chapter?.classLevel) === classLevel);
 
     return res.status(200).json({
       success: true,

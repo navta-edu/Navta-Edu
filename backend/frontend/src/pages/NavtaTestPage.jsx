@@ -4,6 +4,7 @@ import { Link } from "react-router-dom";
 import { useStudyAuth as useAuth } from "../context/AuthContext";
 import { getAuthenticatedHeaders } from "../utils/portalTest";
 import { contentAPI, curriculumAPI } from "../utils/api";
+import { COMBINED_SENIOR_CLASS, isEntrancePreparation, studentPreparationClass, preparationChapterNames } from "../utils/preparationScope";
 import katex from "katex";
 import "katex/dist/katex.min.css";
 import "katex/contrib/mhchem";
@@ -528,7 +529,7 @@ function humaniseNavtaLatex(input = "") {
       "√($1)"
     )
     .replace(
-      /\\(?:text|mathrm|mathbf|mathit|mathbb|mathcal)\s*\{([^{}]*)\}/g,
+      /\\(?:text|textrm|textbf|mathrm|mathbf|mathit|mathbb|mathcal|ce|pu)\s*\{([^{}]*)\}/g,
       "$1"
     )
     .replace(
@@ -544,6 +545,7 @@ function humaniseNavtaLatex(input = "") {
       /\\([A-Za-z]+)\b/g,
       "$1"
     )
+    .replace(/\\([%_$#{}])/g, "$1")
     .replace(/[{}]/g, "")
     .replace(
       /\s{2,}/g,
@@ -787,7 +789,7 @@ function renderNavtaContent(
       // Plain prose should remain untouched. If raw LaTeX
       // commands leak into prose, show a readable fallback.
       if (
-        /\\(?:begin|end|sum|prod|int|iint|iiint|oint|lim|frac|dfrac|tfrac|sqrt|binom|sin|cos|tan|cot|sec|csc|alpha|beta|gamma|delta|theta|lambda|mu|nu|rho|sigma|tau|phi|psi|omega|cdot|times|div|vec|hat|bar|dot|partial|nabla|ce|pu)\b/.test(
+        /\\(?:[A-Za-z]+|[%_$#{}])/.test(
           part
         )
       ) {
@@ -1348,10 +1350,12 @@ export default function NavtaTestPage() {
     return null;
   }, [hasSavedStudentClass, isSeniorClass, savedPreparationTrack]);
 
-  // Keep NAVTA TEST synchronized with the class selected during login/onboarding.
+  // Entrance preparation covers both senior classes; boards use the saved class.
   useEffect(() => {
-    if (hasSavedStudentClass) setClassLevel(user.classLevel);
-  }, [user?.classLevel, hasSavedStudentClass]);
+    if (hasSavedStudentClass || isEntrancePreparation(preparation)) {
+      setClassLevel(studentPreparationClass(preparation, user?.classLevel || ""));
+    }
+  }, [user?.classLevel, hasSavedStudentClass, preparation]);
   const [chapter, setChapter] = useState("");
   const [difficulty, setDifficulty] = useState("");
 
@@ -1427,6 +1431,7 @@ export default function NavtaTestPage() {
   }, [selectedCurriculumSubject, curriculumPreparationMethods, subject, hasSavedStudentClass, isSeniorClass, savedPreparationTrack]);
 
   const availableTestClasses = useMemo(() => {
+    if (isEntrancePreparation(preparation)) return [COMBINED_SENIOR_CLASS];
     const legacyNames = [...CLASSES];
     const allNames = [...new Set([...legacyNames, ...curriculumClasses])];
     const method = curriculumPreparationMethods.find((item) => String(item?.name || "").trim().toLowerCase() === String(preparation || "").trim().toLowerCase());
@@ -1476,7 +1481,7 @@ export default function NavtaTestPage() {
   }, [subject, classLevel, preparation]);
 
   const getAvailableChapterNames = (subjectName, className) => {
-    const staticNames = CHAPTERS[subjectName]?.[className] || [];
+    const staticNames = preparationChapterNames(CHAPTERS, subjectName, className);
     if (String(subjectName).toLowerCase() === String(subject || "").toLowerCase() && String(className).toLowerCase() === String(classLevel || "").toLowerCase() && databaseChapterNames.length) {
       return [...new Set([...databaseChapterNames, ...staticNames])];
     }
@@ -4245,7 +4250,7 @@ export default function NavtaTestPage() {
                   resetAfterSubject();
                   if (hasSavedStudentClass && isSeniorClass && ["JEE", "NEET"].includes(savedPreparationTrack)) {
                     setPreparation(savedPreparationTrack);
-                    setClassLevel(user.classLevel);
+                    setClassLevel(studentPreparationClass(savedPreparationTrack, user.classLevel));
                     setStep(isBoss ? "bossChapters" : "chapter");
                   } else {
                     setStep("preparation");
@@ -4307,8 +4312,8 @@ export default function NavtaTestPage() {
                 onClick={() => {
                   setPreparation(key);
                   resetAfterPreparation();
-                  if (hasSavedStudentClass) {
-                    setClassLevel(user.classLevel);
+                  if (hasSavedStudentClass || isEntrancePreparation(key)) {
+                    setClassLevel(studentPreparationClass(key, user?.classLevel || ""));
                     setStep(isBoss ? "bossChapters" : "chapter");
                   } else {
                     setStep("class");
@@ -4388,7 +4393,7 @@ export default function NavtaTestPage() {
               type="button"
               style={styles.backButton}
               onClick={() => {
-                if (hasSavedStudentClass) {
+                if (hasSavedStudentClass || isEntrancePreparation(preparation)) {
                   setChapter("");
                   setDifficulty("");
                   setGenerationError("");
@@ -4398,7 +4403,7 @@ export default function NavtaTestPage() {
                 }
               }}
             >
-              ← {hasSavedStudentClass ? "Preparation" : "Class"}
+              ← {hasSavedStudentClass || isEntrancePreparation(preparation) ? "Preparation" : "Class"}
             </button>
           </div>
 
@@ -4443,10 +4448,10 @@ export default function NavtaTestPage() {
               onClick={() => {
                 setSelectedChapters([]);
                 setGenerationError("");
-                setStep(hasSavedStudentClass ? "preparation" : "class");
+                setStep(hasSavedStudentClass || isEntrancePreparation(preparation) ? "preparation" : "class");
               }}
             >
-              ← {hasSavedStudentClass ? "Preparation" : "Class"}
+              ← {hasSavedStudentClass || isEntrancePreparation(preparation) ? "Preparation" : "Class"}
             </button>
           </div>
 

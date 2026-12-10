@@ -1,5 +1,6 @@
 const { createCanvas } = require("@napi-rs/canvas");
 const path = require("path");
+const { getQuestionImageLayers } = require("./navtaPdfWatermark");
 
 let pdfJsPromise = null;
 
@@ -78,7 +79,7 @@ const readSupportingPageText = async (page) => {
   }
 };
 
-const renderPdfPageToPng = async ({ page, scale = 2.4 }) => {
+const renderPdfPageToPng = async ({ page, scale = 2.4, optionalContentConfig = null }) => {
   if (!page || typeof page.getViewport !== "function") {
     throw new Error("A valid PDF page is required.");
   }
@@ -113,6 +114,9 @@ const renderPdfPageToPng = async ({ page, scale = 2.4 }) => {
     viewport,
     background: "#ffffff",
     intent: "display",
+    ...(optionalContentConfig
+      ? { optionalContentConfigPromise: Promise.resolve(optionalContentConfig) }
+      : {}),
   });
 
   await renderTask.promise;
@@ -180,6 +184,7 @@ const renderPdfPages = async ({
 
   try {
     const totalPages = Number(pdf.numPages) || 0;
+    const optionalContentConfig = await getQuestionImageLayers(pdf);
     if (firstPage > totalPages) {
       throw invalidPageRange(`Start page exceeds the PDF's ${totalPages} page(s).`);
     }
@@ -199,7 +204,7 @@ const renderPdfPages = async ({
       let page;
       try {
         page = await pdf.getPage(pageNumber);
-        const rendered = await renderPdfPageToPng({ page, scale });
+        const rendered = await renderPdfPageToPng({ page, scale, optionalContentConfig });
         const text = await readSupportingPageText(page);
         pages.push({ pageNumber, ...rendered, text });
       } catch (error) {
@@ -249,13 +254,14 @@ const renderSelectedPdfPages = async ({
 
   try {
     const totalPages = Number(pdf.numPages) || 0;
+    const optionalContentConfig = await getQuestionImageLayers(pdf);
 
     for (const pageNumber of uniquePages) {
       if (pageNumber > totalPages) continue;
       const page = await pdf.getPage(pageNumber);
 
       try {
-        const rendered = await renderPdfPageToPng({ page, scale });
+        const rendered = await renderPdfPageToPng({ page, scale, optionalContentConfig });
         pages.push({ pageNumber, ...rendered });
       } finally {
         try { if (typeof page.cleanup === "function") page.cleanup(); } catch {}

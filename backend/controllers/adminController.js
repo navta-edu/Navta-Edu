@@ -8,6 +8,7 @@ const Result = require('../models/Result');
 const Chapter = require('../models/Chapter');
 const Note = require('../models/Note');
 const PYQ = require('../models/PYQ');
+const { buildPYQFields } = require('../services/pyqMetadata');
 const Question = require('../models/Question');
 const AdminActivity = require('../models/AdminActivity');
 const { recordAdminActivity } = require('../services/adminActivity');
@@ -587,28 +588,7 @@ async function savePYQ(req, res, updating) {
       if (!paper) return res.status(404).json({ success: false, message: 'PYQ not found.' });
     }
 
-    const { subjectId, chapterId, title, examName, year, pdfUrl } = req.body;
-    const subject = subjectId ?? paper?.subject;
-    const chapter = (chapterId === undefined ? paper?.chapter : chapterId) || null;
-    const paperTitle = title === undefined ? paper?.title : trimmed(title);
-    const exam = examName === undefined ? paper?.examName : trimmed(examName);
-    const examYear = year === undefined ? paper?.year : numericValue(year);
-    const url = pdfUrl === undefined ? paper?.pdfUrl || '' : trimmed(pdfUrl);
-
-    if (!paperTitle || !exam || !Number.isInteger(examYear) || examYear < 1 || examYear > 9999) {
-      return res.status(400).json({ success: false, message: 'Enter a paper title, exam name, and valid exam year.' });
-    }
-    if ((!updating || pdfUrl !== undefined) && url && !isHttpUrl(url)) {
-      return res.status(400).json({ success: false, message: 'Enter an HTTP or HTTPS PDF link.' });
-    }
-    if (!isId(subject) || !await Subject.exists({ _id: subject })) {
-      return res.status(400).json({ success: false, message: 'Select a valid subject.' });
-    }
-    if (chapter && (!isId(chapter) || !await Chapter.exists({ _id: chapter, subject }))) {
-      return res.status(400).json({ success: false, message: 'Select a chapter that belongs to the subject.' });
-    }
-
-    const fields = { subject, chapter, title: paperTitle, examName: exam, year: examYear, pdfUrl: url,...require('../services/pyqPaperBank').metadata(req.body,paper?.toObject()||{}) };
+    const fields = await buildPYQFields(req.body, paper?.toObject() || null);
     if (paper) {
       paper.set(fields);
       paper.increment();
@@ -623,7 +603,7 @@ async function savePYQ(req, res, updating) {
     const invalid = error.name === 'ValidationError'||error.statusCode===400;
     return res.status(invalid ? 400 : 500).json({
       success: false,
-      message: invalid ? 'Check the paper details before saving.' : 'Unable to save this PYQ.'
+      message: error.statusCode === 400 ? error.message : invalid ? 'Check the paper details before saving.' : 'Unable to save this PYQ.'
     });
   }
 }

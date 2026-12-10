@@ -2129,11 +2129,12 @@ getNotes: async (
   // ==========================================
 
   getPYQs:
-    async (subjectId) => {
+    async (subjectId, params = {}) => {
       try {
         const response =
           await api.get(
-            `/content/subjects/${subjectId}/pyqs`
+            subjectId ? `/content/subjects/${subjectId}/pyqs` : '/content/pyqs',
+            { params }
           );
 
         return response.data;
@@ -2142,9 +2143,8 @@ getNotes: async (
           import.meta.env.DEV &&
           !error.response
         ) {
-          return mockAPI.content.getPYQs(
-            subjectId
-          );
+          if (subjectId) return mockAPI.content.getPYQs(subjectId);
+          return { success: true, data: [], count: 0 };
         }
 
         throw error;

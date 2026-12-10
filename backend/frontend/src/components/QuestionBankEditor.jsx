@@ -1,5 +1,6 @@
 import {CasePartsEditor,CasePartsView,defaultCaseParts} from './StructuredQuestions';
 import { useEffect, useRef, useState } from "react";
+import MathTextField from "./MathTextField";
 import QuestionAttachments, { getQuestionAttachments } from "./QuestionAttachments";
 
 import { questionFormat, compatibleFormats } from '../utils/questionFormats';
@@ -148,11 +149,11 @@ export default function QuestionBankEditor({ question, mode, onClose, onSave, re
             </select>
           </EditField>
           <EditField label="Question text">
-            <textarea rows={4} className={fieldClass} value={draft.question} onChange={event => update("question", event.target.value)} required />
+            <MathTextField renderText={renderText} rows={4} className={fieldClass} value={draft.question} onChange={event => update("question", event.target.value)} required />
           </EditField>
           <QuestionAttachments images={attachments ?? getQuestionAttachments(question)} onChange={setAttachments} disabled={saving} />
           <EditField label="Explanation shown to students">
-            <textarea rows={3} className={fieldClass} value={draft.explanation} onChange={event => update("explanation", event.target.value)} />
+            <MathTextField renderText={renderText} rows={3} className={fieldClass} value={draft.explanation} onChange={event => update("explanation", event.target.value)} />
           </EditField>
           <div className="grid gap-3 sm:grid-cols-2">
             <EditField label="Difficulty">
@@ -168,9 +169,9 @@ export default function QuestionBankEditor({ question, mode, onClose, onSave, re
           {!!draft.caseParts.length&&<CasePartsEditor parts={draft.caseParts} onChange={parts=>update('caseParts',parts)} draft={question.workflowStatus==='draft'}/>}
           {written && !draft.caseParts.length && (
             <>
-              <EditField label="Model answer"><textarea rows={3} className={fieldClass} value={draft.modelAnswer} onChange={event => update("modelAnswer", event.target.value)} required /></EditField>
-              <EditField label="Key points (one per line)"><textarea rows={3} className={fieldClass} value={draft.keyPoints} onChange={event => update("keyPoints", event.target.value)} required /></EditField>
-              <EditField label="Marking instructions"><textarea rows={3} className={fieldClass} value={draft.evaluationInstructions} onChange={event => update("evaluationInstructions", event.target.value)} /></EditField>
+              <EditField label="Model answer"><MathTextField renderText={renderText} rows={3} className={fieldClass} value={draft.modelAnswer} onChange={event => update("modelAnswer", event.target.value)} required /></EditField>
+              <EditField label="Key points (one per line)"><MathTextField renderText={renderText} rows={3} className={fieldClass} value={draft.keyPoints} onChange={event => update("keyPoints", event.target.value)} required /></EditField>
+              <EditField label="Marking instructions"><MathTextField renderText={renderText} rows={3} className={fieldClass} value={draft.evaluationInstructions} onChange={event => update("evaluationInstructions", event.target.value)} /></EditField>
             </>
           )}
           {!written && answerMode === "numeric" && (
@@ -183,7 +184,7 @@ export default function QuestionBankEditor({ question, mode, onClose, onSave, re
             <>
               {choices.map((letter, index) => (
                 <EditField key={letter} label={`Choice ${letter}`}>
-                  <textarea rows={2} className={fieldClass} value={draft.options[index]} onChange={event => update("options", draft.options.map((option, item) => item === index ? event.target.value : option))} required />
+                  <MathTextField renderText={renderText} rows={2} className={fieldClass} value={draft.options[index]} onChange={event => update("options", draft.options.map((option, item) => item === index ? event.target.value : option))} required />
                 </EditField>
               ))}
               {answerMode === "multiple" ? (

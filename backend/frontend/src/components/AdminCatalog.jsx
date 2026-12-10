@@ -6,10 +6,11 @@ import Button from './Button';
 import Card from './Card';
 import PYQPdfImport from './PYQPdfImport';
 import PYQQuestions from './PYQQuestions';
+import { COMBINED_SENIOR_CLASS } from '../utils/preparationScope';
 
 const fieldClass = 'w-full rounded-xl border border-slate-200 px-3 py-2 text-sm text-slate-800 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100';
 const labelClass = 'grid gap-1 text-sm font-semibold text-slate-700 dark:text-slate-300';
-const emptyPaper = {paperKind:'unclassified',examAuthority:'',classLevel:'', subjectId: '', chapterId: '', title: '', examName: '', year: '', pdfUrl: '' };
+const emptyPaper = {paperKind:'unclassified',examAuthority:'',classLevel:'',paperScope:'subject', subjectId: '', chapterId: '', title: '', examName: '', year: '', pdfUrl: '' };
 const emptyReward = { title: '', description: '', costCoins: '', type: 'badge', badgeImage: 'star' };
 
 export default function AdminCatalog({ kind, subjects = [] }) {
@@ -34,6 +35,7 @@ export default function AdminCatalog({ kind, subjects = [] }) {
   const [busy, setBusy] = useState(false);
   const [scanMode, setScanMode] = useState(false);
   const subjectId = isPaper ? form.subjectId : '';
+  const isFullPaper = isPaper && form.paperScope === 'full';
 
   useEffect(() => {
     const controller = new AbortController();
@@ -75,9 +77,11 @@ export default function AdminCatalog({ kind, subjects = [] }) {
   }, [subjectId]);
 
   const updateField = (name, value) => {
-    setForm((current) => name === 'subjectId'
-      ? { ...current, subjectId: value, chapterId: '' }
-      : { ...current, [name]: value });
+    setForm((current) => {
+      if (name === 'subjectId' || name === 'classLevel') return { ...current, [name]: value, chapterId: '' };
+      if (name === 'paperScope') return { ...current, paperScope: value, chapterId: '', ...(value === 'full' ? { subjectId: '' } : {}) };
+      return { ...current, [name]: value };
+    });
   };
 
   const resetForm = () => {
@@ -95,7 +99,7 @@ export default function AdminCatalog({ kind, subjects = [] }) {
         subjectId: item.subject?._id || '',
         chapterId: item.chapter?._id || '',
         title: item.title,
-        paperKind:item.paperKind||'unclassified',examAuthority:item.examAuthority||'',classLevel:item.classLevel||'',
+        paperKind:item.paperKind||'unclassified',examAuthority:item.examAuthority||'',classLevel:item.classLevel||'',paperScope:item.paperScope||'subject',
         examName: item.examName,
         year: String(item.year),
         pdfUrl: item.pdfUrl || ''
@@ -158,7 +162,7 @@ export default function AdminCatalog({ kind, subjects = [] }) {
   };
 
   const currentSubject = subjects.find((subject) => (subject._id || subject.id) === subjectId);
-  const chapterOptions = subjectId ? chapters : [];
+  const chapterOptions = subjectId ? chapters.filter(chapter => !form.classLevel || form.classLevel === COMBINED_SENIOR_CLASS || chapter.classLevel === form.classLevel) : [];
   const badgeIcons = ['star', 'crown', 'award'];
 
   return (
@@ -175,10 +179,11 @@ export default function AdminCatalog({ kind, subjects = [] }) {
           </label>
           {isPaper ? (
             <>
+              <PYQSourceFields value={form} onChange={updateField}/>
               <label className={labelClass}>
                 Subject
-                <select required className={fieldClass} value={subjectId} onChange={(event) => updateField('subjectId', event.target.value)}>
-                  <option value="">Select subject</option>
+                <select required={!isFullPaper} disabled={isFullPaper} className={fieldClass} value={subjectId} onChange={(event) => updateField('subjectId', event.target.value)}>
+                  <option value="">{isFullPaper ? 'All subjects' : 'Select subject'}</option>
                   {subjectId && !currentSubject && <option value={subjectId}>Current subject</option>}
                   {subjects.map((subject) => (
                     <option key={subject._id || subject.id} value={subject._id || subject.id}>{subject.name}</option>
@@ -200,7 +205,6 @@ export default function AdminCatalog({ kind, subjects = [] }) {
                 </select>
               </label>
               {subjectId && chapterError && <p role="alert" className="text-sm text-red-600">{chapterError}</p>}
-              <PYQSourceFields value={form} onChange={updateField}/>
               <div className="grid gap-3 sm:grid-cols-2">
                 <label className={labelClass}>
                   Exam year
@@ -246,7 +250,7 @@ export default function AdminCatalog({ kind, subjects = [] }) {
             </>
           )}
           <div className="flex flex-wrap gap-2">
-            {!scanMode && <Button type="submit" disabled={busy || (isPaper && (!subjectId || chaptersLoading))}>
+            {!scanMode && <Button type="submit" disabled={busy || (isPaper && !isFullPaper && (!subjectId || chaptersLoading))}>
               {editingId ? 'Save changes' : isPaper ? 'Add paper' : 'Create reward'}
             </Button>}
             {editingId && <Button variant="secondary" disabled={busy} onClick={resetForm}>Cancel edit</Button>}
@@ -284,7 +288,7 @@ export default function AdminCatalog({ kind, subjects = [] }) {
                 <p className="break-words font-semibold text-slate-800 dark:text-slate-100">{item.title}</p>
                 <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">
                   {isPaper
-                    ? [item.examName, item.year, item.subject?.name, item.chapter?.title].filter(Boolean).join(' · ')
+                    ? [item.examName, item.year, item.paperScope === 'full' ? 'Full paper · All subjects' : item.subject?.name, item.classLevel, item.chapter?.title].filter(Boolean).join(' · ')
                     : `${item.costCoins} coins · ${item.type || 'badge'}`}
                   {' · '}{item.archivedAt ? 'Archived' : 'Active'}
                 </p>
