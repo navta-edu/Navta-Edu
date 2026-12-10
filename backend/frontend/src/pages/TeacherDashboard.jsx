@@ -1,4 +1,6 @@
 import EducatorHome from '../components/EducatorHome';
+import PYQSourceFields from '../components/PYQSourceFields';
+import { COMBINED_SENIOR_CLASS } from '../utils/preparationScope';
 import React, { useEffect, useState } from 'react';
 import { useAuth } from '../context/AuthContext';
 import { teacherAPI, contentAPI } from '../utils/api';
@@ -45,6 +47,10 @@ export default function TeacherDashboard() {
   const [pyqExam, setPyqExam] = useState('');
   const [pyqTitle, setPyqTitle] = useState('');
   const [pyqPdf, setPyqPdf] = useState('');
+  const [pyqMeta, setPyqMeta] = useState({ paperScope: 'subject', paperKind: 'unclassified', examAuthority: '', classLevel: '' });
+  const [pyqChapter, setPyqChapter] = useState('');
+  const pyqCompetitive = /\b(jee|neet)\b/i.test(pyqMeta.examAuthority || pyqExam);
+  const pyqFullPaper = pyqCompetitive && pyqMeta.paperScope === 'full';
 
   // Quiz Form
   const [quizTitle, setQuizTitle] = useState('');
@@ -149,20 +155,24 @@ export default function TeacherDashboard() {
     e.preventDefault();
     try {
       await teacherAPI.createPYQ({
-        subjectId: selectedSubject,
-        chapterId: selectedChapter || undefined,
+        ...pyqMeta,
+        subjectId: pyqFullPaper ? undefined : selectedSubject,
+        chapterId: pyqFullPaper ? undefined : pyqChapter || undefined,
         year: pyqYear,
         examName: pyqExam,
         title: pyqTitle,
-        pdfUrl: pyqPdf
+        pdfUrl: pyqPdf,
+        classLevel: pyqCompetitive ? COMBINED_SENIOR_CLASS : pyqMeta.classLevel
       });
       alert('PYQ paper added successfully!');
       setPyqYear('');
       setPyqExam('');
       setPyqTitle('');
       setPyqPdf('');
+      setPyqMeta({ paperScope: 'subject', paperKind: 'unclassified', examAuthority: '', classLevel: '' });
+      setPyqChapter('');
     } catch (err) {
-      alert(err.message);
+      alert(err.response?.data?.message || err.message);
     }
   };
 
@@ -509,26 +519,31 @@ export default function TeacherDashboard() {
       {activeTab === 'pyq' && (
         <Card title="Upload Past Year Exam Paper (PYQ)" subtitle="Provide question sheets from past CBSE, JEE, or NEET examinations">
           <form onSubmit={handleAddPYQ} className="space-y-4 mt-4 max-w-xl">
+            <PYQSourceFields value={{ ...pyqMeta, examName: pyqExam }} onChange={(key, value) => { setPyqMeta(current => ({ ...current, [key]: value })); setPyqChapter(''); }} />
             <div className="grid grid-cols-2 gap-4">
               <div>
                 <label className="block text-xs font-bold text-slate-400 dark:text-slate-500 uppercase tracking-wider mb-2">Subject</label>
                 <select
-                  value={selectedSubject}
-                  onChange={(e) => setSelectedSubject(e.target.value)}
+                  value={pyqFullPaper ? '' : selectedSubject}
+                  disabled={pyqFullPaper}
+                  required={!pyqFullPaper}
+                  onChange={(e) => { setSelectedSubject(e.target.value); setPyqChapter(''); }}
                   className="w-full px-3 py-2.5 rounded-xl border border-slate-200 dark:border-slate-800 dark:bg-slate-950 text-slate-800 dark:text-slate-100 text-sm focus:outline-none"
                 >
+                  <option value="">{pyqFullPaper ? 'All subjects' : 'Select subject'}</option>
                   {subjects.map(s => <option key={s._id} value={s._id}>{s.name}</option>)}
                 </select>
               </div>
               <div>
                 <label className="block text-xs font-bold text-slate-400 dark:text-slate-500 uppercase tracking-wider mb-2">Chapter Link (Optional)</label>
                 <select
-                  value={selectedChapter}
-                  onChange={(e) => setSelectedChapter(e.target.value)}
+                  value={pyqChapter}
+                  disabled={pyqFullPaper || !selectedSubject}
+                  onChange={(e) => setPyqChapter(e.target.value)}
                   className="w-full px-3 py-2.5 rounded-xl border border-slate-200 dark:border-slate-800 dark:bg-slate-950 text-slate-800 dark:text-slate-100 text-sm focus:outline-none"
                 >
                   <option value="">None (Subject-wide paper)</option>
-                  {chapters.map(c => <option key={c._id} value={c._id}>Ch {c.chapterNumber}: {c.title}</option>)}
+                  {chapters.filter(c => pyqCompetitive || !pyqMeta.classLevel || c.classLevel === pyqMeta.classLevel).map(c => <option key={c._id} value={c._id}>{c.title} ({c.classLevel})</option>)}
                 </select>
               </div>
             </div>

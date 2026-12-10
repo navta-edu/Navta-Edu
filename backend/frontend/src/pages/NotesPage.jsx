@@ -1,5 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { contentAPI, curriculumAPI } from "../utils/api";
+import { COMBINED_SENIOR_CLASS, isEntrancePreparation, studentPreparationClass } from "../utils/preparationScope";
 import { useAuth } from "../context/AuthContext";
 import { Link, useLocation } from "react-router-dom";
 import Card from "../components/Card";
@@ -393,7 +394,7 @@ const [curriculumPreparationMethods, setCurriculumPreparationMethods] = useState
 
 const [selectedSubject, setSelectedSubject] = useState(null);
 const [selectedExam, setSelectedExam] = useState(user?.preparationTrack || user?.examGoal || "");
-const [selectedClass, setSelectedClass] = useState(user?.classLevel || "");
+const [selectedClass, setSelectedClass] = useState(studentPreparationClass(user?.preparationTrack || user?.examGoal, user?.classLevel || ""));
 const savedPreparationTrack = String(user?.preparationTrack || user?.examGoal || "").trim().toUpperCase();
 const normalizedSavedClass = String(user?.classLevel || "").trim().toLowerCase();
 const isSeniorSavedClass = /class\s*1[12]|\b1[12](st|th)?\b/.test(normalizedSavedClass);
@@ -478,6 +479,7 @@ const selectedCurriculumMethod = curriculumPreparationMethods.find((item) =>
   String(item?.name || "").trim().toLowerCase() === String(selectedExam || "").trim().toLowerCase()
 );
 const noteClassNamesForSelection = (() => {
+  if (isEntrancePreparation(selectedExam)) return [COMBINED_SENIOR_CLASS];
   const legacyNames = [...CLASSES];
   const allNames = [...new Set([...legacyNames, ...curriculumClasses])];
   const resolveNames = (list = []) => list.map((item) => typeof item === "string"
@@ -686,11 +688,9 @@ setSelectedExam(
   preparationForNotes
 );
 
-if (inferredClass) {
-  setSelectedClass(
-    inferredClass
-  );
-}
+setSelectedClass(
+  studentPreparationClass(preparationForNotes, inferredClass)
+);
 
 panicAutoOpenAttempted.current =
   true;
@@ -966,13 +966,15 @@ try {
           '',
 
         className:
-          selectedClass ||
           currentChapter.className ||
+          currentChapter.classLevel ||
+          selectedClass ||
           '',
 
         classLevel:
-          selectedClass ||
+          currentChapter.classLevel ||
           currentChapter.className ||
+          selectedClass ||
           '',
 
         exam:
@@ -1062,7 +1064,7 @@ EXAM SELECTION
 const handleExamSelect = (exam) => {
 setSelectedExam(exam);
 
-setSelectedClass("");
+setSelectedClass(studentPreparationClass(exam));
 
 setChapters([]);
 setSelectedChapter("");
@@ -1601,11 +1603,11 @@ return (
       <div className="space-y-5 min-w-0">
 
         <button
-          onClick={goBackToClasses}
+          onClick={isEntrancePreparation(selectedExam) ? goBackToExams : goBackToClasses}
           className="flex items-center gap-2 text-xs font-semibold text-slate-500 hover:text-primary-500"
         >
           <ArrowLeft className="h-4 w-4" />
-          Back to Classes
+          Back to {isEntrancePreparation(selectedExam) ? "Preparations" : "Classes"}
         </button>
 
         {/* SELECTED PATH */}
@@ -1698,6 +1700,9 @@ return (
 
                     <span className="min-w-0 flex-1 break-words">
                       {chapter.title}
+                      {isEntrancePreparation(selectedExam) && (
+                        <span className="mt-0.5 block text-[10px] opacity-80">{chapter.classLevel || chapter.className}</span>
+                      )}
                     </span>
 
                   </button>
@@ -1757,7 +1762,7 @@ return (
           {/* NOTE READER */}
 
           <div className="min-w-0 lg:col-span-3">
-            <ChapterRevision subject={getSubjectConfigKey(selectedSubject?.name)} classLevel={selectedClass} exam={selectedExam} chapter={chapters.find(item => String(item._id) === String(selectedChapter))?.title} />
+            <ChapterRevision subject={getSubjectConfigKey(selectedSubject?.name)} classLevel={chapters.find(item => String(item._id) === String(selectedChapter))?.classLevel || selectedClass} exam={selectedExam} chapter={chapters.find(item => String(item._id) === String(selectedChapter))?.title} />
 
             {notesLoading ? (
               <div className="flex min-h-[350px] flex-col items-center justify-center rounded-3xl border-2 border-dashed border-slate-200 px-5 dark:border-slate-800 sm:min-h-[400px]">

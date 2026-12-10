@@ -221,18 +221,6 @@ const normalize = (value) => {
 // NORMALIZE EXAM
 // ======================================================
 
-const normalizeExam = (paper) => {
-
-  return normalize(
-    paper?.examName ||
-    paper?.exam ||
-    paper?.examType ||
-    ''
-  );
-
-};
-
-
 // ======================================================
 // GET SESSION
 // ======================================================
@@ -542,6 +530,9 @@ export default function PYQPage() {
     setSelectedYear
   ] = useState('all');
 
+  const [competitivePaperType, setCompetitivePaperType] = useState('all');
+  const [competitiveSubject, setCompetitiveSubject] = useState('');
+
 
   // ====================================================
   // JEE FILTERS
@@ -671,7 +662,8 @@ export default function PYQPage() {
         const res =
           await contentAPI
             .getPYQs(
-              subjectId
+              subjectId,
+              { exam: 'Boards', classLevel: `Class ${schoolClass}` }
             );
 
 
@@ -704,138 +696,19 @@ export default function PYQPage() {
   // LOAD COMPETITIVE PYQS
   // ====================================================
 
-  const loadCompetitivePYQs =
-    async (
-      examName
-    ) => {
-
-      try {
-
-        setPapersLoading(
-          true
-        );
-
-        setAllPYQs([]);
-
-
-        if (
-          !subjects.length
-        ) {
-
-          setPapersLoading(
-            false
-          );
-
-          return;
-
-        }
-
-
-        const responses =
-          await Promise.all(
-
-            subjects.map(
-              (subject) =>
-
-                contentAPI
-                  .getPYQs(
-                    subject._id
-                  )
-
-                  .then(
-                    (res) =>
-                      res.data || []
-                  )
-
-                  .catch(
-                    () => []
-                  )
-
-            )
-
-          );
-
-
-        const combined =
-          responses.flat();
-
-
-        // Remove duplicates
-        const uniquePapers =
-          Array.from(
-            new Map(
-              combined.map(
-                (paper) => [
-                  paper._id,
-                  paper
-                ]
-              )
-            ).values()
-          );
-
-
-        // Filter JEE / NEET
-        const filtered =
-          uniquePapers.filter(
-            (paper) => {
-
-              const exam =
-                normalizeExam(
-                  paper
-                );
-
-
-              if (
-                examName === 'JEE'
-              ) {
-
-                return exam.includes(
-                  'jee'
-                );
-
-              }
-
-
-              if (
-                examName === 'NEET'
-              ) {
-
-                return exam.includes(
-                  'neet'
-                );
-
-              }
-
-
-              return false;
-
-            }
-          );
-
-
-        setAllPYQs(
-          filtered
-        );
-
-
-      } catch (error) {
-
-        console.error(
-          'Error loading competitive PYQs:',
-          error
-        );
-
-        setAllPYQs([]);
-
-      } finally {
-
-        setPapersLoading(
-          false
-        );
-
-      }
-
-    };
+  const loadCompetitivePYQs = async (examName) => {
+    try {
+      setPapersLoading(true);
+      setAllPYQs([]);
+      const response = await contentAPI.getPYQs(null, { exam: examName });
+      setAllPYQs(response.data || []);
+    } catch (error) {
+      console.error('Error loading competitive PYQs:', error);
+      setAllPYQs([]);
+    } finally {
+      setPapersLoading(false);
+    }
+  };
 
 
   // ====================================================
@@ -857,6 +730,7 @@ export default function PYQPage() {
 
   }, [
     schoolSubject,
+    schoolClass,
     section,
     subjects
   ]);
@@ -867,6 +741,9 @@ export default function PYQPage() {
   // ====================================================
 
   useEffect(() => {
+
+    setCompetitivePaperType('all');
+    setCompetitiveSubject('');
 
     if (
       section === 'jee'
@@ -1229,6 +1106,11 @@ export default function PYQPage() {
         ...allPYQs
       ];
 
+      if (section === 'jee' || section === 'neet') {
+        if (competitivePaperType !== 'all') papers = papers.filter((paper) => (paper.paperScope || 'subject') === competitivePaperType);
+        if (competitiveSubject) papers = papers.filter((paper) => String(paper.subject?._id || paper.subject || '') === competitiveSubject);
+      }
+
 
       // -----------------------------------------------
       // SCHOOL CLASS
@@ -1247,6 +1129,7 @@ export default function PYQPage() {
                 paper.classLevel ||
                 paper.class ||
                 paper.className ||
+                paper.chapter?.classLevel ||
                 paper.grade ||
                 '';
 
@@ -1438,6 +1321,8 @@ export default function PYQPage() {
       allPYQs,
       section,
       schoolClass,
+      competitivePaperType,
+      competitiveSubject,
       selectedYear,
       jeeSession,
       jeeDate,
@@ -2285,6 +2170,22 @@ export default function PYQPage() {
 
           {/* FILTERS */}
 
+          <div className="grid gap-3 sm:grid-cols-2">
+            <label className="grid gap-1.5 text-xs font-semibold text-slate-500">
+              Paper type
+              <select value={competitivePaperType} onChange={(event) => { setCompetitivePaperType(event.target.value); if (event.target.value === 'full') setCompetitiveSubject(''); }} className="w-full rounded-xl border border-slate-200 px-3 py-2.5 text-sm text-slate-800 dark:border-slate-800 dark:bg-slate-950 dark:text-slate-100">
+                <option value="all">All papers</option><option value="full">Full paper — all subjects</option><option value="subject">Subject-wise papers</option>
+              </select>
+            </label>
+            <label className="grid gap-1.5 text-xs font-semibold text-slate-500">
+              Subject
+              <select value={competitiveSubject} disabled={competitivePaperType === 'full'} onChange={(event) => { setCompetitiveSubject(event.target.value); if (event.target.value) setCompetitivePaperType('subject'); }} className="w-full rounded-xl border border-slate-200 px-3 py-2.5 text-sm text-slate-800 dark:border-slate-800 dark:bg-slate-950 dark:text-slate-100">
+                <option value="">All subjects</option>
+                {subjects.filter((subject) => (section === 'neet' ? /^(physics|chemistry|biology)$/i : /^(physics|chemistry|maths?|mathematics)$/i).test(subject.name)).map((subject) => <option key={subject._id} value={subject._id}>{subject.name}</option>)}
+              </select>
+            </label>
+          </div>
+
           <div
             className="
               grid
@@ -2907,6 +2808,11 @@ export default function PYQPage() {
                     </div>
 
                   </div>
+
+                  <p className="mt-3 text-xs font-semibold text-indigo-600 dark:text-indigo-300">
+                    {paper.paperScope === 'full' ? 'Full paper · All subjects' : `${paper.subject?.name || subjects.find((subject) => subject._id === paper.subject)?.name || 'Subject-wise'} paper`}
+                    {' · '}Class 11 &amp; 12
+                  </p>
 
 
                   {/* JEE DETAILS */}
