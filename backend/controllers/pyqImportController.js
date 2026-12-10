@@ -4,15 +4,23 @@ const Subject = require("../models/Subject");
 const Chapter = require("../models/Chapter");
 const Job = require("../models/NavtaAIImportJob");
 const { recordAdminActivity } = require("../services/adminActivity");
+const { buildPYQFields, normalizeClass } = require('../services/pyqMetadata');
 
 const text = value => typeof value === "string" ? value.trim() : "";
 const error = (message, statusCode = 400) => Object.assign(new Error(message), { statusCode });
 const isId = value => typeof value === "string" && /^[a-f0-9]{24}$/i.test(value);
 
-function normalizeQuestion(raw, allowedImages) {
+function normalizeQuestion(raw, allowedImages, metadata = {}) {
   if (!raw || !text(raw.question)) throw error("Each selected question needs its question text.");
   if (!["mcq", "short", "long"].includes(raw.questionType)) throw error("Select a valid question type.");
   const options = Array.isArray(raw.options) ? raw.options.map(text) : [];
+  const subjectInput = text(raw.subject);
+  const subject = /^(maths?|mathematics)$/i.test(subjectInput) ? 'Maths' : ['Physics', 'Chemistry', 'Biology'].find(name => name.toLowerCase() === subjectInput.toLowerCase()) || '';
+  const allowedSubjects = metadata.examAuthority === 'NEET' || /\bneet\b/i.test(metadata.examName || '') ? ['Physics', 'Chemistry', 'Biology'] : ['Physics', 'Chemistry', 'Maths'];
+  if (metadata.paperScope === 'full' && !allowedSubjects.includes(subject)) throw error('Choose the subject of every question in the full NEET / JEE paper.');
+  const classLevel = normalizeClass(raw.classLevel);
+  if (classLevel && !require('../config/classLevels.json').includes(classLevel)) throw error('Choose a valid class for each scanned question.');
+  if (metadata.paperScope === 'full' && classLevel && !['Class 11', 'Class 12'].includes(classLevel)) throw error('Full NEET and JEE paper questions must belong to Class 11 or Class 12.');
   const written = raw.questionType !== "mcq";
   const responseFormat = raw.responseFormat || (written ? raw.questionType : 'mcq');
   require('../services/navtaResponseFormats').validateResponseFormat(responseFormat,raw.questionType);
@@ -41,6 +49,7 @@ function normalizeQuestion(raw, allowedImages) {
       width: source.width, height: source.height });
   }
   return {
+    subject, classLevel, chapter: text(raw.chapter).slice(0, 180),
     question: text(raw.question).replace(/\[\[NAVTA_VISUAL\]\]/g, "").trim(),
     questionType: raw.questionType, options: written ? [] : options,
     correctAnswer: written ? undefined : correctAnswer,
@@ -87,14 +96,12 @@ async function saveImport(req, res) {
     if (!paperTitle || !exam || !Number.isInteger(examYear) || examYear < 1900 || examYear > 9999) {
       throw error("Enter a title, exam name, and valid exam year.");
     }
-    if (!mongoose.isObjectIdOrHexString(subject) || !await Subject.exists({ _id: subject })) throw error("Select a valid subject.");
-    if (chapter && (!mongoose.isObjectIdOrHexString(chapter) || !await Chapter.exists({ _id: chapter, subject }))) {
-      throw error("Select a chapter belonging to the paper’s subject.");
-    }
-    const classification=require('../services/pyqPaperBank').metadata(req.body,existing?.toObject()||{});
+    const fields = await buildPYQFields({ ...req.body, subjectId: subject, chapterId: chapter, title: paperTitle, examName: exam, year: examYear,
+      ...(existing ? { paperScope: existing.paperScope || 'subject' } : {}) }, existing?.toObject() || null, { allowMissingPdf: true });
+    const classification = require('../services/pyqPaperBank').metadata(fields);
     await PYQ.init();
     const allowedImages = imageMap(job.result?.acceptedQuestions || []);
-    const incoming = questions.map(question => normalizeQuestion(question, allowedImages));
+    const incoming = questions.map(question => normalizeQuestion(question, allowedImages, fields));
     const combined = [...(existing?.questions?.map(question => question.toObject()) || []), ...incoming];
     if (combined.length > 200 || Buffer.byteLength(JSON.stringify(combined), "utf8") > 6 * 1024 * 1024) {
       throw error("This paper has too much content. Save up to 200 questions in a separate paper.");
@@ -105,14 +112,14 @@ async function saveImport(req, res) {
         throw error("This scan was already saved to this paper.", 409);
       }
       // The expected version makes retries and simultaneous appends conflict safely.
-      const candidate = new PYQ({ ...existing.toObject(), questions: combined, questionCount: combined.length, scanJob: jobId });
+      const candidate = new PYQ({ ...existing.toObject(), ...classification, questions: combined, questionCount: combined.length, scanJob: jobId });
       await candidate.validate();
       paper = await PYQ.findOneAndUpdate({ _id: existing._id, __v: existing.__v ?? { $exists: false }, archivedAt: null },
         { $set: { ...classification,questions: candidate.questions.toObject(), questionCount: combined.length, scanJob: jobId },
           $addToSet: { importJobs: jobId }, $inc: { __v: 1 } }, { new: true });
       if (!paper) throw error("This paper changed. Reopen it before saving.", 409);
     } else {
-      paper = await PYQ.create({ ...classification,subject, chapter, title: paperTitle, examName: exam, year: examYear,
+      paper = await PYQ.create({ ...fields,
         questions: combined, questionCount: combined.length, scanJob: jobId, importJobs: [jobId], uploadedBy: req.user._id });
     }
     await recordAdminActivity(req.user, "Imported questions", "PYQ", paper._id);

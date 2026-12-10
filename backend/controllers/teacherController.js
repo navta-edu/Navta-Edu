@@ -4,6 +4,7 @@ const Subject = require('../models/Subject');
 const Chapter = require('../models/Chapter');
 const Note = require('../models/Note');
 const PYQ = require('../models/PYQ');
+const { buildPYQFields } = require('../services/pyqMetadata');
 const Question = require('../models/Question');
 const Test = require('../models/Test');
 const Student = require('../models/Student');
@@ -1358,36 +1359,8 @@ exports.createNote =
 exports.createPYQ =
   async (req, res) => {
     try {
-      const {
-        subjectId,
-        chapterId,
-        year,
-        examName,
-        title,
-        pdfUrl
-      } =
-        req.body;
-
-      const pyq =
-        await PYQ.create({
-          subject:
-            subjectId,
-
-          chapter:
-            chapterId ||
-            null,
-
-          year,
-
-          examName,
-
-          title,
-
-          pdfUrl,
-
-          uploadedBy:
-            req.user.id
-        });
+      const fields = await buildPYQFields(req.body);
+      const pyq = await PYQ.create({ ...fields, uploadedBy: req.user._id || req.user.id });
 
       await recordAdminActivity(req.user, 'Created', 'PYQ', pyq._id);
       return res
@@ -1407,7 +1380,7 @@ exports.createPYQ =
       );
 
       return res
-        .status(500)
+        .status(error.statusCode || (error.name === 'ValidationError' ? 400 : 500))
         .json({
           success:
             false,
