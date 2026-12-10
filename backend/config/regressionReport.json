@@ -72,9 +72,9 @@
     "frontend/src/components/AdminCatalog.jsx": "7720e16ac15d2b08f51c550d8678f50c37160d719de3772539b09ab9b3ea57aa",
     "frontend/src/components/QuestionBankEditor.jsx": "20e48bcf4298852cc0b590dcdfb8ca36a651e980c24f47458dd123562ab75a5b",
     "frontend/src/pages/AdminDashboard.jsx": "7448a00b2f2ed5c7afd80d3da5b75c3d20b1b6724b66f8d37da56c4bea63acdf",
-    "frontend/src/pages/AdminNavtaTest.jsx": "4af5b24682f806f39e90b934ff53d670cc612a35c18f55023598bdbb77ac18dc",
+    "frontend/src/pages/AdminNavtaTest.jsx": "7f29afb297e6964174016595a2312fa2b2acdc6a8beec4a5e1addf3215a3dfc0",
     "frontend/src/pages/Home.jsx": "27f457db87f5b995220071b06193a396fce0d5823ec3c803c86e5de72c365f96",
-    "frontend/src/pages/NavtaTestPage.jsx": "ba442f63e8898eeb5f0948a29f1009be589170bfb1646a3489ddb6980be17dd5",
+    "frontend/src/pages/NavtaTestPage.jsx": "330b5c82ec4c37a25589175fd78460bc38da111e24b16f464496752287ebe513",
     "frontend/src/pages/NotesPage.jsx": "7b41b5c545d1cc7878b80af2fe3e77c50b7421f6a50c094d1ff34ab84e42cc7b",
     "frontend/src/pages/Onboarding.jsx": "d89cd83d2ebdc02cf30b44841c9fd26f215889ead7a08d637949043150d33cef",
     "frontend/src/pages/Signup.jsx": "1126c57e750e66fddfb2cd9bc11a50fa388f035ec2e1b905975d0d14e2bf92bf",
@@ -159,7 +159,7 @@
     "frontend/src/pages/PYQPage.jsx": "9d097327349f442d3176a32e7908723816d6bebef820aaa5aed3006846a1f592",
     "frontend/src/utils/pdfQuestionCrop.js": "d13fb2eb943c1a074ca97d472ba6764eb1617776fc5b42b23780e749261d894a",
     "frontend/src/utils/preparationScope.js": "72add9f4e4f3a6ae064878e383dc81642bc18704a2e96f75972ae09f7176fcdc",
-    "frontend/tests/mathTextField.test.js": "67e53cad6d34f80f79398a6be4c22c0a9cce8198440028943bf24eaa0f503227",
+    "frontend/tests/mathTextField.test.js": "30d937b574046c894d6e63c4560095371643391ff74a160257268f936b2d0038",
     "routes/contentRoutes.js": "377a3e90494725f673ebd62ad64d93965ad78c54666d4fb39da25ec0ded65c65",
     "routes/institutionAuthoringRoutes.js": "8d16ed63fdbbc269fe67d9b81551e2bf0565830912c17324ec51147c3e274eaa",
     "services/navtaPdfVisualService.js": "e32f0afb1d05c441ee601a9a721c9b055471e0fc079239713f4f89148866d4c4",
@@ -308,12 +308,19 @@
   "preparationRelease": {
     "release": "Readable formula editing, PDF watermark handling, combined entrance preparation and full-paper PYQs",
     "executedAt": "2026-12-10T12:50:17.925Z",
-    "passed": 81,
+    "passed": 83,
     "failed": 0,
     "skipped": 1,
     "skippedReason": "The database-dependent end-to-end paper-format suite requires an explicit disposable TEST_MONGODB_URI.",
     "build": "Vite production build passed",
     "baseline": "52328cc16219b0f5d7638590a3037a92c66c362e",
-    "environment": "Local regression fixtures; production data, email and paid OCR were not modified"
+    "environment": "Local regression fixtures; production data, email and paid OCR were not modified",
+    "answerBlankFollowup": {
+      "executedAt": "2026-12-10T16:18:55.505Z",
+      "passed": 10,
+      "failed": 0,
+      "build": "Vite production build passed",
+      "coverage": "Admin and student renderers; single/double escaped answer blanks; original editable source; valid underlined math"
+    }
   }
 }
