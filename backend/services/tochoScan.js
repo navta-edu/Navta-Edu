@@ -3,6 +3,7 @@ const { loadImage, createCanvas } = require("@napi-rs/canvas");
 const chapters = require("../config/navtaChapters");
 const { requestNavtaJson } = require("./navtaAIQuestionService");
 const { openPdf, closePdf, renderPdfPageToPng } = require("./navtaPdfVisualService");
+const { getQuestionImageLayers } = require("./navtaPdfWatermark");
 const { createQuestionDiagram } = require("./navtaDiagramCropService");
 const { uploadQuestionImage } = require("./navtaImageService");
 
@@ -93,12 +94,13 @@ async function openWord(buffer) {
 async function openBook(buffer, format) {
   if (format === "pdf") {
     const pdf = await openPdf(buffer);
+    const optionalContentConfig = await getQuestionImageLayers(pdf);
     return {
       total: pdf.numPages,
       async read(number) {
         const page = await pdf.getPage(number);
         try {
-          return { ...(await renderPdfPageToPng({ page, scale: 1.8 })), pageNumber: number };
+          return { ...(await renderPdfPageToPng({ page, scale: 1.8, optionalContentConfig })), pageNumber: number };
         } finally {
           page.cleanup();
         }
