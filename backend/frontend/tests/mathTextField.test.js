@@ -170,3 +170,27 @@ test("advanced authoring leaves new required question and explanation fields edi
   assert.equal((markup.match(/<textarea/g) || []).length, 2);
   assert.doesNotMatch(markup, /hidden=""|Formatted text/);
 });
+
+
+test("the reported chemistry question ends with a readable answer blank", () => {
+  for (const render of [renderText, renderStudentText]) {
+    for (const suffix of [String.raw` is \underline{\quad\quad\quad}`, String.raw` is \\underline{\\quad\\quad\\quad}`]) {
+      const source = chemistryQuestion + suffix;
+      const markup = renderToStaticMarkup(React.createElement(MathTextField, { value: source, renderText: render, onChange() {} }));
+      assertNoVisibleCodes(markup);
+      assert.match(visibleText(markup), /is ________Edit text \/ formula$/);
+      assert.doesNotMatch(visibleText(markup), /underline|quad/);
+      assert.equal(decodeText(markup.match(/<textarea\b[^>]*>([\s\S]*?)<\/textarea>/)[1]), source);
+    }
+  }
+});
+
+test("bare underline text and spacing stay readable while delimited math keeps KaTeX", () => {
+  for (const render of [renderText, renderStudentText]) {
+    const markup = renderToStaticMarkup(React.createElement(React.Fragment, null, render(String.raw`Find \underline{NOBr}\qquad then $\underline{x}$`)));
+    assertNoVisibleCodes(markup);
+    assert.match(visibleText(markup), /Find NOBr then/);
+    assert.doesNotMatch(visibleText(markup), /underline|quad/);
+    assert.match(markup, /class="katex"/);
+  }
+});
