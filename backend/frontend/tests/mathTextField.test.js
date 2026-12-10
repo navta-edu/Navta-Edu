@@ -1,0 +1,172 @@
+import test, { before, after } from "node:test";
+import assert from "node:assert/strict";
+import path from "node:path";
+import React from "react";
+import { renderToStaticMarkup } from "react-dom/server";
+import { createServer } from "vite";
+import react from "@vitejs/plugin-react";
+
+let server;
+let renderText;
+let renderStudentText;
+let MathTextField;
+let QuestionBankEditor;
+let AdvancedQuestionAuthoring;
+
+before(async () => {
+  server = await createServer({
+    root: path.resolve(import.meta.dirname, ".."),
+    configFile: false,
+    plugins: [
+      {
+        name: "test-private-math-renderer",
+        enforce: "pre",
+        transform(code, id) {
+          // Exercise the production renderer without adding a public export
+          // solely for tests or copying its implementation into the test.
+          if (/\/src\/pages\/(AdminNavtaTest|NavtaTestPage)\.jsx$/.test(id.replaceAll("\\", "/"))) {
+            return `${code}\nexport { renderNavtaContent };`;
+          }
+        },
+      },
+      react(),
+    ],
+    server: { middlewareMode: true },
+    appType: "custom",
+    logLevel: "silent",
+  });
+  ({ renderNavtaContent: renderText } = await server.ssrLoadModule("/src/pages/AdminNavtaTest.jsx"));
+  ({ renderNavtaContent: renderStudentText } = await server.ssrLoadModule("/src/pages/NavtaTestPage.jsx"));
+  ({ default: MathTextField } = await server.ssrLoadModule("/src/components/MathTextField.jsx"));
+  ({ default: QuestionBankEditor } = await server.ssrLoadModule("/src/components/QuestionBankEditor.jsx"));
+  ({ default: AdvancedQuestionAuthoring } = await server.ssrLoadModule("/src/components/AdvancedQuestionAuthoring.jsx"));
+});
+
+after(async () => { await server?.close(); });
+
+const chemistryQuestion = String.raw`$2\text{NOBr}(g) ⇌ 2\text{NO}(g) + \text{Br}_2(g)$. If nitrosyl bromide (NOBr) is $40\%$ dissociated at a certain temp. and a total pressure of $0.30\text{ atm}$, $K_p$ for the reaction is`;
+
+function visibleText(markup) {
+  return markup
+    .replace(/<textarea\b[^>]*\bhidden=""[^>]*>[\s\S]*?<\/textarea>/g, "")
+    .replace(/<input\b[^>]*\bhidden=""[^>]*>/g, "")
+    .replace(/<annotation\b[^>]*>[\s\S]*?<\/annotation>/g, "")
+    .replace(/<[^>]+>/g, "");
+}
+
+function decodeText(value) {
+  return value.replaceAll("&lt;", "<").replaceAll("&gt;", ">").replaceAll("&quot;", '"').replaceAll("&#x27;", "'").replaceAll("&amp;", "&");
+}
+
+function assertNoVisibleCodes(markup) {
+  assert.doesNotMatch(visibleText(markup), /\\[A-Za-z%]|\$|\{[^}]*\}/);
+  assert.doesNotMatch(markup, /katex-error/);
+}
+
+test("screenshot chemistry formula renders while its editable source stays intact", () => {
+  const markup = renderToStaticMarkup(React.createElement(MathTextField, {
+    value: chemistryQuestion,
+    renderText,
+    required: true,
+    onChange() {},
+  }));
+  assert.match(markup, /class="katex"/);
+  assert.match(markup, /role="region" aria-label="Formatted text"/);
+  assert.match(markup, /Edit text \/ formula/);
+  const input = markup.match(/<textarea\b([^>]*)>([\s\S]*?)<\/textarea>/);
+  assert.match(input[1], /hidden=""/);
+  assert.equal(decodeText(input[2]), chemistryQuestion, "saving/editing retains the exact imported source");
+  assertNoVisibleCodes(markup);
+});
+
+test("an empty required question remains visible and directly editable", () => {
+  const markup = renderToStaticMarkup(React.createElement(MathTextField, {
+    value: "",
+    renderText,
+    required: true,
+    placeholder: "Enter the question",
+    onChange() {},
+  }));
+  assert.match(markup, /<textarea[^>]*required=""[^>]*><\/textarea>/);
+  assert.doesNotMatch(markup, /hidden=""|Formatted text|Edit text \/ formula/);
+});
+
+test("single-line formula options retain their exact submitted value", () => {
+  const value = String.raw`$\frac{K_p}{0.30}$`;
+  const markup = renderToStaticMarkup(React.createElement(MathTextField, {
+    value,
+    multiline: false,
+    renderText,
+    name: "optionA",
+    onChange() {},
+  }));
+  const input = markup.match(/<input\b[^>]*>/)[0];
+  assert.match(input, /name="optionA"/);
+  assert.match(input, /hidden=""/);
+  assert.equal(decodeText(markup.match(/<input\b[^>]*\bvalue="([^"]*)"/)[1]), value);
+  assertNoVisibleCodes(markup);
+});
+
+test("bare imported text commands and escaped percent use a readable fallback", () => {
+  for (const source of [String.raw`Nitrosyl bromide \text{NOBr} is 40\% dissociated.`, String.raw`$\frac{1}{2$ with \text{Br} and 40\%`]) {
+    const markup = renderToStaticMarkup(React.createElement(React.Fragment, null, renderText(source)));
+    assertNoVisibleCodes(markup);
+    assert.match(visibleText(markup), /40%/);
+    assert.match(visibleText(markup), /NOBr|Br/);
+  }
+});
+
+test("student questions also render the chemistry formula and bare imported commands", () => {
+  for (const source of [chemistryQuestion, String.raw`Nitrosyl bromide \text{NOBr} is 40\% dissociated.`]) {
+    const markup = renderToStaticMarkup(React.createElement(React.Fragment, null, renderStudentText(source)));
+    assertNoVisibleCodes(markup);
+    assert.match(visibleText(markup), /NOBr/);
+  }
+});
+
+test("read-only formula preview keeps its source and disables the edit action", () => {
+  const markup = renderToStaticMarkup(React.createElement(MathTextField, {
+    value: chemistryQuestion,
+    renderText,
+    readOnly: true,
+  }));
+  assert.match(markup, /<textarea[^>]*readOnly=""/);
+  assert.match(markup, /<button[^>]*disabled=""[^>]*>Edit text \/ formula<\/button>/);
+  assert.equal(decodeText(markup.match(/<textarea\b[^>]*>([\s\S]*?)<\/textarea>/)[1]), chemistryQuestion);
+  assertNoVisibleCodes(markup);
+});
+
+test("saved-question editor previews every imported theory-answer field", () => {
+  const question = {
+    _id: "test-question",
+    questionType: "short",
+    question: chemistryQuestion,
+    explanation: String.raw`$K_p = \frac{p_{NO}^2p_{Br_2}}{p_{NOBr}^2}$`,
+    modelAnswer: String.raw`$K_p = 0.30\text{ atm}$`,
+    keyPoints: [String.raw`$40\%$ dissociation`],
+    evaluationInstructions: String.raw`Use $K_p$ correctly.`,
+  };
+  const markup = renderToStaticMarkup(React.createElement(QuestionBankEditor, {
+    question,
+    mode: "edit",
+    renderText,
+    onSave() {},
+    onClose() {},
+  }));
+  assert.equal((markup.match(/aria-label="Formatted text"/g) || []).length, 5);
+  const sourceFields = [...markup.matchAll(/<textarea\b[^>]*>([\s\S]*?)<\/textarea>/g)].map(match => decodeText(match[1]));
+  assert.deepEqual(sourceFields, [question.question, question.explanation, question.modelAnswer, question.keyPoints.join("\n"), question.evaluationInstructions]);
+  assertNoVisibleCodes(markup);
+});
+
+test("advanced authoring leaves new required question and explanation fields editable", () => {
+  const markup = renderToStaticMarkup(React.createElement(AdvancedQuestionAuthoring, {
+    subjects: {},
+    classes: [],
+    chapters: {},
+    difficulties: [],
+    renderText,
+  }));
+  assert.equal((markup.match(/<textarea/g) || []).length, 2);
+  assert.doesNotMatch(markup, /hidden=""|Formatted text/);
+});
