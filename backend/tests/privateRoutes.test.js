@@ -1,7 +1,7 @@
 const {test}=require('node:test'),assert=require('node:assert/strict'),express=require('express');
 test('private API route inventory rejects anonymous requests before side effects',async t=>{
  const app=express();app.use(express.json());let checked=0;
- const groups=['adminRoutes','teacherRoutes','studentRoutes','navtaTestRoutes','institutionRoutes','institutionAccessRoutes','institutionResourceRoutes','institutionAuthoringRoutes','institutionChatRoutes','paperDraftRoutes','learningOperationsRoutes','qualityRoutes','panicModeRoutes','mistakeNotebookRoutes','chapterRevisionRoutes','aiRoutes','questionSeparatorRoutes'];
+ const groups=['presenceRoutes','teamChatRoutes','adminRoutes','teacherRoutes','studentRoutes','navtaTestRoutes','institutionRoutes','institutionAccessRoutes','institutionResourceRoutes','institutionAuthoringRoutes','institutionChatRoutes','paperDraftRoutes','learningOperationsRoutes','qualityRoutes','panicModeRoutes','mistakeNotebookRoutes','chapterRevisionRoutes','aiRoutes','questionSeparatorRoutes'];
  const routes=groups.map(name=>[name,require('../routes/'+name)]);const guardian=require('../routes/guardianRoutes'),tocho=require('../routes/tochoRoutes');routes.push(['guardian-admin',guardian.admin],['guardian',guardian.portal],['tocho-admin',tocho.admin],['tocho-notes',tocho.notes]);
  // Nested institute routers inherit protect from institutionRoutes in production.
  for(const [name,router]of routes)if(name.startsWith('institution')&&name!=='institutionRoutes')app.use('/inventory/'+name,require('../middleware/auth').protect,router);else app.use('/inventory/'+name,router);
