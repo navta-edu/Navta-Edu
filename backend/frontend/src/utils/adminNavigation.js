@@ -1,7 +1,7 @@
 import {
   LayoutDashboard, UsersRound, Library, Layers3, FolderTree, NotebookPen,
   Workflow, BookOpenCheck, Target, ScanLine, FilePlus2, Archive,
-  ListChecks, Database, Gift, Activity, Settings, ShieldCheck,
+  ListChecks, Database, Gift, Activity, Settings, ShieldCheck, MessageCircle, Radio,
 } from 'lucide-react';
 
 export const ADMIN_GROUPS = [
@@ -30,6 +30,8 @@ export const ADMIN_TOOLS = [
   { id:'guardians',label:'Guardian Access',to:'/admin/guardians',icon:ShieldCheck,group:'management',description:'Verify and link read-only guardian accounts',keywords:'parent guardian identity student' },
   { id:'qa',label:'QA & Release Checks',to:'/admin/qa',icon:Activity,group:'management',description:'Read-only isolation checks and executed release regression',keywords:'staging regression testing diagnostics' },
   { id: 'team', label: 'Team Access', to: '/admin/team', icon: UsersRound, group: 'management', description: 'Delegate NAVTA admin work and module permissions', keywords: 'sub admin staff permissions access team' },
+  { id: 'presence', label: 'Active Users', to: '/admin/active-users', icon: Radio, group: 'management', description: 'See connected users, current screens and recent activity', keywords: 'online active idle studying working last seen live' },
+  { id: 'teamChat', label: 'Team Chat', to: '/admin/team-chat', icon: MessageCircle, group: 'management', description: 'Message admins and NAVTA team members or create a group', keywords: 'chat messages groups emoji symbols discuss issue' },
   { id: 'reports', label: 'Student Performance', to: '/admin/institutions?tab=registry&tool=performance', icon: Activity, group: 'management', description: 'Choose an institute to review student progress', keywords: 'reports results grades' },
   { id: 'announcements', label: 'Announcements', to: '/admin/institutions?tab=registry&tool=announcements', icon: Activity, group: 'management', description: 'Choose the audience for an institute update', keywords: 'announce notice message' },
   { id: 'moderation', label: 'Chat Reports', to: '/admin/institutions?tab=registry&tool=moderation', icon: ShieldCheck, group: 'management', description: 'Choose an institute to review chat reports', keywords: 'chat moderation safety' },
