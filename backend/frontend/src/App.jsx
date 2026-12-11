@@ -30,6 +30,7 @@ import Navbar from './components/Navbar';
 import Sidebar from './components/Sidebar';
 import Footer from './components/Footer';
 import { PortalTestBanner } from './components/PortalTestControls';
+import PresenceTracker from './components/PresenceTracker';
 
 // =====================================================
 // PUBLIC PAGES
@@ -100,6 +101,8 @@ const AdminDashboard = lazy(() =>
   import('./pages/AdminDashboard')
 );
 const SubAdminOverview = lazy(() => import('./pages/SubAdminOverview'));
+const ActiveUsersPage = lazy(() => import('./pages/ActiveUsersPage'));
+const TeamChatPage = lazy(() => import('./pages/TeamChatPage'));
 
 function AdminHome(){
   const {user}=useAuth(),location=useLocation();
@@ -384,6 +387,8 @@ export default function App() {
     <AuthProvider>
       <Router>
 
+        <PresenceTracker />
+
         <Suspense fallback={<RouteLoader />}>
           <Routes>
 
@@ -620,6 +625,8 @@ export default function App() {
                 <Route path="/admin/guardians" element={<GuardianAdmin />} />
                 <Route path="/admin/qa" element={<QADashboard />} />
                 <Route path="/admin/team" element={<InstitutionAdmin teamOnly />} />
+                <Route path="/admin/active-users" element={<ActiveUsersPage />} />
+                <Route path="/admin/team-chat" element={<TeamChatPage />} />
                 <Route path="/admin/chapter-revision" element={<ChapterRevisionManager />} />
                 <Route path="/admin/tocho" element={<Tocho />} />
 
