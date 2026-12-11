@@ -6,7 +6,7 @@ const text = value => String(value ?? '').trim();
 const competitiveExam = value => /\bneet\b/i.test(text(value)) ? 'NEET' : /\bjee\b/i.test(text(value)) ? 'JEE' : '';
 const normalizeClass = value => {
   const compact = text(value).toLowerCase().replace(/\s+/g, '');
-  return ['11', 'class11', 'xi'].includes(compact) ? 'Class 11' : ['12', 'class12', 'xii'].includes(compact) ? 'Class 12' : text(value);
+  return /^(?:class)?(?:11(?:th)?|xi)$/.test(compact) ? 'Class 11' : /^(?:class)?(?:12(?:th)?|xii)$/.test(compact) ? 'Class 12' : text(value);
 };
 const invalid = message => Object.assign(new Error(message), { statusCode: 400 });
 

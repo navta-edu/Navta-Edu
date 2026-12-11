@@ -6,11 +6,14 @@ const Teacher = require('../models/Teacher');
 const portalTestRoles = new Set(['student', 'teacher']);
 const portalTestEmailDomain = 'portal-test.example.net';
 
-// Public curriculum and content reads are handled by their existing routes.
+// Optional authentication also checks preview headers on public content reads.
 // Protected preview routes must be approved explicitly, including their method.
 const sharedRoutes = [
+  ['GET', /^\/api\/content\/(?:subjects|navta-subjects|navta-chapters|navta-chapter-tree|pyqs)$/],
+  ['GET', /^\/api\/content\/subjects\/[0-9a-fA-F]{24}\/(?:chapters|pyqs|tests)$/],
+  ['GET', /^\/api\/content\/chapters\/(?:[0-9a-fA-F]{24}|[A-Za-z0-9_-]+)\/notes$/],
   ['GET', /^\/api\/chapter-revision(?:\/config)?$/],
-  ['GET', /^\/api\/content\/pyqs\/[0-9a-fA-F]{24}\/questions$/],
+  ['GET', /^\/api\/content\/pyqs\/[0-9a-fA-F]{24}\/(?:questions|file)$/],
   ['GET', '/api/auth/me'],
   ['GET', /^\/api\/content\/book-notes(?:\/[0-9a-fA-F]{24}(?:\/download)?)?$/],
   ['GET', /^\/api\/content\/tests\/[0-9a-fA-F]{24}$/]
