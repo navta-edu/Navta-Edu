@@ -2164,6 +2164,11 @@ const fetchData = async () => {
         {activeSection === 'stats' && <details className="admin-portal-previews"><summary>Portal previews</summary><PortalTestSwitches /></details>}
       </header>
 
+      {activeSection === 'stats' && <section aria-label="Live activity and team communication" className="grid gap-3 sm:grid-cols-2">
+        <Link to="/admin/active-users" className="rounded-2xl border border-primary-200 bg-primary-50 p-4 dark:border-primary-800 dark:bg-primary-950/20"><strong className="block text-lg">Active Users</strong><span className="text-sm">See who is online and which study or work screen is open →</span></Link>
+        <Link to="/admin/team-chat" className="rounded-2xl border border-primary-200 bg-primary-50 p-4 dark:border-primary-800 dark:bg-primary-950/20"><strong className="block text-lg">Team Chat</strong><span className="text-sm">Discuss issues, send direct messages or create a team group →</span></Link>
+      </section>}
+
       {/* ================================================================
           KPI
       ================================================================= */}

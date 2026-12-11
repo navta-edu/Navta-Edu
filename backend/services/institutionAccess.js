@@ -75,6 +75,8 @@ function tenantPlugin(schema, { shared = false } = {}) {
 function subAdminPermission(method, url, user) {
   const path = url.split('?')[0].toLowerCase();
   const platform=user?.role==='admin'&&!isMain(user)&&!user.assignedInstitutions?.length;
+  if (/^\/api\/team-chat(?:\/|$)/.test(path)) return true;
+  if (method === 'POST' && /^\/api\/presence\/(heartbeat|leave)$/.test(path)) return true;
   if (/^\/api\/auth\/(me|profile|preferences|complete-profile|change-password|verify-email|request-verification)$/.test(path)) return true;
   if(/^\/api\/learning-ops(?:\/|$)/.test(path))return true;
   if(/^\/api\/quality(?:\/|$)/.test(path))return 'questions.manage';

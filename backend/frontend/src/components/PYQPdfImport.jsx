@@ -1,6 +1,8 @@
 import { useEffect, useRef, useState } from "react";
 import { getAuthenticatedHeaders } from "../utils/portalTest";
 import { PYQQuestionBody } from "./PYQQuestions";
+import { uploadPaperPdf } from '../utils/pyqFiles';
+import { useAuth } from '../context/AuthContext';
 import { COMBINED_SENIOR_CLASS } from '../utils/preparationScope';
 
 const field = "w-full rounded-lg border border-slate-300 bg-transparent p-2 text-sm dark:border-slate-600";
@@ -13,11 +15,17 @@ async function request(path, options = {}) {
   return data;
 }
 
-export default function PYQPdfImport({ metadata, subjectName, paperId, onSaved, onBusy }) {
+export default function PYQPdfImport({ metadata, subjectName, chapterName = "", paperId, hasSavedFile = false, onSaved, onBusy }) {
+  const { user } = useAuth();
+  const canAddToBank = Boolean(user?.isMainAdmin || user?.permissions?.includes('questions.manage'));
   const [file, setFile] = useState(null);
   const [range, setRange] = useState({ startPage: "", endPage: "" });
   const [classLevel, setClassLevel] = useState("");
   const storageKey = `navta-pyq-scan-${paperId || "new"}`;
+  const [retainedPaperId, setRetainedPaperId] = useState(() => paperId || sessionStorage.getItem(storageKey + "-paper") || "");
+  const [hasRetainedFile, setHasRetainedFile] = useState(hasSavedFile || Boolean(sessionStorage.getItem(storageKey + "-paper")));
+  const [addToBank, setAddToBank] = useState(canAddToBank);
+  const [bankStatus, setBankStatus] = useState("draft");
   const [jobId, setJobId] = useState(() => sessionStorage.getItem(storageKey) || "");
   const [processing, setProcessing] = useState(false);
   const [scanning, setScanning] = useState(Boolean(jobId));
@@ -39,13 +47,13 @@ export default function PYQPdfImport({ metadata, subjectName, paperId, onSaved, 
   }, [busy, questions.length, onBusy]);
 
   useEffect(() => {
-    if (!paperId) return;
+    if (!retainedPaperId) return;
     const controller = new AbortController();
-    request(`admin/pyqs/${paperId}/questions`, { signal: controller.signal })
+    request(`admin/pyqs/${retainedPaperId}/questions`, { signal: controller.signal })
       .then(data => { if (!controller.signal.aborted) setVersion(data.version); })
       .catch(failure => { if (!controller.signal.aborted) setError(failure.message); });
     return () => controller.abort();
-  }, [paperId]);
+  }, [retainedPaperId]);
 
   useEffect(() => {
     if (!jobId || !scanning) return;
@@ -62,6 +70,8 @@ export default function PYQPdfImport({ metadata, subjectName, paperId, onSaved, 
         if (data.status === "completed") {
           setQuestions((data.acceptedQuestions || []).map((question, index) => ({
             ...question, reviewId: index, include: true,
+            chapter: question.chapter || chapterName,
+            classLevel: question.classLevel || (metadata.classLevel === COMBINED_SENIOR_CLASS ? "" : metadata.classLevel) || classLevel,
             subject: /^(maths?|mathematics)$/i.test(question.subject || '') ? 'Maths' : question.subject || '',
             maxMarks: question.maxMarks || ({ short: 3, long: 5 }[question.questionType] || 1),
             questionImages: question.questionImages?.length ? question.questionImages : question.questionImage ? [question.questionImage] : [],
@@ -84,44 +94,37 @@ export default function PYQPdfImport({ metadata, subjectName, paperId, onSaved, 
     };
     void poll();
     return () => { stopped = true; clearTimeout(timer); };
-  }, [jobId, scanning]);
+  }, [jobId, scanning, chapterName, metadata.classLevel, classLevel]);
 
   async function scan() {
     if (inFlight.current) return;
     setError("");
-    if (!file || !/\.pdf$/i.test(file.name) || !file.size || file.size > 30 * 1024 * 1024) {
-      setError("Choose a PDF up to 30 MB.");
-      return;
+    if ((!file && !hasRetainedFile) || file && (!/\.pdf$/i.test(file.name) || !file.size || file.size > 10 * 1024 * 1024)) {
+      setError("Choose a PDF up to 10 MB."); return;
+    }
+    if ((!fullPaper && !metadata.subjectId) || !metadata.title.trim() || !metadata.examName.trim() || !metadata.year) {
+      setError("Fill in the paper title, examination source, year, class and subject for subject-wise papers."); return;
+    }
+    if ((!retainedPaperId || file) && (!metadata.classLevel || metadata.paperKind === 'unclassified')) {
+      setError('Choose the paper class and mark it as an actual PYQ, SQP or practice paper.'); return;
     }
     if (Object.values(range).some(value => value && !/^[1-9]\d*$/.test(value)) ||
         (range.startPage && range.endPage && Number(range.endPage) < Number(range.startPage))) {
-      setError("Enter a valid first and last page.");
-      return;
+      setError("Enter a valid first and last page."); return;
     }
-    inFlight.current = true;
-    setProcessing(true);
-    setQuestions([]);
-    setInfo(null);
-    setDropped([]);
+    inFlight.current = true; setProcessing(true); setQuestions([]); setInfo(null); setDropped([]);
     try {
-      const form = new FormData();
-      form.append("file", file);
-      const subject = subjectName === "Mathematics" ? "Maths" : subjectName;
-      if (!fullPaper && ["Physics", "Chemistry", "Maths", "Biology"].includes(subject)) form.append("subject", subject);
-      const hint = classLevel || metadata.classLevel;
-      if (hint && hint !== COMBINED_SENIOR_CLASS) form.append("classLevel", hint);
-      if (competitive) form.append('exam', /\bneet\b/i.test(metadata.examAuthority || metadata.examName) ? 'NEET' : 'JEE');
-      for (const [key, value] of Object.entries(range)) if (value) form.append(key, value);
-      const data = await request("navta-test/import", { method: "POST", body: form });
+      let id = retainedPaperId;
+      if (file) {
+        if (id && version === null) throw new Error("Wait for the paper to load before replacing its PDF.");
+        const uploaded = await uploadPaperPdf(file, metadata, id, version);
+        id = uploaded.id; setRetainedPaperId(id); setVersion(uploaded.version); setHasRetainedFile(true); setFile(null);
+        sessionStorage.setItem(storageKey + "-paper", id);
+      }
+      const data = await request("admin/pyqs/" + id + "/scan", { method: "POST", body: JSON.stringify({ ...range, classLevel }) });
       sessionStorage.setItem(storageKey, data.jobId);
-      setJobId(data.jobId);
-      setScanning(true);
-    } catch (failure) {
-      setError(failure.message);
-    } finally {
-      inFlight.current = false;
-      setProcessing(false);
-    }
+      setJobId(data.jobId); setVersion(data.version); setScanning(true);
+    } catch (failure) { setError(failure.message); } finally { inFlight.current = false; setProcessing(false); }
   }
 
   function edit(index, key, value) {
@@ -132,22 +135,24 @@ export default function PYQPdfImport({ metadata, subjectName, paperId, onSaved, 
     if (inFlight.current) return;
     const selected = questions.filter(question => question.include);
     if (!selected.length || selected.length > 200) return setError("Select between 1 and 200 questions.");
-    if ((!fullPaper && !metadata.subjectId) || !metadata.title.trim() || !metadata.examName.trim() || !metadata.year) {
+    if (!retainedPaperId && ((!fullPaper && !metadata.subjectId) || !metadata.title.trim() || !metadata.examName.trim() || !metadata.year)) {
       return setError("Fill in the paper title, exam name, year and subject for subject-wise papers.");
     }
     if (fullPaper && selected.some(question => !questionSubjects.includes(question.subject))) return setError('Choose a subject for every selected question in the full paper.');
+    if (addToBank && selected.some(question => !question.classLevel || !question.chapter?.trim())) return setError('Choose an individual class and chapter for every Question Bank question.');
     inFlight.current = true;
     setSaving(true);
     setError("");
     try {
       const data = await request("admin/pyqs/import", { method: "POST", body: JSON.stringify({
-        ...metadata,classLevel:competitive ? COMBINED_SENIOR_CLASS : metadata.classLevel||classLevel, jobId, paperId: paperId || undefined, version,
+        ...metadata,classLevel:competitive ? COMBINED_SENIOR_CLASS : metadata.classLevel||classLevel, jobId, paperId: retainedPaperId || undefined, version, addToQuestionBank: addToBank, bankWorkflowStatus: bankStatus,
         questions: selected.map(({ reviewId, include, ...question }) => question),
       }) });
       sessionStorage.removeItem(storageKey);
       setJobId("");
       setQuestions([]);
-      onSaved(data.imported);
+      sessionStorage.removeItem(storageKey + "-paper");
+      onSaved(data.imported, data.bankImported || 0);
     } catch (failure) {
       setError(failure.message);
     } finally {
@@ -159,10 +164,11 @@ export default function PYQPdfImport({ metadata, subjectName, paperId, onSaved, 
   function reset() {
     setQuestions([]); setJobId(""); setInfo(null); setDropped([]); setError(""); setMessage("");
     sessionStorage.removeItem(storageKey);
+    sessionStorage.removeItem(storageKey + "-paper");
   }
 
   return <section aria-label="PYQ PDF question scanner" className="space-y-4 border-t border-slate-200 pt-4 dark:border-slate-700">
-    <p className="text-sm text-slate-500">Scan a PDF up to 30 MB. Class 11 and 12 Physics, Chemistry, Mathematics and Biology are supported.</p>
+    <p className="text-sm text-slate-500">Upload and scan a PDF up to 10 MB. The whole PDF is kept with this paper for download. Class 11 and 12 Physics, Chemistry, Mathematics and Biology are supported.</p>
     <fieldset disabled={busy} className="space-y-3">
       <label className="grid gap-1 text-sm font-semibold">PYQ PDF file<input type="file" accept=".pdf,application/pdf" className={field} onChange={event => setFile(event.target.files[0] || null)} /></label>
       <label className="grid gap-1 text-sm font-semibold">Class hint<select className={field} value={classLevel} onChange={event => setClassLevel(event.target.value)}>
@@ -173,7 +179,7 @@ export default function PYQPdfImport({ metadata, subjectName, paperId, onSaved, 
           <label className="grid gap-1 text-sm" key={key}>{label}<input className={field} inputMode="numeric" value={range[key]} placeholder="Optional" onChange={event => setRange({ ...range, [key]: event.target.value })} /></label>
         ))}
       </div>
-      <button type="button" className={button} disabled={!file} onClick={scan}>Scan PDF for questions</button>
+      <button type="button" className={button} disabled={!file && !hasRetainedFile} onClick={scan}>{hasRetainedFile && !file ? "Scan saved PDF for questions" : "Upload PDF and scan questions"}</button>
     </fieldset>
     {message && <p role="status" className="text-sm">{message}</p>}
     {info && <p className="text-sm">Scanned {info.scannedPages ?? info.renderedPages} of {info.totalPages} pages.{info.truncated && " The scan reached its page limit. Scan the remaining range separately."}{info.failedPages?.length > 0 && ` Failed pages · ${info.failedPages.join(", ")}`}</p>}
@@ -184,18 +190,21 @@ export default function PYQPdfImport({ metadata, subjectName, paperId, onSaved, 
     {questions.length > 0 && <>
       <h3 className="font-bold">Review {questions.length} extracted questions</h3>
       <p className="text-sm">Check the wording, diagrams and answers against the original paper before saving.</p>
+      {canAddToBank && <label className="flex items-center gap-2 text-sm font-semibold"><input type="checkbox" checked={addToBank} onChange={event => setAddToBank(event.target.checked)} />Also add selected questions to Question Bank</label>}
+      {addToBank && <label className="grid gap-1 text-sm">Question Bank status<select className={field} value={bankStatus} onChange={event => setBankStatus(event.target.value)}><option value="draft">Drafts — review and publish in Question Studio</option><option value="published">Published — available for practice</option></select></label>}
       <fieldset disabled={busy} className="max-h-[46rem] space-y-4 overflow-y-auto pr-1">
         {questions.map((question, index) => <article key={question.reviewId} className="space-y-3 rounded-xl border border-slate-200 p-3 dark:border-slate-700">
           <label className="flex items-center gap-2 text-sm font-semibold"><input type="checkbox" checked={question.include} onChange={event => edit(index, "include", event.target.checked)} />Include question {index + 1}</label>
           <PYQQuestionBody number={index + 1} question={question} />
-          {fullPaper && <div className="grid grid-cols-2 gap-2">
-            <label className="grid gap-1 text-sm">Question subject<select required className={field} value={question.subject || ''} onChange={event => edit(index, 'subject', event.target.value)}>
-              <option value="">Choose subject</option>{questionSubjects.map(subject => <option key={subject}>{subject}</option>)}
+          {(fullPaper || addToBank) && <div className="grid grid-cols-2 gap-2">
+            <label className="grid gap-1 text-sm">Question subject<select disabled={!fullPaper} required className={field} value={fullPaper ? question.subject || '' : subjectName === 'Mathematics' ? 'Maths' : subjectName} onChange={event => edit(index, 'subject', event.target.value)}>
+              <option value="">Choose subject</option>{(competitive ? questionSubjects : ['Physics', 'Chemistry', 'Maths', 'Biology']).map(subject => <option key={subject}>{subject}</option>)}
             </select></label>
             <label className="grid gap-1 text-sm">Question class<select className={field} value={question.classLevel || ''} onChange={event => edit(index, 'classLevel', event.target.value)}>
-              <option value="">Class 11 &amp; 12 / auto</option><option>Class 11</option><option>Class 12</option>
+              <option value="">Choose class</option>{(competitive ? ["Class 11", "Class 12"] : ["Class 6", "Class 7", "Class 8", "Class 9", "Class 10", "Class 11", "Class 12"]).map(level => <option key={level}>{level}</option>)}
             </select></label>
           </div>}
+          {addToBank && <label className="grid gap-1 text-sm">Chapter<input className={field} value={question.chapter || ""} onChange={event => edit(index, "chapter", event.target.value)} /></label>}
           {(question.visualWarning || question.visualReviewReason) && <p className="text-sm text-amber-700">{question.visualWarning || question.visualReviewReason}</p>}
           <label className="grid gap-1 text-sm">Question text<textarea className={field} rows={3} value={question.question} onChange={event => edit(index, "question", event.target.value)} /></label>
           <div className="grid grid-cols-2 gap-2">
@@ -220,8 +229,8 @@ export default function PYQPdfImport({ metadata, subjectName, paperId, onSaved, 
           {question.questionImages?.length > 0 && <button type="button" className={button} onClick={() => { edit(index, "questionImage", null); edit(index, "questionImages", []); }}>Remove diagram</button>}
         </article>)}
       </fieldset>
-      <button type="button" className="rounded-xl bg-indigo-700 px-4 py-2 font-semibold text-white disabled:opacity-50" disabled={busy || (paperId && version === null)} onClick={save}>
-        {saving ? "Saving…" : `Save ${questions.filter(question => question.include).length} questions to PYQs`}
+      <button type="button" className="rounded-xl bg-indigo-700 px-4 py-2 font-semibold text-white disabled:opacity-50" disabled={busy || (retainedPaperId && version === null)} onClick={save}>
+        {saving ? "Saving…" : `Save ${questions.filter(question => question.include).length} questions to paper${addToBank ? " and Question Bank" : ""}`}
       </button>
     </>}
     {jobId && !busy && <button type="button" className={button} onClick={reset}>Clear scan review</button>}

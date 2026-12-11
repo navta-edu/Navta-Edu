@@ -2479,6 +2479,7 @@ exports.importQuestionsWithAI = async (req, res) => {
       fileName: req.file.originalname || "",
       fileType,
       createdBy: adminUserId || undefined,
+      ...(req.pyqPaper ? { paper: req.pyqPaper._id } : {}),
       progress: {
         stage: "queued",
         message: "Upload received. NAVTA AI analysis is starting.",
@@ -2497,6 +2498,7 @@ exports.importQuestionsWithAI = async (req, res) => {
       jobId,
       status: "queued",
       message: "NAVTA AI analysis started.",
+      ...(req.pyqPaper ? { paperId: String(req.pyqPaper._id), version: req.pyqPaper.__v || 0 } : {}),
     });
 
     const uploadedFile = req.file;

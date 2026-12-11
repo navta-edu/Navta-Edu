@@ -6,7 +6,7 @@ export const MODULES = [
 export const can = (user, permission) => !!user?.isMainAdmin || user?.role === 'admin' && !!user.permissions?.includes(permission);
 export function canUseAdminTool(user, tool) {
   if (user?.isMainAdmin) return true;
-  if (['stats', 'settings'].includes(tool.id)) return true;
+  if (['stats', 'settings', 'teamChat'].includes(tool.id)) return true;
   if(tool.id==='institutions')return !!user.assignedInstitutions?.length||!!user.permissions?.length;
   if(tool.id==='learning')return ['attendance.manage','timetable.manage','assignments.manage','reports.view'].some(p=>can(user,p));
   if(tool.id==='quality')return can(user,'questions.manage');

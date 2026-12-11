@@ -47,6 +47,7 @@ const PYQSchema = new mongoose.Schema({
       subject: { type: String, default: '' },
       classLevel: { type: String, default: '' },
       chapter: { type: String, default: '' },
+      difficulty: { type: String, enum: ['Easy', 'Medium', 'Hard'], default: 'Medium' },
       responseFormat:String,caseParts:{type:[mongoose.Schema.Types.Mixed],default:undefined},matchColumns:mongoose.Schema.Types.Mixed,answerMode:{type:String,default:'single'},
       question: { type: String, required: true, trim: true },
       questionType: { type: String, enum: ['mcq', 'short', 'long'], required: true },

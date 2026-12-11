@@ -9,10 +9,11 @@ import Card from '../components/Card';
 import Button from '../components/Button';
 import { useAuth } from '../context/AuthContext';
 import PYQQuestions from '../components/PYQQuestions';
+import PYQDownload from '../components/PYQDownload';
+import { schoolPaperClass, paperMatchesSchoolClass, paperMatchesSubject, paperYears, pyqLoadError, startPYQLoad } from '../utils/pyqBrowsing';
 
 import {
   FileText,
-  Download,
   Calendar,
   Tag,
   PlusCircle,
@@ -451,6 +452,13 @@ const sessionDisplayName = (
 // MAIN COMPONENT
 // ======================================================
 
+function PYQLoadError({ message, onRetry }) {
+  return <div role="alert" className="rounded-xl border border-red-200 bg-red-50 p-4 text-red-800 dark:border-red-900 dark:bg-red-950/30 dark:text-red-200">
+    <p className="font-semibold">{message}</p>
+    <Button type="button" variant="secondary" className="mt-3" onClick={onRetry}>Try again</Button>
+  </div>;
+}
+
 export default function PYQPage() {
 
   const { user } =
@@ -530,6 +538,12 @@ export default function PYQPage() {
     setSelectedYear
   ] = useState('all');
 
+  const [subjectsError, setSubjectsError] = useState('');
+  const [papersError, setPapersError] = useState('');
+  const [subjectsRetry, setSubjectsRetry] = useState(0);
+  const [papersRetry, setPapersRetry] = useState(0);
+
+  const [paperKindFilter, setPaperKindFilter] = useState('all');
   const [competitivePaperType, setCompetitivePaperType] = useState('all');
   const [competitiveSubject, setCompetitiveSubject] = useState('');
 
@@ -557,259 +571,57 @@ export default function PYQPage() {
 
 
   // ====================================================
-  // LOAD SUBJECTS
+  // LOAD SUBJECTS AND PAPERS
   // ====================================================
 
   useEffect(() => {
-
-    contentAPI
-      .getSubjects()
-
-      .then((res) => {
-
-        setSubjects(
-          res.data || []
-        );
-
-        setLoading(
-          false
-        );
-
-      })
-
-      .catch((error) => {
-
-        console.error(
-          'Error loading subjects:',
-          error
-        );
-
-        setLoading(
-          false
-        );
-
-      });
-
-  }, []);
-
-
-  // ====================================================
-  // FIND SUBJECT ID
-  // ====================================================
-
-  const findSubjectId = (
-    subjectName
-  ) => {
-
-    if (!subjectName) {
-
-      return '';
-
-    }
-
-
-    const found =
-      subjects.find(
-        (subject) =>
-          normalize(
-            subject.name
-          ) ===
-          normalize(
-            subjectName
-          )
-      );
-
-
-    return (
-      found?._id ||
-      ''
-    );
-
-  };
-
-
-  // ====================================================
-  // LOAD SUBJECT PYQS
-  // ====================================================
-
-  const loadSubjectPYQs =
-    async (
-      subjectName
-    ) => {
-
-      const subjectId =
-        findSubjectId(
-          subjectName
-        );
-
-
-      if (!subjectId) {
-
-        setAllPYQs([]);
-
-        return;
-
-      }
-
-
-      try {
-
-        setPapersLoading(
-          true
-        );
-
-
-        const res =
-          await contentAPI
-            .getPYQs(
-              subjectId,
-              { exam: 'Boards', classLevel: `Class ${schoolClass}` }
-            );
-
-
-        setAllPYQs(
-          res.data || []
-        );
-
-
-      } catch (error) {
-
-        console.error(
-          'Error loading PYQs:',
-          error
-        );
-
-        setAllPYQs([]);
-
-      } finally {
-
-        setPapersLoading(
-          false
-        );
-
-      }
-
-    };
-
-
-  // ====================================================
-  // LOAD COMPETITIVE PYQS
-  // ====================================================
-
-  const loadCompetitivePYQs = async (examName) => {
-    try {
-      setPapersLoading(true);
-      setAllPYQs([]);
-      const response = await contentAPI.getPYQs(null, { exam: examName });
-      setAllPYQs(response.data || []);
-    } catch (error) {
-      console.error('Error loading competitive PYQs:', error);
-      setAllPYQs([]);
-    } finally {
-      setPapersLoading(false);
-    }
-  };
-
-
-  // ====================================================
-  // SCHOOL SUBJECT CHANGE
-  // ====================================================
+    setLoading(true);
+    setSubjectsError('');
+    const request = startPYQLoad(() => contentAPI.getSubjects(), {
+      onData: setSubjects,
+      onError: error => setSubjectsError(pyqLoadError(error)),
+      onFinish: () => setLoading(false),
+    });
+    return request.cancel;
+  }, [subjectsRetry]);
 
   useEffect(() => {
-
-    if (
-      section === 'school' &&
-      schoolSubject
-    ) {
-
-      loadSubjectPYQs(
-        schoolSubject
-      );
-
-    }
-
-  }, [
-    schoolSubject,
-    schoolClass,
-    section,
-    subjects
-  ]);
-
-
-  // ====================================================
-  // JEE / NEET CHANGE
-  // ====================================================
-
-  useEffect(() => {
-
+    setPaperKindFilter('all');
     setCompetitivePaperType('all');
     setCompetitiveSubject('');
+    setCompetitiveExam(section === 'jee' ? 'JEE' : section === 'neet' ? 'NEET' : '');
+    setSelectedYear('all');
+    setJeeSession('all');
+    setJeeDate('all');
+    setJeeShift('all');
+  }, [section]);
 
-    if (
-      section === 'jee'
-    ) {
-
-      setCompetitiveExam(
-        'JEE'
-      );
-
-      setSelectedYear(
-        'all'
-      );
-
-      setJeeSession(
-        'all'
-      );
-
-      setJeeDate(
-        'all'
-      );
-
-      setJeeShift(
-        'all'
-      );
-
-      loadCompetitivePYQs(
-        'JEE'
-      );
-
+  useEffect(() => {
+    const entrance = section === 'jee' || section === 'neet';
+    const school = section === 'school' && schoolClass && schoolSubject;
+    setPapersError('');
+    setAllPYQs([]);
+    if (!entrance && !school) {
+      setPapersLoading(false);
+      return;
     }
-
-
-    if (
-      section === 'neet'
-    ) {
-
-      setCompetitiveExam(
-        'NEET'
-      );
-
-      setSelectedYear(
-        'all'
-      );
-
-      setJeeSession(
-        'all'
-      );
-
-      setJeeDate(
-        'all'
-      );
-
-      setJeeShift(
-        'all'
-      );
-
-      loadCompetitivePYQs(
-        'NEET'
-      );
-
+    const subject = school ? subjects.find(item => normalize(item.name) === normalize(schoolSubject)) : null;
+    const subjectId = subject?._id || subject?.id;
+    if (school && !subjectId) {
+      setPapersError('This subject could not be loaded. Please try again.');
+      setPapersLoading(false);
+      return;
     }
-
-  }, [
-    section,
-    subjects
-  ]);
+    const params = entrance ? { exam: section === 'jee' ? 'JEE' : 'NEET' }
+      : { exam: 'Boards', classLevel: schoolPaperClass(schoolClass) };
+    setPapersLoading(true);
+    const request = startPYQLoad(() => contentAPI.getPYQs(subjectId || null, params), {
+      onData: setAllPYQs,
+      onError: error => setPapersError(pyqLoadError(error)),
+      onFinish: () => setPapersLoading(false),
+    });
+    return request.cancel;
+  }, [section, schoolSubject, schoolClass, subjects, papersRetry]);
 
 
   // ====================================================
@@ -823,7 +635,7 @@ export default function PYQPage() {
         section === 'jee'
       ) {
 
-        return JEE_YEARS;
+        return paperYears(JEE_YEARS, allPYQs);
 
       }
 
@@ -832,7 +644,7 @@ export default function PYQPage() {
         section === 'neet'
       ) {
 
-        return NEET_YEARS;
+        return paperYears(NEET_YEARS, allPYQs);
 
       }
 
@@ -840,7 +652,8 @@ export default function PYQPage() {
       return [];
 
     }, [
-      section
+      section,
+      allPYQs
     ]);
 
 
@@ -1106,64 +919,20 @@ export default function PYQPage() {
         ...allPYQs
       ];
 
+      if (paperKindFilter !== 'all') papers = papers.filter(paper => paper.paperKind === paperKindFilter);
+
       if (section === 'jee' || section === 'neet') {
         if (competitivePaperType !== 'all') papers = papers.filter((paper) => (paper.paperScope || 'subject') === competitivePaperType);
-        if (competitiveSubject) papers = papers.filter((paper) => String(paper.subject?._id || paper.subject || '') === competitiveSubject);
+        if (competitiveSubject) papers = papers.filter((paper) => paperMatchesSubject(paper, competitiveSubject, subjects));
       }
 
 
       // -----------------------------------------------
       // SCHOOL CLASS
-      // -----------------------------------------------
+      // ====================================================
 
-      if (
-        section === 'school' &&
-        schoolClass
-      ) {
-
-        papers =
-          papers.filter(
-            (paper) => {
-
-              const classValue =
-                paper.classLevel ||
-                paper.class ||
-                paper.className ||
-                paper.chapter?.classLevel ||
-                paper.grade ||
-                '';
-
-
-              const normalizedClass =
-                normalize(
-                  classValue
-                ).replace(
-                  /\s+/g,
-                  ''
-                );
-
-
-              const selectedClass =
-                normalize(
-                  schoolClass
-                ).replace(
-                  /\s+/g,
-                  ''
-                );
-
-
-              return (
-                normalizedClass ===
-                  selectedClass ||
-
-                normalizedClass.includes(
-                  selectedClass
-                )
-              );
-
-            }
-          );
-
+      if (section === 'school' && schoolClass) {
+        papers = papers.filter(paper => paperMatchesSchoolClass(paper, schoolClass));
       }
 
 
@@ -1321,8 +1090,10 @@ export default function PYQPage() {
       allPYQs,
       section,
       schoolClass,
+      paperKindFilter,
       competitivePaperType,
       competitiveSubject,
+      subjects,
       selectedYear,
       jeeSession,
       jeeDate,
@@ -1460,6 +1231,11 @@ export default function PYQPage() {
 
 
   // ====================================================
+  // PAPER CATEGORY
+  // ====================================================
+  const categoryControl = <label className="grid gap-1.5 text-xs font-semibold text-slate-500">Paper category<select className="w-full rounded-xl border border-slate-200 bg-transparent px-3 py-2.5 text-sm text-slate-800 dark:border-slate-800 dark:text-slate-100" value={paperKindFilter} onChange={event => setPaperKindFilter(event.target.value)}><option value="all">All papers</option><option value="pyq">Actual PYQs</option><option value="sample">SQP / Sample papers</option><option value="practice">Practice papers</option></select></label>;
+
+  // ====================================================
   // LOADING
   // ====================================================
 
@@ -1498,6 +1274,10 @@ export default function PYQPage() {
   // ====================================================
   // MAIN PYQ MENU
   // ====================================================
+
+  if (subjectsError) {
+    return <div className="space-y-4"><h1 className="text-2xl font-extrabold">Past Year Papers (PYQs)</h1><PYQLoadError message={subjectsError} onRetry={() => setSubjectsRetry(value => value + 1)} /></div>;
+  }
 
   if (!section) {
 
@@ -1754,6 +1534,7 @@ export default function PYQPage() {
         >
 
           <button
+            aria-label="Go back"
             onClick={
               goBack
             }
@@ -1920,6 +1701,7 @@ export default function PYQPage() {
         >
 
           <button
+            aria-label="Go back"
             onClick={
               goBack
             }
@@ -2091,6 +1873,7 @@ export default function PYQPage() {
           >
 
             <button
+              aria-label="Go back"
               onClick={
                 goBack
               }
@@ -2656,6 +2439,10 @@ export default function PYQPage() {
         )}
 
 
+        {papersError && <PYQLoadError message={papersError} onRetry={() => setPapersRetry(value => value + 1)} />}
+
+        {categoryControl}
+
         {/* LOADING */}
 
         {papersLoading && (
@@ -2687,7 +2474,7 @@ export default function PYQPage() {
 
         {/* PAPERS */}
 
-        {!papersLoading && (
+        {!papersLoading && !papersError && (
 
           <div
             className="
@@ -2747,6 +2534,7 @@ export default function PYQPage() {
                   >
                     {paper.title}
                   </h3>
+                  <p className="mt-2 text-xs font-semibold text-slate-500">{paper.paperKind === "pyq" ? "Actual PYQ" : paper.paperKind === "sample" ? "SQP / Sample question paper" : paper.paperKind === "practice" ? "Practice paper" : "Source not yet classified"}</p>
 
 
                   <div
@@ -2949,32 +2737,8 @@ export default function PYQPage() {
                     "
                   >
 
-                    {paper.pdfUrl ? (
-
-                      <a
-                        href={
-                          paper.pdfUrl
-                        }
-
-                        target="_blank"
-
-                        rel="noreferrer"
-                      >
-
-                        <Button
-                          variant="secondary"
-                          icon={Download}
-                          className="
-                            w-full
-                            text-xs
-                            py-2
-                          "
-                        >
-                          Download Questionnaire
-                        </Button>
-
-                      </a>
-
+                    {paper.pdfUrl || paper.privateFile?.size ? (
+                      <PYQDownload paper={paper} />
                     ) : (
 
                       <Button
@@ -3101,6 +2865,7 @@ export default function PYQPage() {
         >
 
           <button
+            aria-label="Go back"
             onClick={
               goBack
             }
@@ -3190,9 +2955,11 @@ export default function PYQPage() {
       </div>
 
 
+      {categoryControl}
+
       {/* PAPERS */}
 
-      {papersLoading ? (
+      {papersError ? <PYQLoadError message={papersError} onRetry={() => setPapersRetry(value => value + 1)} /> : papersLoading ? (
 
         <div
           className="
@@ -3276,6 +3043,7 @@ export default function PYQPage() {
                 >
                   {paper.title}
                 </h3>
+                  <p className="mt-2 text-xs font-semibold text-slate-500">{paper.paperKind === "pyq" ? "Actual PYQ" : paper.paperKind === "sample" ? "SQP / Sample question paper" : paper.paperKind === "practice" ? "Practice paper" : "Source not yet classified"}</p>
 
 
                 {paper.chapter?.title && (
@@ -3369,33 +3137,9 @@ export default function PYQPage() {
                   "
                 >
 
-                  {paper.pdfUrl ? (
-
-                    <a
-                      href={
-                        paper.pdfUrl
-                      }
-
-                      target="_blank"
-
-                      rel="noreferrer"
-                    >
-
-                      <Button
-                        variant="secondary"
-                        icon={Download}
-                        className="
-                          w-full
-                          text-xs
-                          py-2
-                        "
-                      >
-                        Download Questionnaire
-                      </Button>
-
-                    </a>
-
-                  ) : (
+                  {paper.pdfUrl || paper.privateFile?.size ? (
+                      <PYQDownload paper={paper} />
+                    ) : (
 
                     <Button
                       variant="secondary"

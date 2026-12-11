@@ -233,6 +233,8 @@ app.use('/api/papers',require('./routes/paperDraftRoutes'));
 app.use('/api/guardian-admin',require('./routes/guardianRoutes').admin);
 app.use('/api/guardian',require('./routes/guardianRoutes').portal);
 app.use('/api/quality',require('./routes/qualityRoutes'));
+app.use('/api/presence', require('./routes/presenceRoutes'));
+app.use('/api/team-chat', require('./routes/teamChatRoutes'));
 app.use("/api/institutions", require("./routes/institutionRoutes"));
 app.use("/api/chapter-revision", require("./routes/chapterRevisionRoutes"));
 app.use("/api/tocho", tochoRoutes.admin);

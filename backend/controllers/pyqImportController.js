@@ -50,6 +50,7 @@ function normalizeQuestion(raw, allowedImages, metadata = {}) {
   }
   return {
     subject, classLevel, chapter: text(raw.chapter).slice(0, 180),
+    difficulty: ['Easy', 'Medium', 'Hard'].includes(raw.difficulty) ? raw.difficulty : 'Medium',
     question: text(raw.question).replace(/\[\[NAVTA_VISUAL\]\]/g, "").trim(),
     questionType: raw.questionType, options: written ? [] : options,
     correctAnswer: written ? undefined : correctAnswer,
@@ -78,11 +79,13 @@ function imageMap(questions) {
 async function saveImport(req, res) {
   try {
     const { jobId, paperId, subjectId, chapterId, title, examName, year, questions, version } = req.body || {};
+    if (req.body?.addToQuestionBank === true && !require('../services/institutionAccess').hasPermission(req.user, 'questions.manage')) throw error('Question Bank access is required to copy these questions.', 403);
     if (!isId(jobId) || !Array.isArray(questions) || !questions.length || questions.length > 200) {
       throw error("Choose a completed scan and between 1 and 200 questions.");
     }
     const job = await Job.findById(jobId).lean();
     if (!job || String(job.createdBy) !== String(req.user._id)) throw error("PDF scan not found.", 404);
+    if (job.paper && String(job.paper) !== String(paperId || '')) throw error('This scan belongs to another paper.', 409);
     if (job.status !== "completed" || job.fileType !== "pdf") throw error("Finish the PDF scan before saving questions.");
     const existing = paperId ? await PYQ.findById(isId(paperId) ? paperId : null).select("+questions") : null;
     if (paperId && !existing) throw error("PYQ paper not found.", 404);
@@ -97,33 +100,47 @@ async function saveImport(req, res) {
       throw error("Enter a title, exam name, and valid exam year.");
     }
     const fields = await buildPYQFields({ ...req.body, subjectId: subject, chapterId: chapter, title: paperTitle, examName: exam, year: examYear,
-      ...(existing ? { paperScope: existing.paperScope || 'subject' } : {}) }, existing?.toObject() || null, { allowMissingPdf: true });
+      ...(existing ? { paperScope: existing.paperScope || 'subject', paperKind: existing.paperKind, examAuthority: existing.examAuthority, classLevel: existing.classLevel } : {}) }, existing?.toObject() || null, { allowMissingPdf: true });
     const classification = require('../services/pyqPaperBank').metadata(fields);
     await PYQ.init();
     const allowedImages = imageMap(job.result?.acceptedQuestions || []);
     const incoming = questions.map(question => normalizeQuestion(question, allowedImages, fields));
     const combined = [...(existing?.questions?.map(question => question.toObject()) || []), ...incoming];
-    if (combined.length > 200 || Buffer.byteLength(JSON.stringify(combined), "utf8") > 6 * 1024 * 1024) {
+    const contentSize = Buffer.byteLength(JSON.stringify(combined), 'utf8');
+    if (combined.length > 200 || contentSize > 6 * 1024 * 1024 || contentSize + (existing?.privateFile?.size || 0) > 14 * 1024 * 1024) {
       throw error("This paper has too much content. Save up to 200 questions in a separate paper.");
     }
-    let paper;
-    if (existing) {
+    let paper, bankImported = 0;
+    const write = async session => {
+      if (existing) {
       if (String(existing.scanJob) === jobId || existing.importJobs?.some(id => String(id) === jobId)) {
         throw error("This scan was already saved to this paper.", 409);
       }
       // The expected version makes retries and simultaneous appends conflict safely.
       const candidate = new PYQ({ ...existing.toObject(), ...classification, questions: combined, questionCount: combined.length, scanJob: jobId });
       await candidate.validate();
-      paper = await PYQ.findOneAndUpdate({ _id: existing._id, __v: existing.__v ?? { $exists: false }, archivedAt: null },
+      let updated = PYQ.findOneAndUpdate({ _id: existing._id, __v: existing.__v ?? { $exists: false }, archivedAt: null },
         { $set: { ...classification,questions: candidate.questions.toObject(), questionCount: combined.length, scanJob: jobId },
-          $addToSet: { importJobs: jobId }, $inc: { __v: 1 } }, { new: true });
+          $addToSet: { importJobs: jobId }, $inc: { __v: 1 } }, { new: true, ...(session ? { session } : {}) });
+      if (req.body.addToQuestionBank === true) updated = updated.select('+questions');
+      paper = await updated;
       if (!paper) throw error("This paper changed. Reopen it before saving.", 409);
-    } else {
-      paper = await PYQ.create({ ...fields,
-        questions: combined, questionCount: combined.length, scanJob: jobId, importJobs: [jobId], uploadedBy: req.user._id });
-    }
+      } else {
+        const payload = { ...fields, questions: combined, questionCount: combined.length, scanJob: jobId, importJobs: [jobId], uploadedBy: req.user._id };
+        paper = session ? (await PYQ.create([payload], { session }))[0] : await PYQ.create(payload);
+      }
+      if (req.body.addToQuestionBank === true) {
+        const added = paper.questions.slice(combined.length - incoming.length);
+        bankImported = await require('../services/pyqQuestionBank').copyToBank(paper, added, job, req.body.bankWorkflowStatus || 'draft', session);
+      }
+    };
+    if (req.body.addToQuestionBank === true) {
+      await require('../models/NavtaQuestion').init();
+      const session = await mongoose.startSession();
+      try { await session.withTransaction(() => write(session)); } finally { await session.endSession(); }
+    } else await write();
     await recordAdminActivity(req.user, "Imported questions", "PYQ", paper._id);
-    return res.status(201).json({ success: true, paper, imported: incoming.length });
+    return res.status(201).json({ success: true, paper, imported: incoming.length, bankImported, bankWorkflowStatus: bankImported ? req.body.bankWorkflowStatus || 'draft' : undefined });
   } catch (failure) {
     const status = failure.code === 11000 ? 409 : failure.statusCode || (failure.name === "ValidationError" ? 400 : 500);
     return res.status(status).json({ message: failure.code === 11000 ? "This scan has already been saved." :
@@ -136,7 +153,7 @@ async function getQuestions(req, res) {
     if (!isId(req.params.id)) throw error("Invalid PYQ paper ID.");
     const filter = { _id: req.params.id, ...(req.user?.role === "admin" ? {} : { archivedAt: null }) };
     const paper = await PYQ.findOne(filter).select("+questions").lean();
-    if (!paper) throw error("PYQ paper not found.", 404);
+    if (!paper || !require('./pyqFileController').readAllowed(req, paper)) throw error("PYQ paper not found.", 404);
     return res.json({ questions: paper.questions || [], version: paper.__v ?? 0, title: paper.title });
   } catch (failure) {
     return res.status(failure.statusCode || 500).json({ message: failure.statusCode ? failure.message : "Could not load PYQ questions." });

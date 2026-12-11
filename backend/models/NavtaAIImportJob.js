@@ -22,6 +22,7 @@ const navtaAIImportJobSchema = new mongoose.Schema(
       trim: true,
       default: "",
     },
+    paper: { type: mongoose.Schema.Types.ObjectId, ref: 'PYQ' },
 
     createdBy: {
       type: mongoose.Schema.Types.ObjectId,

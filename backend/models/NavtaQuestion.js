@@ -385,6 +385,12 @@ const navtaQuestionSchema = new mongoose.Schema(
 
     sourceDocument: {
       bookImport: mongoose.Schema.Types.ObjectId,
+      paperImport: { type: mongoose.Schema.Types.ObjectId, ref: 'PYQ', immutable: true },
+      paperQuestion: { type: mongoose.Schema.Types.ObjectId, immutable: true },
+      paperKind: { type: String, enum: ['unclassified', 'pyq', 'sample', 'practice'] },
+      paperTitle: String,
+      examAuthority: String,
+      year: Number,
       solutionUnit: Number,
       fileName: {
         type: String,
@@ -454,7 +460,7 @@ const navtaQuestionSchema = new mongoose.Schema(
 
       required: function () {
         return this.questionType === "mcq" && this.answerMode === "single" &&
-          !(this.workflowStatus === "draft" && this.sourceDocument?.bookImport);
+          !(this.workflowStatus === "draft" && (this.sourceDocument?.bookImport || this.sourceDocument?.paperImport));
       },
 
       default: undefined,
@@ -707,7 +713,7 @@ navtaQuestionSchema.pre(
       }
 
       if (this.answerMode === "single" && !Number.isInteger(this.correctAnswer) &&
-          !(this.workflowStatus === "draft" && this.sourceDocument?.bookImport)) {
+          !(this.workflowStatus === "draft" && (this.sourceDocument?.bookImport || this.sourceDocument?.paperImport))) {
         return next(new Error("MCQ questions require a correct answer."));
       }
     }
@@ -784,6 +790,9 @@ navtaQuestionSchema.index({
 
 navtaQuestionSchema.index({ workflowStatus: 1, createdAt: -1 });
 navtaQuestionSchema.index({ "sourceDocument.bookImport": 1 }, { sparse: true });
+navtaQuestionSchema.index({ institution: 1, 'sourceDocument.paperImport': 1, 'sourceDocument.paperQuestion': 1 }, {
+  unique: true, partialFilterExpression: { 'sourceDocument.paperImport': { $type: 'objectId' }, 'sourceDocument.paperQuestion': { $type: 'objectId' } },
+});
 navtaQuestionSchema.index({ imageContentHash: 1 }, { sparse: true });
 
 // =====================================================
