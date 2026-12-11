@@ -6,6 +6,8 @@ import Button from './Button';
 import Card from './Card';
 import PYQPdfImport from './PYQPdfImport';
 import PYQQuestions from './PYQQuestions';
+import PYQDownload from './PYQDownload';
+import { uploadPaperPdf } from '../utils/pyqFiles';
 import { COMBINED_SENIOR_CLASS } from '../utils/preparationScope';
 
 const fieldClass = 'w-full rounded-xl border border-slate-200 px-3 py-2 text-sm text-slate-800 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100';
@@ -34,6 +36,9 @@ export default function AdminCatalog({ kind, subjects = [] }) {
   const [message, setMessage] = useState('');
   const [busy, setBusy] = useState(false);
   const [scanMode, setScanMode] = useState(false);
+  const [fileMode, setFileMode] = useState(true);
+  const [pdfFile, setPdfFile] = useState(null);
+  const [savedFile, setSavedFile] = useState(null);
   const subjectId = isPaper ? form.subjectId : '';
   const isFullPaper = isPaper && form.paperScope === 'full';
 
@@ -88,6 +93,8 @@ export default function AdminCatalog({ kind, subjects = [] }) {
     setForm(emptyForm);
     setEditingId('');
     setError('');
+    setPdfFile(null);
+    setSavedFile(null);
   };
 
   const edit = (item) => {
@@ -95,6 +102,10 @@ export default function AdminCatalog({ kind, subjects = [] }) {
     setMessage('');
     setError('');
     if (isPaper) {
+      setSavedFile(item.privateFile || null);
+      setPdfFile(null);
+      setFileMode(Boolean(item.privateFile?.size));
+      setScanMode(false);
       setForm({
         subjectId: item.subject?._id || '',
         chapterId: item.chapter?._id || '',
@@ -126,7 +137,11 @@ export default function AdminCatalog({ kind, subjects = [] }) {
     setError('');
     setMessage('');
     try {
-      if (editingId) {
+      if (isPaper && !editingId && fileMode) {
+        if (!pdfFile || !/\.pdf$/i.test(pdfFile.name) || pdfFile.size > 10 * 1024 * 1024) throw new Error('Choose one PDF up to 10 MB.');
+        await uploadPaperPdf(pdfFile, form);
+        setStatus('all'); setPage(1);
+      } else if (editingId) {
         const update = isPaper ? adminAPI.updatePYQ : adminAPI.updateReward;
         await update(editingId, form);
       } else {
@@ -139,7 +154,7 @@ export default function AdminCatalog({ kind, subjects = [] }) {
       setMessage(editingId ? 'Changes saved.' : isPaper ? 'Paper added.' : 'Reward added.');
       refresh();
     } catch (failure) {
-      setError(failure.response?.data?.message || 'Unable to save the item.');
+      setError(failure.response?.data?.message || failure.message || 'Unable to save the item.');
     } finally {
       setBusy(false);
     }
@@ -168,18 +183,19 @@ export default function AdminCatalog({ kind, subjects = [] }) {
   return (
     <div className="grid gap-6 xl:grid-cols-2">
       <Card title={editingId ? (isPaper ? 'Edit PYQ' : 'Edit reward') : (isPaper ? 'Upload PYQ Paper' : 'Create reward')}>
-        {isPaper && <div className="mb-4 flex gap-2" role="group" aria-label="PYQ upload method">
-          <button type="button" disabled={busy} aria-pressed={!scanMode} className="rounded-lg border px-3 py-2 text-sm font-semibold disabled:opacity-50" onClick={() => setScanMode(false)}>PDF link</button>
-          <button type="button" disabled={busy} aria-pressed={scanMode} className="rounded-lg border px-3 py-2 text-sm font-semibold disabled:opacity-50" onClick={() => setScanMode(true)}>Scan PDF questions</button>
+        {isPaper && <div className="mb-4 flex flex-wrap gap-2" role="group" aria-label="PYQ upload method">
+          <button type="button" disabled={busy} aria-pressed={fileMode && !scanMode} className="rounded-lg border px-3 py-2 text-sm font-semibold disabled:opacity-50" onClick={() => { setScanMode(false); setFileMode(true); }}>PDF file</button>
+          <button type="button" disabled={busy} aria-pressed={!scanMode && !fileMode} className="rounded-lg border px-3 py-2 text-sm font-semibold disabled:opacity-50" onClick={() => { setScanMode(false); setFileMode(false); }}>PDF link</button>
+          <button type="button" disabled={busy} aria-pressed={scanMode} className="rounded-lg border px-3 py-2 text-sm font-semibold disabled:opacity-50" onClick={() => { setScanMode(true); setFileMode(false); }}>Scan PDF questions</button>
         </div>}
-        <form onSubmit={save} className="grid gap-4">
+        <form onSubmit={save} className="grid gap-4" data-unsaved={!!form.title || !!pdfFile || busy}>
           <label className={labelClass}>
             Title
             <input required className={fieldClass} value={form.title} onChange={(event) => updateField('title', event.target.value)} />
           </label>
           {isPaper ? (
             <>
-              <PYQSourceFields value={form} onChange={updateField}/>
+              <PYQSourceFields value={form} onChange={updateField} requiredClass />
               <label className={labelClass}>
                 Subject
                 <select required={!isFullPaper} disabled={isFullPaper} className={fieldClass} value={subjectId} onChange={(event) => updateField('subjectId', event.target.value)}>
@@ -215,7 +231,9 @@ export default function AdminCatalog({ kind, subjects = [] }) {
                   <input required className={fieldClass} value={form.examName} onChange={(event) => updateField('examName', event.target.value)} />
                 </label>
               </div>
-              {!scanMode && <label className={labelClass}>
+              {!scanMode && fileMode && !editingId && <label className={labelClass}>PDF file from your device<input required type="file" accept=".pdf,application/pdf" className={fieldClass} onChange={event => setPdfFile(event.target.files[0] || null)} /><span className="text-xs font-normal">Up to 10 MB. The whole PDF is kept for student download.</span></label>}
+              {!scanMode && editingId && savedFile?.size && <p className="text-sm">Saved PDF: {savedFile.name}. Use Scan PDF questions to extract and review its questions.</p>}
+              {!scanMode && !fileMode && <label className={labelClass}>
                 PDF URL
                 <input required={!editingId} type="url" className={fieldClass} value={form.pdfUrl} onChange={(event) => updateField('pdfUrl', event.target.value)} />
               </label>}
@@ -251,13 +269,14 @@ export default function AdminCatalog({ kind, subjects = [] }) {
           )}
           <div className="flex flex-wrap gap-2">
             {!scanMode && <Button type="submit" disabled={busy || (isPaper && !isFullPaper && (!subjectId || chaptersLoading))}>
-              {editingId ? 'Save changes' : isPaper ? 'Add paper' : 'Create reward'}
+              {editingId ? 'Save changes' : isPaper ? fileMode ? 'Upload paper' : 'Add paper' : 'Create reward'}
             </Button>}
             {editingId && <Button variant="secondary" disabled={busy} onClick={resetForm}>Cancel edit</Button>}
           </div>
           {isPaper && scanMode && <PYQPdfImport key={editingId || 'new-paper'} metadata={form} subjectName={currentSubject?.name || ''}
-            paperId={editingId} onBusy={setBusy} onSaved={count => {
-              resetForm(); setScanMode(false); setMessage(`${count} questions saved to PYQs.`); setStatus('all'); setPage(1); refresh();
+            chapterName={chapters.find(chapter => chapter._id === form.chapterId)?.title || ''} hasSavedFile={Boolean(savedFile?.size)}
+            paperId={editingId} onBusy={setBusy} onSaved={(count, bankCount = 0) => {
+              resetForm(); setScanMode(false); setMessage(`${count} questions saved to the paper.${bankCount ? ` ${bankCount} also added to Question Bank.` : ''}`); setStatus('all'); setPage(1); refresh();
             }} />}
         </form>
       </Card>
@@ -298,6 +317,7 @@ export default function AdminCatalog({ kind, subjects = [] }) {
                     {item.archivedAt ? 'Restore' : 'Archive'}
                   </Button>
                   {isPaper && <PYQQuestions paper={item} admin />}
+                  {isPaper && <PYQDownload paper={item} />}
                 </div>
               </li>
             ))}
