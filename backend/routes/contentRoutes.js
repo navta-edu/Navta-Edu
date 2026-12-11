@@ -71,6 +71,7 @@ router.get(
   getPYQs
 );
 router.get("/pyqs", getPYQs);
+router.get("/pyqs/:id/file", protect, require("../controllers/pyqFileController").downloadPaper);
 router.get("/pyqs/:id/questions", protect, require("../controllers/pyqImportController").getQuestions);
 
 router.get(
