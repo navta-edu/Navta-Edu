@@ -16,6 +16,8 @@ import "katex/contrib/mhchem";
 import AdvancedQuestionAuthoring from "../components/AdvancedQuestionAuthoring";
 import QuestionBankEditor from "../components/QuestionBankEditor";
 import MathTextField from "../components/MathTextField";
+import { importFailure, importRecoveryMessage } from "../utils/navtaImport";
+import useImportCooldown from "../hooks/useImportCooldown";
 import QuestionAttachments, { getQuestionAttachments, questionAttachmentRequest } from "../components/QuestionAttachments";
 
 const questionStatusLabels = {
@@ -1602,6 +1604,9 @@ export default function AdminNavtaTest() {
     useState(null);
   const importFileInputRef = useRef(null);
   const importInFlightRef = useRef(false);
+  const [importJobId, setImportJobId] = useState("");
+  const [importRetryable, setImportRetryable] = useState(false);
+  const { retrySeconds, beginCooldown } = useImportCooldown();
   const [pdfImportRange, setPdfImportRange] = useState(emptyPdfImportRange);
   const [importDocumentInfo, setImportDocumentInfo] = useState(null);
   const isPdfImport = /\.pdf$/i.test(importFile?.name || "");
@@ -2756,6 +2761,8 @@ export default function AdminNavtaTest() {
       error = "Choose a file larger than 0 bytes and no larger than 30 MB.";
     }
     setImportFile(error ? null : file);
+    setImportJobId("");
+    setImportRetryable(false);
     if (error) event.target.value = "";
     setPdfImportRange(emptyPdfImportRange);
     clearImportReview();
@@ -2765,7 +2772,7 @@ export default function AdminNavtaTest() {
 
   const analyzeImportFile =
     async () => {
-      if (importInFlightRef.current) return;
+      if (importInFlightRef.current || retrySeconds > 0) return;
       if (!importFile) {
         setImportMessage(
           "Please choose a PDF, DOCX or TXT file."
@@ -2796,7 +2803,8 @@ export default function AdminNavtaTest() {
 
       importInFlightRef.current = true;
       setImportLoading(true);
-      setImportMessage("Uploading your file…");
+      setImportRetryable(false);
+      setImportMessage(importJobId ? "Reconnecting to the existing analysis…" : "Uploading your file…");
       setImportMessageType("success");
       clearImportReview();
 
@@ -2976,6 +2984,9 @@ export default function AdminNavtaTest() {
           throw lastError || new Error("Unable to connect to NAVTA AI.");
         };
 
+        let data = {};
+        let jobId = importJobId;
+        if (!jobId) {
         const response =
           await fetch(
             "/api/navta-test/import",
@@ -2987,8 +2998,6 @@ export default function AdminNavtaTest() {
             }
           );
 
-        let data = {};
-
         try {
           data =
             await response.json();
@@ -2997,11 +3006,7 @@ export default function AdminNavtaTest() {
         }
 
         if (!response.ok) {
-          throw new Error(
-            data.message ||
-              data.error ||
-              "AI analysis failed."
-          );
+          throw importFailure(data, { status: response.status });
         }
 
         // Backward compatibility:
@@ -3020,7 +3025,7 @@ export default function AdminNavtaTest() {
           return;
         }
 
-        const jobId =
+        jobId =
           String(
             data.jobId || ""
           ).trim();
@@ -3029,6 +3034,8 @@ export default function AdminNavtaTest() {
           throw new Error(
             "NAVTA AI started but no import job ID was returned."
           );
+        }
+        setImportJobId(jobId);
         }
 
         setImportMessage(
@@ -3098,11 +3105,7 @@ export default function AdminNavtaTest() {
           if (
             !jobResponse.ok
           ) {
-            throw new Error(
-              jobData.message ||
-                jobData.error ||
-                `Unable to check NAVTA AI job (${jobResponse.status}).`
-            );
+            throw importFailure(jobData, { status: jobResponse.status, terminal: [404, 410].includes(jobResponse.status) });
           }
 
           const status =
@@ -3116,6 +3119,7 @@ export default function AdminNavtaTest() {
             status ===
             "completed"
           ) {
+            setImportJobId("");
             // Support both:
             // { status, acceptedQuestions, ... }
             // and { status, result: { acceptedQuestions, ... } }
@@ -3143,12 +3147,7 @@ export default function AdminNavtaTest() {
           if (
             status === "failed"
           ) {
-            throw new Error(
-              jobData.error?.message ||
-                jobData.message ||
-                (typeof jobData.error === "string" ? jobData.error : "") ||
-                "NAVTA AI analysis failed."
-            );
+            throw importFailure(jobData, { terminal: true });
           }
 
           if (
@@ -3182,6 +3181,7 @@ export default function AdminNavtaTest() {
               jobData.droppedQuestions
             )
           ) {
+            setImportJobId("");
             applyImportResult(
               jobData
             );
@@ -3191,7 +3191,7 @@ export default function AdminNavtaTest() {
         }
 
         throw new Error(
-          "NAVTA AI analysis is taking too long. Please retry the import."
+          "Analysis is still pending. Choose Recheck analysis to reconnect to this job without uploading again."
         );
       } catch (error) {
         console.error(
@@ -3199,10 +3199,14 @@ export default function AdminNavtaTest() {
           error
         );
 
+        if (error.terminal) setImportJobId("");
+        const failure = importFailure(error);
+        setImportRetryable(failure.retryable);
+        beginCooldown(failure.retryable ? failure.retryAfter : 0);
         setImportMessage(
           error instanceof TypeError
-            ? "Could not confirm that the file was uploaded. Check your connection before trying again."
-            : error.message || "Unable to analyse the uploaded file."
+            ? "Connection interrupted. Recheck the existing analysis if it has already started."
+            : importRecoveryMessage(error, Boolean(importFile))
         );
 
         setImportMessageType(
@@ -3528,6 +3532,8 @@ export default function AdminNavtaTest() {
   const resetAIImport = () => {
     if (importInFlightRef.current) return;
     if (importFileInputRef.current) importFileInputRef.current.value = "";
+    setImportJobId("");
+    setImportRetryable(false);
     setImportFile(
       null
     );
@@ -5250,7 +5256,7 @@ export default function AdminNavtaTest() {
                       value={pdfImportRange.startPage}
                       placeholder="Beginning of PDF"
                       aria-describedby="navta-import-range-help"
-                      disabled={importBusy}
+                      disabled={importBusy || Boolean(importJobId)}
                       onChange={(event) => setPdfImportRange({ ...pdfImportRange, startPage: event.target.value })}
                     />
                   </div>
@@ -5263,7 +5269,7 @@ export default function AdminNavtaTest() {
                       value={pdfImportRange.endPage}
                       placeholder="End of PDF"
                       aria-describedby="navta-import-range-help"
-                      disabled={importBusy}
+                      disabled={importBusy || Boolean(importJobId)}
                       onChange={(event) => setPdfImportRange({ ...pdfImportRange, endPage: event.target.value })}
                     />
                   </div>
@@ -5285,7 +5291,7 @@ export default function AdminNavtaTest() {
 
                 <select
                   className="admin-navta-select"
-                  disabled={importBusy}
+                  disabled={importBusy || Boolean(importJobId)}
                   value={
                     importHints.subject
                   }
@@ -5332,7 +5338,7 @@ export default function AdminNavtaTest() {
                     )
                   }
                   disabled={
-                    importBusy || !importHints.subject
+                    importBusy || Boolean(importJobId) || !importHints.subject
                   }
                 >
                   <option value="">
@@ -5369,7 +5375,7 @@ export default function AdminNavtaTest() {
                     )
                   }
                   disabled={
-                    importBusy || !importHints.subject
+                    importBusy || Boolean(importJobId) || !importHints.subject
                   }
                 >
                   <option value="">
@@ -5406,7 +5412,7 @@ export default function AdminNavtaTest() {
                     )
                   }
                   disabled={
-                    importBusy || !importHints.subject ||
+                    importBusy || Boolean(importJobId) || !importHints.subject ||
                     !importHints.classLevel
                   }
                 >
@@ -5439,12 +5445,12 @@ export default function AdminNavtaTest() {
                 }
                 disabled={
                   importBusy ||
-                  !importFile
+                  !importFile || retrySeconds > 0
                 }
               >
-                {importLoading
+                {retrySeconds > 0 ? `Retry in ${retrySeconds}s` : importLoading
                   ? "NAVTA AI is analysing..."
-                  : "Analyse with NAVTA AI"}
+                  : importJobId ? "Recheck analysis" : importRetryable ? "Retry analysis" : "Analyse with NAVTA AI"}
               </button>
 
               <button
