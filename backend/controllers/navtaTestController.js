@@ -2622,6 +2622,9 @@ exports.importQuestionsWithAI = async (req, res) => {
                 message,
                 statusCode:
                   Number(error?.statusCode) || 500,
+                code: typeof error?.code === "string" && /^[A-Z0-9_]{1,64}$/.test(error.code) ? error.code : undefined,
+                retryable: error?.retryable === true,
+                retryAfter: Number.isFinite(Number(error?.retryAfter)) ? Math.max(0, Math.min(300, Number(error.retryAfter))) : undefined,
               },
             },
           });
