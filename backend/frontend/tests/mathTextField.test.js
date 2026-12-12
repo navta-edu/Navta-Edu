@@ -12,6 +12,7 @@ let renderStudentText;
 let MathTextField;
 let QuestionBankEditor;
 let AdvancedQuestionAuthoring;
+let PYQText;
 
 before(async () => {
   server = await createServer({
@@ -40,6 +41,7 @@ before(async () => {
   ({ default: MathTextField } = await server.ssrLoadModule("/src/components/MathTextField.jsx"));
   ({ default: QuestionBankEditor } = await server.ssrLoadModule("/src/components/QuestionBankEditor.jsx"));
   ({ default: AdvancedQuestionAuthoring } = await server.ssrLoadModule("/src/components/AdvancedQuestionAuthoring.jsx"));
+  ({ PYQText } = await server.ssrLoadModule("/src/components/PYQQuestions.jsx"));
 });
 
 after(async () => { await server?.close(); });
@@ -193,4 +195,33 @@ test("bare underline text and spacing stay readable while delimited math keeps K
     assert.doesNotMatch(visibleText(markup), /underline|quad/);
     assert.match(markup, /class="katex"/);
   }
+});
+
+test("PDF scan formula fields use a formatted preview and keep exact editable source", () => {
+  const markup = renderToStaticMarkup(React.createElement(MathTextField, {
+    value: chemistryQuestion,
+    renderText: text => React.createElement(PYQText, { text }),
+    onChange() {},
+  }));
+  assert.match(markup, /class="katex"/);
+  assertNoVisibleCodes(markup);
+  assert.equal(decodeText(markup.match(/<textarea\b[^>]*>([\s\S]*?)<\/textarea>/)[1]), chemistryQuestion);
+});
+
+test("PYQ readers hide malformed and bare OCR formatting codes without changing source", () => {
+  for (const source of [
+    String.raw`NOBr is 40\% dissociated. Find \text{Kp}.`,
+    String.raw`$\frac{1}{2$ with \text{Br} and 40\%`,
+    String.raw`Find \underline{\quad\quad\quad} after $\\text{NOBr}$`,
+  ]) {
+    const markup = renderToStaticMarkup(React.createElement(PYQText, { text: source }));
+    assertNoVisibleCodes(markup);
+    assert.doesNotMatch(visibleText(markup), /underline|quad|textNOBr|frac12|textBr/);
+  }
+});
+
+test("plain PYQ prose keeps currency, file names, line breaks and underscores", () => {
+  const source = 'A lab budget is $100.\nUse sample_A and report.csv.';
+  const markup = renderToStaticMarkup(React.createElement(PYQText, { text: source }));
+  assert.equal(decodeText(visibleText(markup)), source);
 });
