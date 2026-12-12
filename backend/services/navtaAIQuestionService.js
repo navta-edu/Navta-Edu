@@ -847,208 +847,19 @@ const parseJsonObject = (
   throw error;
 };
 
-const extractGeminiText = (
-  data
-) => {
-  const candidates =
-    safeArray(
-      data?.candidates
-    );
-
-  for (
-    const candidate of
-    candidates
-  ) {
-    const parts =
-      safeArray(
-        candidate?.content?.parts
-      );
-
-    const text =
-      parts
-        .map(
-          (part) =>
-            typeof part?.text ===
-            "string"
-              ? part.text
-              : ""
-        )
-        .filter(Boolean)
-        .join("\n")
-        .trim();
-
-    if (text) {
-      return text;
-    }
-  }
-
-  return "";
-};
-
-const extractRetryAfterSeconds = (
-  response,
-  message = ""
-) => {
-  const rawHeader = response?.headers?.get?.("retry-after");
-  const headerValue = Number(rawHeader);
-
-  if (rawHeader && Number.isFinite(headerValue) && headerValue > 0) {
-    return Math.ceil(headerValue);
-  }
-
-  const match = String(message).match(/retry\s+in\s+([\d.]+)s/i);
-
-  if (match) {
-    const seconds = Number(match[1]);
-    return Number.isFinite(seconds) && seconds > 0
-      ? Math.ceil(seconds)
-      : null;
-  }
-
-  return null;
-};
-
-const sleep = (milliseconds) =>
-  new Promise((resolve) => setTimeout(resolve, milliseconds));
-
-const isRetryableGeminiStatus = (status) =>
-  [429, 500, 502, 503, 504].includes(Number(status));
-
-const getGeminiRetryDelayMs = ({ attempt, retryAfter }) => {
-  if (Number.isFinite(Number(retryAfter)) && Number(retryAfter) > 0) {
-    return Math.min(Number(retryAfter) * 1000, 60000);
-  }
-
-  const delays = [2000, 5000, 10000, 20000];
-  return delays[Math.min(Math.max(attempt - 1, 0), delays.length - 1)];
-};
-
-// =====================================================
-// GEMINI REQUEST
-// =====================================================
-
-const callGemini = async ({
-  parts,
-  maxOutputTokens = 16384,
-}) => {
-  if (!GEMINI_API_KEY) {
-    throw new Error(
-      "GEMINI_API_KEY is not configured on the NAVTA backend."
-    );
-  }
-
-  const endpoint =
-    `${GEMINI_API_BASE}/models/` +
-    `${encodeURIComponent(GEMINI_MODEL)}:generateContent?key=` +
-    `${encodeURIComponent(GEMINI_API_KEY)}`;
-
-  const maxAttempts = 5;
-  let lastError = null;
-
-  for (let attempt = 1; attempt <= maxAttempts; attempt += 1) {
-    const controller = new AbortController();
-    const timeout = setTimeout(() => controller.abort(), NAVTA_AI_TIMEOUT_MS);
-
-    try {
-      const response = await fetch(endpoint, {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          Accept: "application/json",
-        },
-        signal: controller.signal,
-        body: JSON.stringify({
-          contents: [
-            {
-              role: "user",
-              parts,
-            },
-          ],
-          generationConfig: {
-            temperature: 0.05,
-            responseMimeType: "application/json",
-            maxOutputTokens,
-          },
-        }),
-      });
-
-      const responseText = await response.text();
-      let data = {};
-
-      try {
-        data = responseText ? JSON.parse(responseText) : {};
-      } catch {
-        const error = new Error("Gemini returned an invalid HTTP response.");
-        error.statusCode = response.status || 502;
-        throw error;
-      }
-
-      if (!response.ok) {
-        const message =
-          cleanString(data?.error?.message) ||
-          `Gemini returned HTTP ${response.status}.`;
-
-        const error = new Error(message);
-        error.statusCode = response.status;
-        error.retryAfter = extractRetryAfterSeconds(response, message);
-        throw error;
-      }
-
-      const modelText = extractGeminiText(data);
-
-      if (!modelText) {
-        const finishReason = cleanString(data?.candidates?.[0]?.finishReason);
-        const error = new Error(
-          finishReason
-            ? `Gemini returned an empty response (${finishReason}).`
-            : "Gemini returned an empty response."
-        );
-        error.statusCode = 502;
-        throw error;
-      }
-
-      return modelText;
-    } catch (error) {
-      let normalizedError = error;
-
-      if (error?.name === "AbortError") {
-        normalizedError = new Error("Gemini request timed out.");
-        normalizedError.statusCode = 504;
-      } else if (!error?.statusCode && error instanceof TypeError) {
-        normalizedError = new Error(
-          `Gemini network request failed: ${error?.message || "temporary network error"}`
-        );
-        normalizedError.statusCode = 503;
-      }
-
-      lastError = normalizedError;
-
-      const retryable = isRetryableGeminiStatus(normalizedError?.statusCode);
-
-      if (!retryable || attempt >= maxAttempts) {
-        throw normalizedError;
-      }
-
-      const delayMs = getGeminiRetryDelayMs({
-        attempt,
-        retryAfter: normalizedError?.retryAfter,
-      });
-
-      console.warn(
-        `NAVTA Gemini temporary failure on attempt ${attempt}/${maxAttempts} ` +
-        `(HTTP ${normalizedError?.statusCode || "network"}). ` +
-        `Retrying in ${Math.round(delayMs / 1000)}s. ` +
-        `${normalizedError?.message || ""}`
-      );
-
-      await sleep(delayMs);
-    } finally {
-      clearTimeout(timeout);
-    }
-  }
-
-  throw lastError || new Error("Gemini request failed.");
-};
+// One shared requester coordinates concurrent imports and returns safe, structured
+// errors that the review UI can recover from without losing the selected file.
+const { createGeminiRequester } = require("./navtaAITransport");
+const callGemini = createGeminiRequester({
+  apiKey: GEMINI_API_KEY,
+  model: GEMINI_MODEL,
+  apiBase: GEMINI_API_BASE,
+  timeoutMs: NAVTA_AI_TIMEOUT_MS,
+  totalTimeoutMs: Math.max(30000, Math.min(300000, Number(process.env.NAVTA_AI_REQUEST_BUDGET_MS) || 180000)),
+  concurrency: Math.max(1, Math.min(6, Math.floor(Number(process.env.NAVTA_AI_REQUEST_CONCURRENCY) || 2))),
+  requestsPerMinute: Math.max(1, Math.min(60, Math.floor(Number(process.env.NAVTA_AI_REQUESTS_PER_MINUTE) || 12))),
+  fallbackModels: String(process.env.GEMINI_FALLBACK_MODELS || "").split(",").map(value => value.trim()).filter(Boolean),
+});
 
 // =====================================================
 // UNIVERSAL PDF QUESTION PROMPT
@@ -3731,8 +3542,10 @@ const analyseRenderedPages =
           pageResults[index] = await analyseOnePage(page);
         } catch (error) {
           if (!isMalformedPageResponse(error)) {
-            // Stop claiming pages when Gemini or its configuration is unavailable.
-            fatalError ??= error;
+            // Stop claiming pages when the provider is unavailable. Already
+            // completed pages remain available for an explicitly partial review.
+            failedPages.push(page.pageNumber);
+            if (!fatalError || (fatalError.retryable && error.retryable !== true)) fatalError = error;
             return;
           }
           failedPages.push(page.pageNumber);
@@ -3751,7 +3564,17 @@ const analyseRenderedPages =
     await Promise.all(
       Array.from({ length: workerCount }, () => worker())
     );
-    if (fatalError) throw fatalError;
+    if (fatalError) {
+      const recoveredAnyQuestions = pageResults.some(result => Array.isArray(result) && result.length > 0);
+      if (!fatalError.retryable || !recoveredAnyQuestions) throw fatalError;
+      // Include both failed and unstarted pages so the admin never mistakes a
+      // partial scan for a complete paper. Wait for all in-flight workers above.
+      for (let index = 0; index < validPages.length; index += 1) {
+        if (!Array.isArray(pageResults[index]) && !failedPages.includes(validPages[index].pageNumber)) {
+          failedPages.push(validPages[index].pageNumber);
+        }
+      }
+    }
     if (failedPages.length === validPages.length) {
       throw new Error("NAVTA AI could not read its responses for any selected PDF page. Please try again.");
     }
