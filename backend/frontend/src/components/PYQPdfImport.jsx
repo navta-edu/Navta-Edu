@@ -1,12 +1,16 @@
 import { useEffect, useRef, useState } from "react";
 import { getAuthenticatedHeaders } from "../utils/portalTest";
-import { PYQQuestionBody } from "./PYQQuestions";
+import { PYQQuestionBody, PYQText } from "./PYQQuestions";
+import MathTextField from './MathTextField';
 import { uploadPaperPdf } from '../utils/pyqFiles';
 import { useAuth } from '../context/AuthContext';
 import { COMBINED_SENIOR_CLASS } from '../utils/preparationScope';
+import { importFailure, importRecoveryMessage } from '../utils/navtaImport';
+import useImportCooldown from '../hooks/useImportCooldown';
 
 const field = "w-full rounded-lg border border-slate-300 bg-transparent p-2 text-sm dark:border-slate-600";
 const button = "rounded-lg border border-slate-300 px-3 py-2 text-sm font-semibold disabled:opacity-50 dark:border-slate-600";
+const renderQuestionText = text => <PYQText text={text} />;
 async function request(path, options = {}) {
   const response = await fetch("/api/" + path, { ...options, headers: getAuthenticatedHeaders(
     options.body && !(options.body instanceof FormData) ? { "Content-Type": "application/json" } : {}) });
@@ -29,6 +33,8 @@ export default function PYQPdfImport({ metadata, subjectName, chapterName = "", 
   const [jobId, setJobId] = useState(() => sessionStorage.getItem(storageKey) || "");
   const [processing, setProcessing] = useState(false);
   const [scanning, setScanning] = useState(Boolean(jobId));
+  const [scanTerminal, setScanTerminal] = useState(false);
+  const { retrySeconds, beginCooldown } = useImportCooldown();
   const [saving, setSaving] = useState(false);
   const [version, setVersion] = useState(null);
   const [questions, setQuestions] = useState([]);
@@ -66,8 +72,9 @@ export default function PYQPdfImport({ metadata, subjectName, chapterName = "", 
         if (stopped) return;
         failures = 0;
         setMessage(data.message || "Scanning PDF…");
-        if (data.status === "failed") throw Object.assign(new Error(data.message), { terminal: true });
+        if (data.status === "failed") throw importFailure(data, { terminal: true });
         if (data.status === "completed") {
+          setScanTerminal(true);
           setQuestions((data.acceptedQuestions || []).map((question, index) => ({
             ...question, reviewId: index, include: true,
             chapter: question.chapter || chapterName,
@@ -85,7 +92,10 @@ export default function PYQPdfImport({ metadata, subjectName, chapterName = "", 
         if (stopped) return;
         failures++;
         if (failure.terminal || failures >= 3) {
-          setError(failure.message + (failure.terminal ? "" : " Recheck the scan to continue polling."));
+          if (failure.terminal) setScanTerminal(true);
+          const normalized = importFailure(failure);
+          beginCooldown(normalized.retryable ? normalized.retryAfter : 0);
+          setError(importRecoveryMessage(failure) + (failure.terminal ? " The saved PDF is still available." : " Recheck the scan to continue polling without starting another job."));
           setScanning(false);
           return;
         }
@@ -94,11 +104,14 @@ export default function PYQPdfImport({ metadata, subjectName, chapterName = "", 
     };
     void poll();
     return () => { stopped = true; clearTimeout(timer); };
-  }, [jobId, scanning, chapterName, metadata.classLevel, classLevel]);
+  }, [jobId, scanning, chapterName, metadata.classLevel, classLevel, beginCooldown]);
 
   async function scan() {
-    if (inFlight.current) return;
+    if (inFlight.current || retrySeconds > 0) return;
     setError("");
+    if (jobId && !scanTerminal) {
+      setError("Recheck the existing scan before starting another analysis."); return;
+    }
     if ((!file && !hasRetainedFile) || file && (!/\.pdf$/i.test(file.name) || !file.size || file.size > 10 * 1024 * 1024)) {
       setError("Choose a PDF up to 10 MB."); return;
     }
@@ -112,7 +125,7 @@ export default function PYQPdfImport({ metadata, subjectName, chapterName = "", 
         (range.startPage && range.endPage && Number(range.endPage) < Number(range.startPage))) {
       setError("Enter a valid first and last page."); return;
     }
-    inFlight.current = true; setProcessing(true); setQuestions([]); setInfo(null); setDropped([]);
+    inFlight.current = true; setProcessing(true); setQuestions([]); setInfo(null); setDropped([]); setMessage("");
     try {
       let id = retainedPaperId;
       if (file) {
@@ -123,7 +136,7 @@ export default function PYQPdfImport({ metadata, subjectName, chapterName = "", 
       }
       const data = await request("admin/pyqs/" + id + "/scan", { method: "POST", body: JSON.stringify({ ...range, classLevel }) });
       sessionStorage.setItem(storageKey, data.jobId);
-      setJobId(data.jobId); setVersion(data.version); setScanning(true);
+      setJobId(data.jobId); setVersion(data.version); setScanTerminal(false); setScanning(true);
     } catch (failure) { setError(failure.message); } finally { inFlight.current = false; setProcessing(false); }
   }
 
@@ -163,6 +176,7 @@ export default function PYQPdfImport({ metadata, subjectName, chapterName = "", 
 
   function reset() {
     setQuestions([]); setJobId(""); setInfo(null); setDropped([]); setError(""); setMessage("");
+    setScanTerminal(false);
     sessionStorage.removeItem(storageKey);
     sessionStorage.removeItem(storageKey + "-paper");
   }
@@ -179,11 +193,11 @@ export default function PYQPdfImport({ metadata, subjectName, chapterName = "", 
           <label className="grid gap-1 text-sm" key={key}>{label}<input className={field} inputMode="numeric" value={range[key]} placeholder="Optional" onChange={event => setRange({ ...range, [key]: event.target.value })} /></label>
         ))}
       </div>
-      <button type="button" className={button} disabled={!file && !hasRetainedFile} onClick={scan}>{hasRetainedFile && !file ? "Scan saved PDF for questions" : "Upload PDF and scan questions"}</button>
+      <button type="button" className={button} disabled={(!file && !hasRetainedFile) || Boolean(jobId && !scanTerminal) || retrySeconds > 0} onClick={scan}>{retrySeconds > 0 ? `Retry in ${retrySeconds}s` : hasRetainedFile && !file ? scanTerminal && !questions.length ? "Retry saved PDF scan" : "Scan saved PDF for questions" : "Upload PDF and scan questions"}</button>
     </fieldset>
     {message && <p role="status" className="text-sm">{message}</p>}
     {info && <p className="text-sm">Scanned {info.scannedPages ?? info.renderedPages} of {info.totalPages} pages.{info.truncated && " The scan reached its page limit. Scan the remaining range separately."}{info.failedPages?.length > 0 && ` Failed pages · ${info.failedPages.join(", ")}`}</p>}
-    {jobId && !busy && !questions.length && <button type="button" className={button} onClick={() => { setError(""); setScanning(true); }}>Recheck scan</button>}
+    {jobId && !busy && !questions.length && !scanTerminal && <button type="button" className={button} onClick={() => { setError(""); setScanning(true); }}>Recheck scan</button>}
     {dropped.length > 0 && <details className="text-sm"><summary>{dropped.length} questions could not be accepted</summary>
       {dropped.map((question, index) => <p key={index} className="mt-2">{question.questionNumber || index + 1}. {question.dropReason || question.reasons?.join(" ") || "Review this question in the source PDF."}</p>)}
     </details>}
@@ -206,7 +220,7 @@ export default function PYQPdfImport({ metadata, subjectName, chapterName = "", 
           </div>}
           {addToBank && <label className="grid gap-1 text-sm">Chapter<input className={field} value={question.chapter || ""} onChange={event => edit(index, "chapter", event.target.value)} /></label>}
           {(question.visualWarning || question.visualReviewReason) && <p className="text-sm text-amber-700">{question.visualWarning || question.visualReviewReason}</p>}
-          <label className="grid gap-1 text-sm">Question text<textarea className={field} rows={3} value={question.question} onChange={event => edit(index, "question", event.target.value)} /></label>
+          <label className="grid gap-1 text-sm">Question text<MathTextField renderText={renderQuestionText} className={field} rows={3} value={question.question} onChange={event => edit(index, "question", event.target.value)} /></label>
           <div className="grid grid-cols-2 gap-2">
             <label className="grid gap-1 text-sm">Question type<select className={field} value={question.questionType} onChange={event => edit(index, "questionType", event.target.value)}>
               <option value="mcq">MCQ</option><option value="short">Short answer</option><option value="long">Long answer</option>
@@ -214,7 +228,7 @@ export default function PYQPdfImport({ metadata, subjectName, chapterName = "", 
             <label className="grid gap-1 text-sm">Marks<input className={field} type="number" min="0.01" step="any" value={question.maxMarks} onChange={event => edit(index, "maxMarks", event.target.value)} /></label>
           </div>
           {question.questionType === "mcq" ? <>
-            {[0, 1, 2, 3].map(choice => <label key={choice} className="grid gap-1 text-sm">Option {"ABCD"[choice]}<textarea className={field} rows={2} value={question.options?.[choice] || ""} onChange={event => {
+            {[0, 1, 2, 3].map(choice => <label key={choice} className="grid gap-1 text-sm">Option {"ABCD"[choice]}<MathTextField renderText={renderQuestionText} className={field} rows={2} value={question.options?.[choice] || ""} onChange={event => {
               const options = [0, 1, 2, 3].map(i => i === choice ? event.target.value : question.options?.[i] || "");
               edit(index, "options", options);
             }} /></label>)}
@@ -222,10 +236,10 @@ export default function PYQPdfImport({ metadata, subjectName, chapterName = "", 
               <option value="">Not provided</option>{[0, 1, 2, 3].map(choice => <option key={choice} value={choice}>Option {"ABCD"[choice]}</option>)}
             </select></label>
           </> : <>
-            <label className="grid gap-1 text-sm">Model answer<textarea rows={3} className={field} value={question.modelAnswer || ""} onChange={event => edit(index, "modelAnswer", event.target.value)} /></label>
-            <label className="grid gap-1 text-sm">Key points (one per line)<textarea rows={3} className={field} value={question.keyPoints?.join("\n") || ""} onChange={event => edit(index, "keyPoints", event.target.value.split("\n"))} /></label>
+            <label className="grid gap-1 text-sm">Model answer<MathTextField renderText={renderQuestionText} rows={3} className={field} value={question.modelAnswer || ""} onChange={event => edit(index, "modelAnswer", event.target.value)} /></label>
+            <label className="grid gap-1 text-sm">Key points (one per line)<MathTextField renderText={renderQuestionText} rows={3} className={field} value={question.keyPoints?.join("\n") || ""} onChange={event => edit(index, "keyPoints", event.target.value.split("\n"))} /></label>
           </>}
-          <label className="grid gap-1 text-sm">Explanation<textarea rows={3} className={field} value={question.explanation || ""} onChange={event => edit(index, "explanation", event.target.value)} /></label>
+          <label className="grid gap-1 text-sm">Explanation<MathTextField renderText={renderQuestionText} rows={3} className={field} value={question.explanation || ""} onChange={event => edit(index, "explanation", event.target.value)} /></label>
           {question.questionImages?.length > 0 && <button type="button" className={button} onClick={() => { edit(index, "questionImage", null); edit(index, "questionImages", []); }}>Remove diagram</button>}
         </article>)}
       </fieldset>
