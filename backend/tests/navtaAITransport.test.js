@@ -4,7 +4,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const vm = require('node:vm');
 const { createRequire } = require('node:module');
-const { createGeminiRequester, retrySeconds } = require('../services/navtaAITransport');
+const { createGeminiRequester, retrySeconds, publicQuotaMetadata } = require('../services/navtaAITransport');
 
 const success = text => ({ ok: true, status: 200, text: async () => JSON.stringify({ candidates: [{ content: { parts: [{ text }] } }] }) });
 const failure = (status, data = {}, header) => ({ ok: false, status, headers: { get: () => header }, text: async () => JSON.stringify({ error: data }) });
@@ -111,7 +111,7 @@ test('daily or zero quota and configuration errors are not blindly retried', asy
   ]) {
     let calls = 0;
     const { call } = requester(async () => { calls += 1; return response; });
-    await assert.rejects(call(input), error => error.retryable === false && ['NAVTA_AI_QUOTA', 'NAVTA_AI_CONFIGURATION'].includes(error.code));
+    await assert.rejects(call(input), error => error.retryable === false && ['NAVTA_AI_QUOTA', 'NAVTA_AI_QUOTA_UNAVAILABLE', 'NAVTA_AI_CONFIGURATION'].includes(error.code));
     assert.equal(calls, 1);
   }
 });
@@ -173,7 +173,7 @@ test('exhausted minute quota stays distinct from high demand and permanent daily
       attempts += 1;
       return failure(429, { ...minuteQuota, details: [{ violations: [quota] }, minuteQuota.details[1]] });
     });
-    await assert.rejects(permanent.call(input), error => error.code === 'NAVTA_AI_QUOTA' && error.retryable === false);
+    await assert.rejects(permanent.call(input), error => error.code === (Number(quota.quotaValue) === 0 ? 'NAVTA_AI_QUOTA_UNAVAILABLE' : 'NAVTA_AI_QUOTA') && error.retryable === false);
     assert.equal(attempts, 1);
   }
 });
@@ -186,6 +186,87 @@ test('missing or blank quota values are not mistaken for a zero daily allowance'
       : success('read'));
     assert.equal(await call(input), 'read');
     assert.equal(attempts, 2);
+  }
+});
+
+test('daily quota retains bounded diagnostics and calculates Pacific reset through DST and year changes', async () => {
+  for (const [instant, expectedReset] of [
+    ['2026-12-13T20:00:00Z', '2026-12-14T08:00:00.000Z'],
+    ['2026-06-13T20:00:00Z', '2026-06-14T07:00:00.000Z'],
+    ['2026-03-08T07:30:00Z', '2026-03-08T08:00:00.000Z'],
+    ['2026-03-08T10:30:00Z', '2026-03-09T07:00:00.000Z'],
+    ['2026-11-01T07:30:00Z', '2026-11-02T08:00:00.000Z'],
+    ['2026-12-31T23:00:00Z', '2027-01-01T08:00:00.000Z'],
+  ]) {
+    let calls = 0;
+    const { call } = requester(async () => {
+      calls += 1;
+      return failure(429, { message: 'raw provider message private-project synthetic-key', details: [{
+        violations: [{ quotaId: 'GenerateRequestsPerDayPerProjectPerModel-FreeTier', quotaValue: '500',
+          quotaDimensions: { model: 'private-project/synthetic-key', location: 'private-location' } }],
+      }] });
+    }, { now: () => Date.parse(instant), model: 'gemini-3.5-flash-lite' });
+    await assert.rejects(call(input), error => {
+      assert.equal(error.code, 'NAVTA_AI_QUOTA');
+      assert.equal(error.retryable, false);
+      assert.deepEqual(error.quota, { window: 'day', resource: 'requests', limit: 500, model: 'gemini-3.5-flash-lite' });
+      assert.equal(error.dailyResetAt, expectedReset);
+      assert.match(error.message, /daily quota/);
+      assert.ok(!JSON.stringify(error).includes('private-project'));
+      assert.ok(!JSON.stringify(error).includes('synthetic-key'));
+      return true;
+    });
+    assert.equal(calls, 1);
+  }
+});
+
+test('zero allowance is distinguished from daily consumption and never guesses a daily reset', async () => {
+  for (const quotaId of ['GenerateRequestsPerDayPerProjectPerModel-FreeTier', 'GenerateRequestsPerMinutePerProjectPerModel-FreeTier', 'UnknownQuota']) {
+    const { call } = requester(async () => failure(429, { details: [
+      { violations: [{ quotaId, quotaValue: '0' }] },
+      { '@type': 'type.googleapis.com/google.rpc.RetryInfo', retryDelay: '600s' },
+    ] }));
+    await assert.rejects(call(input), error => {
+      assert.equal(error.code, 'NAVTA_AI_QUOTA_UNAVAILABLE');
+      assert.equal(error.retryable, false);
+      assert.equal(error.quota.limit, 0);
+      assert.match(error.message, /zero allowance/);
+      assert.equal(error.dailyResetAt, undefined);
+      assert.equal(error.retryAfter, undefined);
+      return true;
+    });
+  }
+});
+
+test('minute request and token errors keep the correct quota resource and supplied positive limit', async () => {
+  for (const [quotaId, resource, limit] of [
+    ['GenerateRequestsPerMinutePerProjectPerModel-FreeTier', 'requests', 15],
+    ['GenerateContentInputTokensPerModelPerMinute-FreeTier', 'tokens', 250000],
+  ]) {
+    const { call } = requester(async () => failure(429, { details: [{ violations: [{ quotaId, quotaValue: String(limit) }] }] }));
+    await assert.rejects(call(input), error => {
+      assert.equal(error.code, 'NAVTA_AI_RATE_LIMIT');
+      assert.deepEqual(error.quota, { window: 'minute', resource, limit, model: 'configured-primary' });
+      assert.equal(error.dailyResetAt, undefined);
+      return true;
+    });
+  }
+});
+
+test('public quota metadata admits only bounded enums, numeric limits, configured model identifiers and daily reset dates', () => {
+  const good = { code: 'NAVTA_AI_QUOTA', quota: { window: 'day', resource: 'requests', limit: 500, model: 'gemini-3.5-flash-lite',
+    quotaMetric: 'private-metric', apiKey: 'private-key' }, dailyResetAt: '2026-12-14T08:00:00Z', providerResponse: { private: true } };
+  assert.deepEqual(publicQuotaMetadata(good), { quota: { window: 'day', resource: 'requests', limit: 500, model: 'gemini-3.5-flash-lite' }, dailyResetAt: '2026-12-14T08:00:00.000Z' });
+  assert.deepEqual(publicQuotaMetadata({ ...good, code: 'UNKNOWN' }), {});
+  assert.deepEqual(publicQuotaMetadata({ ...good, code: 'NAVTA_AI_QUOTA_UNAVAILABLE', quota: { window: 'day', resource: 'tokens', limit: 0 } }), { quota: { window: 'day', resource: 'tokens', limit: 0 } });
+  assert.deepEqual(publicQuotaMetadata({ ...good, quota: { window: 'secret', resource: {}, limit: -1, model: 'private/project' }, dailyResetAt: 'private' }), { quota: { window: 'unknown', resource: 'unknown' } });
+  for (const limit of [NaN, Infinity, 1e10, '500', 1.5]) assert.equal(publicQuotaMetadata({ ...good, quota: { ...good.quota, limit } }).quota.limit, undefined);
+});
+
+test('missing or malformed quota metadata remains a retryable unknown limit rather than false daily exhaustion', async () => {
+  for (const details of [undefined, {}, [{ violations: [null, { quotaValue: '' }] }]]) {
+    const { call } = requester(async () => failure(429, { details }));
+    await assert.rejects(call(input), error => error.code === 'NAVTA_AI_RATE_LIMIT' && error.quota.window === 'unknown' && error.dailyResetAt === undefined);
   }
 });
 
