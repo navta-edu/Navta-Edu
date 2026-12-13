@@ -16,7 +16,7 @@ import "katex/contrib/mhchem";
 import AdvancedQuestionAuthoring from "../components/AdvancedQuestionAuthoring";
 import QuestionBankEditor from "../components/QuestionBankEditor";
 import MathTextField from "../components/MathTextField";
-import { importFailure, importRecoveryMessage } from "../utils/navtaImport";
+import { firstMissingImportRange, importFailure, importRecoveryMessage, partialImportNotice } from "../utils/navtaImport";
 import useImportCooldown from "../hooks/useImportCooldown";
 import QuestionAttachments, { getQuestionAttachments, questionAttachmentRequest } from "../components/QuestionAttachments";
 
@@ -1604,6 +1604,7 @@ export default function AdminNavtaTest() {
     useState(null);
   const importFileInputRef = useRef(null);
   const importInFlightRef = useRef(false);
+  const importReplacementApprovalRef = useRef(null);
   const [importJobId, setImportJobId] = useState("");
   const [importRetryable, setImportRetryable] = useState(false);
   const { retrySeconds, beginCooldown } = useImportCooldown();
@@ -2742,6 +2743,7 @@ export default function AdminNavtaTest() {
   // ===================================================
 
   const clearImportReview = () => {
+    importReplacementApprovalRef.current = null;
     setAcceptedQuestions([]);
     setDroppedQuestions([]);
     setImportSummary({ detected: 0, accepted: 0, dropped: 0 });
@@ -2760,14 +2762,27 @@ export default function AdminNavtaTest() {
     } else if (file.size === 0 || file.size > maxImportFileBytes) {
       error = "Choose a file larger than 0 bytes and no larger than 30 MB.";
     }
-    setImportFile(error ? null : file);
+    if (error) {
+      event.target.value = "";
+      setImportMessage(error + " Your current file and review have been kept.");
+      setImportMessageType("error");
+      return;
+    }
+    if ((acceptedQuestions.length || droppedQuestions.length) && !window.confirm("Replace the selected file and clear its question review? Save or review these questions first. Questions from different files are not combined automatically.")) {
+      event.target.value = "";
+      return;
+    }
+    if (importJobId && !window.confirm("An analysis may still be running. Switch to a different file and stop checking that analysis?")) {
+      event.target.value = "";
+      return;
+    }
+    setImportFile(file);
     setImportJobId("");
     setImportRetryable(false);
-    if (error) event.target.value = "";
     setPdfImportRange(emptyPdfImportRange);
     clearImportReview();
-    setImportMessage(error);
-    setImportMessageType(error ? "error" : "");
+    setImportMessage("");
+    setImportMessageType("");
   };
 
   const analyzeImportFile =
@@ -2801,12 +2816,19 @@ export default function AdminNavtaTest() {
         }
       }
 
+      if (acceptedQuestions.length || droppedQuestions.length) {
+        const sourceKey = JSON.stringify([pdfImportRange, importHints]);
+        const approved = importReplacementApprovalRef.current;
+        const sameApproval = approved?.file === importFile && approved?.sourceKey === sourceKey &&
+          approved?.accepted === acceptedQuestions && approved?.dropped === droppedQuestions;
+        if (!sameApproval && !window.confirm("Save or review the current questions first. If this analysis succeeds, its result will replace the current review. If it fails, your current review will be kept. Continue?")) return;
+        importReplacementApprovalRef.current = { file: importFile, sourceKey, accepted: acceptedQuestions, dropped: droppedQuestions };
+      }
       importInFlightRef.current = true;
       setImportLoading(true);
       setImportRetryable(false);
       setImportMessage(importJobId ? "Reconnecting to the existing analysis…" : "Uploading your file…");
       setImportMessageType("success");
-      clearImportReview();
 
       const wait = (milliseconds) =>
         new Promise((resolve) =>
@@ -2896,13 +2918,11 @@ export default function AdminNavtaTest() {
             : "dropped"
         );
 
-        setImportMessage(
-          data.message ||
-            "AI analysis completed."
-        );
+        const partialNotice = partialImportNotice(data.documentInfo);
+        setImportMessage(partialNotice ? "Partial analysis ready. Review the retained questions and the stop reason below." : data.message || "AI analysis completed.");
 
         setImportMessageType(
-          "success"
+          partialNotice ? "warning" : "success"
         );
       };
 
@@ -3531,6 +3551,7 @@ export default function AdminNavtaTest() {
 
   const resetAIImport = () => {
     if (importInFlightRef.current) return;
+    if ((acceptedQuestions.length || droppedQuestions.length) && !window.confirm("Reset this import and discard the current question review? Save or review these questions first.")) return;
     if (importFileInputRef.current) importFileInputRef.current.value = "";
     setImportJobId("");
     setImportRetryable(false);
@@ -3553,6 +3574,18 @@ export default function AdminNavtaTest() {
       ""
     );
 
+  };
+
+  const prepareMissingPdfRange = () => {
+    if (importInFlightRef.current || importJobId) return;
+    const range = firstMissingImportRange(importDocumentInfo);
+    if (!range) return;
+    if (!window.confirm("Review and save the current questions first. Prepare pages " + range.startPage + "–" + range.endPage + " for a separate scan? This only fills the page range; it does not start analysis or combine results.")) return;
+    setPdfImportRange({ startPage: String(range.startPage), endPage: String(range.endPage) });
+    importReplacementApprovalRef.current = null;
+    setImportRetryable(false);
+    setImportMessage("Pages " + range.startPage + "–" + range.endPage + " are ready for a separate scan. Your current review is still here. Save or review it before starting the next analysis.");
+    setImportMessageType("warning");
   };
 
   // ===================================================
@@ -4234,6 +4267,7 @@ export default function AdminNavtaTest() {
         importSummary,
       ]
     );
+  const missingImportRange = firstMissingImportRange(importDocumentInfo);
 
   // ===================================================
   // RENDER
@@ -4429,6 +4463,11 @@ export default function AdminNavtaTest() {
           border: 1px solid rgba(239, 68, 68, 0.35);
           background: rgba(239, 68, 68, 0.12);
           color: #fca5a5;
+        }
+        .admin-navta-message.warning {
+          border: 1px solid rgba(245, 158, 11, 0.45);
+          background: rgba(245, 158, 11, 0.12);
+          color: #fcd34d;
         }
 
         .admin-navta-info {
@@ -5021,6 +5060,11 @@ export default function AdminNavtaTest() {
           color: #b91c1c !important;
           border-color: #fecaca !important;
         }
+        .admin-navta-light .admin-navta-message.warning {
+          background: #fffbeb !important;
+          color: #92400e !important;
+          border-color: #fcd34d !important;
+        }
 
         .admin-navta-light .admin-navta-import-summary-card,
         .admin-navta-light .admin-navta-import-question-card,
@@ -5466,6 +5510,7 @@ export default function AdminNavtaTest() {
 
             </div>
 
+            {importLoading && (acceptedQuestions.length > 0 || droppedQuestions.length > 0) && <p role="status" className="admin-navta-help">Your current review is kept until a new result is ready. It will stay here if analysis fails.</p>}
             {importMessage && (
               <div
                 className={`admin-navta-message ${importMessageType}`}
@@ -5477,6 +5522,7 @@ export default function AdminNavtaTest() {
 
             {importDocumentInfo && (
               <div className="admin-navta-info">
+                {partialImportNotice(importDocumentInfo) && <div role="alert"><strong>Partial result — review before importing</strong><p>{partialImportNotice(importDocumentInfo)}</p></div>}
                 <p>Scanned {importDocumentInfo.scannedPages ?? importDocumentInfo.renderedPages} of {importDocumentInfo.totalPages} PDF pages.</p>
                 {(importDocumentInfo.selectedRange || importDocumentInfo.truncated) &&
                   importDocumentInfo.startPage && importDocumentInfo.endPage && (
@@ -5491,6 +5537,8 @@ export default function AdminNavtaTest() {
                 {Array.isArray(importDocumentInfo.failedPages) && importDocumentInfo.failedPages.length > 0 && (
                   <p>Pages that could not be scanned: {importDocumentInfo.failedPages.join(", ")}.</p>
                 )}
+                {importDocumentInfo.verificationIncomplete && <p>Some question verification did not finish. Check the questions marked for review against the original PDF before saving or publishing.</p>}
+                {missingImportRange && <button type="button" className="admin-navta-secondary-button" disabled={importBusy || Boolean(importJobId)} onClick={prepareMissingPdfRange}>Prepare missing pages {missingImportRange.startPage}–{missingImportRange.endPage}</button>}
               </div>
             )}
 
@@ -5499,7 +5547,7 @@ export default function AdminNavtaTest() {
             ============================================= */}
 
             {hasImportResults && (
-              <>
+              <fieldset disabled={importBusy} aria-label="Questions awaiting review" style={{ border: 0, margin: 0, padding: 0, minWidth: 0 }}>
                 <div className="admin-navta-summary-grid">
 
                   <div className="admin-navta-summary-box">
@@ -6379,7 +6427,7 @@ export default function AdminNavtaTest() {
                   </>
                 )}
 
-              </>
+              </fieldset>
             )}
 
           </div>
