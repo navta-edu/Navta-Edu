@@ -1,5 +1,6 @@
 const NavtaQuestion = require("../models/NavtaQuestion");
 const NavtaAIImportJob = require("../models/NavtaAIImportJob");
+const { publicQuotaMetadata } = require("../services/navtaAITransport");
 const Result = require("../models/Result");
 const Student = require("../models/Student");
 const NavtaTestAttempt = require("../models/NavtaTestAttempt");
@@ -2572,8 +2573,9 @@ exports.importQuestionsWithAI = async (req, res) => {
             needsReview: 0,
           };
 
-        const message =
-          acceptedQuestions.length > 0
+        const message = result?.documentInfo?.partial
+          ? `Scan stopped early. ${acceptedQuestions.length} recovered question(s) are kept for review. ${result.documentInfo.interruption?.message || "Check the unscanned pages before continuing."}`
+          : acceptedQuestions.length > 0
             ? `NAVTA AI found ${acceptedQuestions.length} question(s) ready for review.`
             : "NAVTA AI analysed the document, but no questions were accepted.";
 
@@ -2625,6 +2627,7 @@ exports.importQuestionsWithAI = async (req, res) => {
                 code: typeof error?.code === "string" && /^[A-Z0-9_]{1,64}$/.test(error.code) ? error.code : undefined,
                 retryable: error?.retryable === true,
                 retryAfter: Number.isFinite(Number(error?.retryAfter)) ? Math.max(0, Math.min(300, Number(error.retryAfter))) : undefined,
+                ...publicQuotaMetadata(error),
               },
             },
           });
