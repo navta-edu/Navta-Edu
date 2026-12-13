@@ -139,6 +139,10 @@ const NotesPage = lazy(() =>
   import('./pages/LearningNotes')
 );
 
+const ChapterRevisionLibrary = lazy(() =>
+  import('./pages/ChapterRevisionLibrary')
+);
+
 const PYQPage = lazy(() =>
   import('./pages/PYQPage')
 );
@@ -664,6 +668,7 @@ export default function App() {
                 }
               >
                 <Route path="/institution" element={<InstitutionWorkspace />} />
+                <Route path="/revision" element={<ChapterRevisionLibrary />} />
                 <Route
                   path="/notes"
                   element={

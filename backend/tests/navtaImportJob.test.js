@@ -14,6 +14,49 @@ const providerFailure = () => Object.assign(new Error('NAVTA AI is busy. Please 
   retryAfter: 30,
 });
 
+async function runImportWorker(t, analyse) {
+  const writes = [];
+  let scheduled;
+  t.mock.method(console, 'log', () => {});
+  t.mock.method(console, 'error', () => {});
+  t.mock.method(Job, 'create', async () => ({ _id: jobId }));
+  t.mock.method(Job, 'findByIdAndUpdate', async (_id, update) => { writes.push(update.$set); return update.$set; });
+  t.mock.method(analysis, 'analyseNavtaImport', analyse);
+  const schedule = t.mock.method(global, 'setImmediate', callback => { scheduled = callback; return {}; });
+  try {
+    await importQuestionsWithAI({ user: { _id: owner, role: 'admin' }, body: {},
+      file: { originalname: 'questions.txt', buffer: Buffer.from('Question source') } }, response());
+  } finally { schedule.mock.restore(); }
+  assert.equal(typeof scheduled, 'function');
+  await scheduled();
+  return writes.at(-1);
+}
+
+test('async daily quota diagnostics survive job storage without private provider data', async t => {
+  const terminal = await runImportWorker(t, async () => {
+    throw Object.assign(new Error('Daily AI allowance reached.'), { code: 'NAVTA_AI_QUOTA', statusCode: 429, retryable: false,
+      quota: { window: 'day', resource: 'requests', limit: 20, model: 'configured-model', project: 'private-project' },
+      dailyResetAt: '2026-12-13T08:00:00.000Z', providerResponse: { key: 'private-key' } });
+  });
+  assert.equal(terminal.status, 'failed');
+  assert.deepEqual(terminal.error.quota, { window: 'day', resource: 'requests', limit: 20, model: 'configured-model' });
+  assert.equal(terminal.error.dailyResetAt, '2026-12-13T08:00:00.000Z');
+  assert.doesNotMatch(JSON.stringify(terminal), /private-project|private-key|providerResponse/);
+});
+
+test('completed partial scan advertises interruption and retains recovered questions', async t => {
+  const questions = [{ question: 'Recovered source question' }];
+  const terminal = await runImportWorker(t, async () => ({ acceptedQuestions: questions, droppedQuestions: [],
+    documentInfo: { partial: true, scannedPages: 1, failedPages: [2, 3],
+      interruption: { code: 'NAVTA_AI_QUOTA', retryable: false, message: 'Daily AI allowance reached.' } } }));
+  assert.equal(terminal.status, 'completed');
+  assert.match(terminal.progress.message, /stopped early/i);
+  assert.match(terminal.progress.message, /1 recovered question/);
+  assert.match(terminal.progress.message, /Daily AI allowance reached/);
+  assert.deepEqual(terminal.result.acceptedQuestions, questions);
+  assert.deepEqual(terminal.result.documentInfo.failedPages, [2, 3]);
+});
+
 function response() {
   return {
     statusCode: 200,

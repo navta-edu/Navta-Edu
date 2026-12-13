@@ -849,7 +849,7 @@ const parseJsonObject = (
 
 // One shared requester coordinates concurrent imports and returns safe, structured
 // errors that the review UI can recover from without losing the selected file.
-const { createGeminiRequester } = require("./navtaAITransport");
+const { createGeminiRequester, publicQuotaMetadata } = require("./navtaAITransport");
 const callGemini = createGeminiRequester({
   apiKey: GEMINI_API_KEY,
   model: GEMINI_MODEL,
@@ -860,6 +860,18 @@ const callGemini = createGeminiRequester({
   requestsPerMinute: Math.max(1, Math.min(60, Math.floor(Number(process.env.NAVTA_AI_REQUESTS_PER_MINUTE) || 12))),
   fallbackModels: String(process.env.GEMINI_FALLBACK_MODELS || "").split(",").map(value => value.trim()).filter(Boolean),
 });
+
+const isQuotaStop = error => ['NAVTA_AI_QUOTA', 'NAVTA_AI_QUOTA_UNAVAILABLE'].includes(error?.code);
+function quotaInterruption(error) {
+  if (!isQuotaStop(error)) return undefined;
+  return {
+    code: error.code, statusCode: 429, retryable: false,
+    message: error.code === 'NAVTA_AI_QUOTA_UNAVAILABLE'
+      ? 'The AI service has no available quota. Extracted questions are kept for review; an administrator needs to check the service quota before continuing.'
+      : 'The AI service quota was reached. Extracted questions are kept for review; check the unread pages and service quota before continuing.',
+    ...publicQuotaMetadata(error),
+  };
+}
 
 // =====================================================
 // UNIVERSAL PDF QUESTION PROMPT
@@ -2498,6 +2510,7 @@ const verifyLowConfidenceQuestions =
     questions = [],
     validPages = [],
     hints = {},
+    onQuotaStop = () => {},
   }) => {
     const uncertain =
       safeArray(
@@ -2855,7 +2868,13 @@ ${JSON.stringify(
         `NAVTA second-pass verification skipped because it failed: ${error?.message || ""}`
       );
 
-      return questions;
+      if (isQuotaStop(error)) onQuotaStop(error);
+      return safeArray(questions).map(question => !shouldVerifyQuestion(question) ? question : {
+        ...question,
+        needsReview: true,
+        verificationWarning: 'AI verification did not finish. Check this question and its answer against the source before publishing.',
+        ...(question.hasVisual ? { visualReviewReason: question.visualReviewReason || 'AI verification did not finish. Check the diagram crop and labels against the source.' } : {}),
+      });
     }
   };
 
@@ -2868,6 +2887,7 @@ const analyseRenderedPageBatch =
     pages = [],
     text = "",
     hints = {},
+    onQuotaStop,
   }) => {
     const validPages =
       safeArray(
@@ -3020,6 +3040,7 @@ Each image below is preceded by its exact PDF page number.
       validPages,
 
       hints,
+      onQuotaStop,
     });
   };
 
@@ -3482,6 +3503,15 @@ const analyseRenderedPages =
 
     const allQuestions = [];
     const failedPages = [];
+    let fatalError;
+    let verificationIncomplete = false;
+    const mayKeepPartial = error => error?.retryable === true || isQuotaStop(error);
+    const stopScanning = error => {
+      // An access/configuration failure must still win over a quota interruption
+      // observed by another worker. Those permanent failures are not partial scans.
+      if (!fatalError || (mayKeepPartial(fatalError) && !mayKeepPartial(error)) ||
+          (fatalError.retryable === true && isQuotaStop(error))) fatalError = error;
+    };
     const isMalformedPageResponse = (error) =>
       error?.code === "NAVTA_INVALID_JSON" || error?.code === "NAVTA_EMPTY_JSON";
     const report = (completedPages) => onProgress({
@@ -3507,6 +3537,7 @@ const analyseRenderedPages =
             pages: [page],
             text: page.text ?? text,
             hints,
+            onQuotaStop: error => { verificationIncomplete = true; stopScanning(error); },
           });
 
           if (questions.length > 0 || emptyRetries <= 0) {
@@ -3527,7 +3558,6 @@ const analyseRenderedPages =
 
     let nextPageIndex = 0;
     let completedPages = 0;
-    let fatalError;
     const pageResults = new Array(validPages.length);
 
     const worker = async () => {
@@ -3545,7 +3575,7 @@ const analyseRenderedPages =
             // Stop claiming pages when the provider is unavailable. Already
             // completed pages remain available for an explicitly partial review.
             failedPages.push(page.pageNumber);
-            if (!fatalError || (fatalError.retryable && error.retryable !== true)) fatalError = error;
+            stopScanning(error);
             return;
           }
           failedPages.push(page.pageNumber);
@@ -3566,7 +3596,7 @@ const analyseRenderedPages =
     );
     if (fatalError) {
       const recoveredAnyQuestions = pageResults.some(result => Array.isArray(result) && result.length > 0);
-      if (!fatalError.retryable || !recoveredAnyQuestions) throw fatalError;
+      if (!mayKeepPartial(fatalError) || !recoveredAnyQuestions) throw fatalError;
       // Include both failed and unstarted pages so the admin never mistakes a
       // partial scan for a complete paper. Wait for all in-flight workers above.
       for (let index = 0; index < validPages.length; index += 1) {
@@ -3634,7 +3664,11 @@ const analyseRenderedPages =
         return 0;
       }
     );
-    return { questions, failedPages: failedPages.sort((a, b) => a - b) };
+    return {
+      questions, failedPages: failedPages.sort((a, b) => a - b),
+      ...(isQuotaStop(fatalError) ? { interruption: quotaInterruption(fatalError) } : {}),
+      ...(verificationIncomplete ? { verificationIncomplete: true } : {}),
+    };
   };
 
 // =====================================================

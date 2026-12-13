@@ -21,6 +21,7 @@ import {
   PanelLeftClose,
   PanelLeftOpen,
   Sparkles,
+  Workflow,
   ChevronDown,
 } from 'lucide-react';
 
@@ -129,6 +130,7 @@ export default function Sidebar() {
   const studentLinks = [
     { to: '/dashboard', label: 'Dashboard', icon: LayoutDashboard },
     { to: '/notes', label: 'Study Notes', icon: BookOpen },
+    { to: '/revision', label: 'Flashcards & Flowcharts', icon: Workflow },
     { to: '/pyqs', label: 'PYQ Papers', icon: FileText },
     { to: '/navta-test', label: 'Navta TEST', icon: ClipboardCheck },
     { to: '/assessments', label: 'Assessments', icon: ClipboardCheck },
@@ -141,6 +143,7 @@ export default function Sidebar() {
   const teacherLinks = [
     { to: '/teacher', label: 'Overview', icon: LayoutDashboard },
     { to: '/notes', label: 'Study Notes', icon: BookOpen },
+    { to: '/revision', label: 'Flashcards & Flowcharts', icon: Workflow },
     { to: '/pyqs', label: 'PYQ Library', icon: FileText },
     { to: '/assessments', label: 'Practice Quizzes', icon: ClipboardCheck },
     { to: '/teacher/question-paper-builder', label: 'Paper Builder', icon: FilePlus2 },
@@ -150,6 +153,7 @@ export default function Sidebar() {
   const externalTeacherLinks = [
     { to: '/external-teacher', label: 'Overview', icon: LayoutDashboard },
     { to: '/notes', label: 'Study Notes', icon: BookOpen },
+    { to: '/revision', label: 'Flashcards & Flowcharts', icon: Workflow },
     { to: '/pyqs', label: 'PYQ Papers', icon: FileText },
     { to: '/assessments', label: 'Assessments', icon: ClipboardCheck },
     { to: '/educator/question-paper-builder', label: 'Paper Builder', icon: FilePlus2 },

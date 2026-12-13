@@ -125,7 +125,11 @@ export default function PYQPdfImport({ metadata, subjectName, chapterName = "", 
         (range.startPage && range.endPage && Number(range.endPage) < Number(range.startPage))) {
       setError("Enter a valid first and last page."); return;
     }
-    inFlight.current = true; setProcessing(true); setQuestions([]); setInfo(null); setDropped([]); setMessage("");
+    if (questions.length || dropped.length) {
+      setError('Save the recovered questions or clear this scan review before starting another scan. Your review and its original PDF are kept.');
+      return;
+    }
+    inFlight.current = true; setProcessing(true); setMessage("");
     try {
       let id = retainedPaperId;
       if (file) {
@@ -197,6 +201,8 @@ export default function PYQPdfImport({ metadata, subjectName, chapterName = "", 
     </fieldset>
     {message && <p role="status" className="text-sm">{message}</p>}
     {info && <p className="text-sm">Scanned {info.scannedPages ?? info.renderedPages} of {info.totalPages} pages.{info.truncated && " The scan reached its page limit. Scan the remaining range separately."}{info.failedPages?.length > 0 && ` Failed pages · ${info.failedPages.join(", ")}`}</p>}
+    {info?.partial && <p role="alert" className="text-sm text-amber-700 dark:text-amber-300">Partial scan. Recovered questions are kept for review. {importFailure(info.interruption || {}).message}</p>}
+    {info?.verificationIncomplete && <p role="note" className="text-sm">AI verification did not finish. Check the recovered questions and answers against the PDF before saving.</p>}
     {jobId && !busy && !questions.length && !scanTerminal && <button type="button" className={button} onClick={() => { setError(""); setScanning(true); }}>Recheck scan</button>}
     {dropped.length > 0 && <details className="text-sm"><summary>{dropped.length} questions could not be accepted</summary>
       {dropped.map((question, index) => <p key={index} className="mt-2">{question.questionNumber || index + 1}. {question.dropReason || question.reasons?.join(" ") || "Review this question in the source PDF."}</p>)}
