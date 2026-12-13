@@ -1,33 +1,38 @@
 {
-  "release": "Formula display and AI import rate-limit recovery",
-  "executedAt": "2026-12-12T10:42:31.901Z",
-  "passed": 85,
+  "release": "PDF and manual flashcards/flowcharts with quota-safe partial recovery",
+  "executedAt": "2026-12-13T10:21:34.944Z",
+  "passed": 122,
   "failed": 0,
-  "environment": "Targeted backend import/PDF/syllabus/PYQ tests and all frontend tests; synthetic provider responses and local browser fixture; no paid OCR calls",
+  "environment": "Targeted backend and frontend tests, real disposable loopback MongoDB integration, synthetic AI boundary only; no production data or paid AI calls during local checks",
   "suites": [
     {
-      "name": "Backend import transport, jobs, PDF/watermark, syllabus and PYQ regressions",
-      "passed": 56
+      "name": "Backend AI transport, partial quota recovery, import jobs and revision import",
+      "passed": 50
     },
     {
-      "name": "All frontend formula, import, browsing, activity and chat tests",
-      "passed": 29
+      "name": "Real-database revision permissions, PDF jobs, manual cards/flowcharts and publishing",
+      "passed": 13
+    },
+    {
+      "name": "Private API route guards and source-integrity checks",
+      "passed": 26
+    },
+    {
+      "name": "Frontend revision, formulas and quota recovery",
+      "passed": 33
     }
   ],
-  "build": "Vite production build passed",
+  "build": "Vite production build passed after final upload/manual visibility changes",
   "browserChecks": [
-    "Reported chemistry equation renders with exact source retained",
-    "Incoming formulas hide source even when replacing a focused editor",
-    "Explicit source editing keeps a live formatted preview",
-    "Mobile formula preview has no document overflow",
-    "Bare and malformed OCR formulas display readable text",
-    "Minute-limit retry countdown disables resubmission then enables it with file and hints retained"
+    "Local delegated content administrator can sign in and open the revision editor",
+    "Chapter selection exposes formatted revision content",
+    "Local PDF chooser accepts a device file and selected page range"
   ],
   "sourceHashes": {
     "controllers/adminController.js": "e8ef996177d69140acef2dd84d731b0dde68afba983f0cf5bfbfd72aa8f02e4d",
-    "frontend/src/App.jsx": "f9739789f0b1e8ee08b29fb9bbf86cabd09dfbb9cc9c87a266cf29589e3b596f",
+    "frontend/src/App.jsx": "13a7cebf0c1b3e968dd11e7f68b928eba6908746c0f6588dc36abc4f642b6761",
     "frontend/src/components/Navbar.jsx": "297e2f1b61ea9b5d16cc07e38f8be1ee5cd885d7aa06b60b63720ad0a185ffcc",
-    "frontend/src/components/Sidebar.jsx": "29313229749644f93668194ce88a7772bec6e02458cda923a84670284b475924",
+    "frontend/src/components/Sidebar.jsx": "6025d2b168c4f1e863b5d5c7bdde667c5bafa228b4981e81cf36f54874cfc155",
     "frontend/src/context/AuthContext.jsx": "0bdcccd1dbd0da27252bdef88839c6bf56477175c2e590e26e21355a85a1dfd8",
     "frontend/src/pages/Login.jsx": "4a12b37099014d7534cee0a713a46c425e85bb26114dd9dff643f8cbbfdf35d5",
     "frontend/src/pages/QuestionPaperBuilder.jsx": "41f84e006a45d5294e5d8a8c94587348ba62223396ea050c49f09bd3cf843fea",
@@ -45,7 +50,7 @@
     "frontend/src/pages/QualityDesk.jsx": "8c54d545c8c3f0000803d398895ab635442bd4c03540dee78d726ea35bab2683",
     "frontend/src/utils/adminNavigation.js": "bdf53e8145d4c2ed09abc9460b3975a0ab39d81c97c259476e89d79996d04d33",
     "frontend/src/utils/institutionAccess.js": "b23deb75e72fd945603d2693f97286e93ea4891bac02c9e8d291b36544141c08",
-    "frontend/src/utils/memberFeatures.js": "aec3663c900d01cf758d2f84668bc8e752521a64e11c13a262fdef27b2ff86a8",
+    "frontend/src/utils/memberFeatures.js": "50013cdfbb56ecfd1bab761672330ec0c80681fa1c903b517dc8e3e067d790a4",
     "models/GuardianLink.js": "6cdabe56c5a8e4e002dec51ebb3c8f824616a26fe8f2ab18ade501ba759cf1d1",
     "models/Institution.js": "d0c5477b14708dad24fc4dc1c51661b51588c64778600243130a1b9ec25c33a3",
     "models/LearningWork.js": "956429ba6bdd8401b7fb5dcc20a07ef47ac54e1ed650acd1cc3923e75f59b285",
@@ -64,13 +69,13 @@
     "frontend/src/utils/dashboardPath.js": "a49e7d597999cb89cd01c4a6d167474630ffb3f6312d43ce9bbce0819f983353",
     "controllers/curriculumController.js": "1096b7406cc8d7a3a0157cde3d3d5bed6617b299375b472b5a664346091a3c87",
     "controllers/navtaQuestionBankController.js": "23caf15068ff9e77977d1b5302b7ada3a6d810793de7d018559930614873f59d",
-    "controllers/navtaTestController.js": "87cd3ac726d91743a6776592aa603642054b90e2fcf4de055c2ab624511b4bca",
+    "controllers/navtaTestController.js": "645c51bb2b6ac82b77718195fdb5e4ed12744268c3b45808f95558ac667e4fa1",
     "controllers/panicModeController.js": "2b972ebc59c26e03217fcc0b55ff557ebb942040a3233311c2e958a3836a9fff",
     "controllers/teacherController.js": "8c3b0bf61c63ae89212b570ea3d4297dfc1590e1dcc8d223f34645a2fa93ab35",
     "frontend/src/components/AdminCatalog.jsx": "765fc0f5052a95f55da6a0f908049e10266b55ef5cdbaf47a90ca795f00a98f7",
     "frontend/src/components/QuestionBankEditor.jsx": "20e48bcf4298852cc0b590dcdfb8ca36a651e980c24f47458dd123562ab75a5b",
     "frontend/src/pages/AdminDashboard.jsx": "f8501bed26a45ab21436b10e4fe282da8e55a361f0a74d8b2b894d73a11b61f8",
-    "frontend/src/pages/AdminNavtaTest.jsx": "f2eb9153a25a9d07cdb3bbc646a1165308433223e63698413f0238fc799c35d4",
+    "frontend/src/pages/AdminNavtaTest.jsx": "dd7dc1134abae98d08f5f4e8b16428cc86576361138ece5a04e0fb9ba27f2893",
     "frontend/src/pages/Home.jsx": "27f457db87f5b995220071b06193a396fce0d5823ec3c803c86e5de72c365f96",
     "frontend/src/pages/NavtaTestPage.jsx": "330b5c82ec4c37a25589175fd78460bc38da111e24b16f464496752287ebe513",
     "frontend/src/pages/NotesPage.jsx": "7b41b5c545d1cc7878b80af2fe3e77c50b7421f6a50c094d1ff34ab84e42cc7b",
@@ -81,15 +86,15 @@
     "models/PanicFixAttempt.js": "8885b36399a8bbbf492a891eaba84518b86ca38c6a385d0970d74d0acd4e94f1",
     "models/PanicSession.js": "08e3f79abe81f6d0145945569301a54a8b8bf4cae35db031ed71ad0791d24e17",
     "models/Result.js": "37a24096c79e3c4383c75ab948ad5a03202ec9237380fd2597f86160b4ac426e",
-    "services/navtaAIImportService.js": "f04d2131de027bf1479062c5b02b3b0187dbb3fd75fb6f9c2cdeae9c203a81ab",
-    "services/navtaAIQuestionService.js": "66bef705e4d7704fcda59ce1401bd47bc0d7a90ccf09fd36c89a24c58662841e",
+    "services/navtaAIImportService.js": "8bf55795c199f51fd4714a6f9905fcb28eb8c5366fcdcac3f1e7149604a76514",
+    "services/navtaAIQuestionService.js": "4024f72e99d33d02beb464eca2767634a88263d54a144692ce95c29d0cfb7fef",
     "services/navtaScoring.js": "078c1ff9d80d258168f5565ce3eae768ba27696c4cf26f6dfade8ce17a2bc95e",
     "services/navtaStandardQuestions.js": "2be23f93a6707952c59cf23b64d863bd3953b9bdf3eeef99287b0aa892294428",
     "config/classLevels.json": "b5c2ba0c2bee41695b65f794254bd87caffb8053ffed04248ad2cc0e91c13515",
     "controllers/pyqImportController.js": "9de7696deb29b78338901de0d560f13d748e55037100c15465379d8c0e16a296",
     "frontend/src/components/FacultyQuestions.jsx": "c4f5353f2843f4ff338ca6035cf62ef3f29a3d08fe75479b323e46252ee8fe84",
     "frontend/src/components/InstitutionClassInput.jsx": "ab443794bebf8636ff0feb36e9b7ee90f93833967512f4ad50a225eef29f33a8",
-    "frontend/src/components/PYQPdfImport.jsx": "9537ed60ad61a15dac46ac194f0e3c95bc6b71c16aacd6a05b5e1b0d396b9158",
+    "frontend/src/components/PYQPdfImport.jsx": "a97b47259e521ae5ec6eea4c09a6005caede4733e091c3a76e6c1fecc2cc0f7c",
     "frontend/src/components/PYQSourceFields.jsx": "4f2579b3874ad99893add00469d537f32cb7c66e4a91e845c973cd985444f204",
     "frontend/src/components/PaperFormatting.jsx": "dffe3297fbe643b9655bad8a1f2ed403218ffe09a091e1f15c428715862bbc64",
     "frontend/src/components/StructuredQuestions.jsx": "039e4e3270bd7e437e1b8bfb94e64bb32516f03c8cb5e29399fae8d8c8933939",
@@ -167,7 +172,7 @@
     "tests/navtaPdfWatermark.test.js": "c9b3699b02b2665e6b72c46cbedf9e0079fdd9f0dacc0a71f95fa96a7305a2ba",
     "tests/preparationScope.test.cjs": "0e94b4dcb08e2669c12289d7ccbae4f0ca9472ec1d66c20400c6b99fa8b3bd37",
     "tests/pyqUploads.test.js": "79a1c42accf1b500659732d631722df17e9f8a89dd8b13b85791e546ad4f4368",
-    "config/siteActivities.json": "91c5f874a8c45f7e5169a477f5fd5eb55aa8cc68fa0836e60a708526d2db6c38",
+    "config/siteActivities.json": "a36dcd89773f52c1f83b20f7a0df9323b68e6107b82eff20ef891b81ce2021f2",
     "controllers/pyqFileController.js": "78df259041ac265f2f4ab320cb31d8b68a1d95428a2cedceb167db76f1e01f97",
     "frontend/src/components/EmojiSymbolPicker.jsx": "0da971721fc295a501f2b1a8036cf500739edb4e9adc737190befb53736de648",
     "frontend/src/components/PYQDownload.jsx": "9860a8ccaf68617a5b50adcbcaac9c03432615e87eb218e5062daba0a9375b60",
@@ -200,11 +205,25 @@
     "frontend/src/components/PYQQuestions.jsx": "686202b5bf552983b65bcfc71369775cd8a96f4f893e7c7b77fb1304ab4613d2",
     "frontend/src/hooks/useImportCooldown.js": "fe2598b50172358d7d1b2ff540e132c3dc06b3184f2817f4f95e9bee2661cdc2",
     "frontend/src/utils/mathDisplay.js": "d6d2c11808b91c16335999dfa9cd8fecc09e3ad13649e87bec707ca94f5715b2",
-    "frontend/src/utils/navtaImport.js": "8911dae8b9d137971970c3ef2ae4b375388eb8a0babc566c0c510bee5954d9fa",
-    "frontend/tests/navtaImport.test.js": "18eb99342271d63d551f03c6ef6070ffab274001063b1a18efd7f7f1f8424201",
-    "services/navtaAITransport.js": "bbccf7034e599fedc5fad1c74d6adbd85017d84a3f0fc83a9b399795cfdbf776",
-    "tests/navtaAITransport.test.js": "e7cc4f7201fbbc4a3f65c1b729789f150df9574545b9b5a37b49f4542350109a",
-    "tests/navtaImportJob.test.js": "e0e2ecdc4fbf3d3f61e44c8520cd62d9095084be5201326e0d7fa7a04acd6b90"
+    "frontend/src/utils/navtaImport.js": "94c035c57e1e43d26467fa726a1a24aea4052e83e6bb8bc4a2f6e75edebf7af6",
+    "frontend/tests/navtaImport.test.js": "11c965b171c4d904461e4ba599118d33278cbda4c0ffd5dd3dc741fbeca73170",
+    "services/navtaAITransport.js": "407c2c99da3b0d7de85a68d3ec61aeb7e11fa772707b3506cee84526206c4c8b",
+    "tests/navtaAITransport.test.js": "bf8778b2b3195cb29168f8878544bd565985a847d28ab09bb0492e13e873069d",
+    "tests/navtaImportJob.test.js": "98b36737aa207bb83d4da868712194caf4f32e1482c9016b3288a10f481e4615",
+    "frontend/src/chapterRevision.css": "b4f715b11a5c6ed30e6970634402433612195d7715e1230d2d18e796d429217c",
+    "frontend/src/components/ChapterRevision.jsx": "df2be5d3e39a73f4674ee3edde06173e76ec2d5f8e7b5a083ad187e6fc04b2e1",
+    "frontend/src/hooks/useRevisionConfig.js": "9307491e6e36937c979226cb1ab9a1de3c85065bc75fcc5845141ae6f11b32cc",
+    "frontend/src/pages/ChapterRevisionLibrary.jsx": "208ac2ded43be990eeaa77c1f591644916bf1220c3ea762d7a4dce289b40de30",
+    "frontend/src/pages/ChapterRevisionManager.jsx": "a1e6f9560707c7a979f6d97e7501597ef52dbb7819e63e3615b69096ea5e1cd6",
+    "frontend/src/utils/chapterRevision.js": "553b8ab68b87938221976b8d2d7f845247ea58aec501cc07ced0ad2baf88b1f9",
+    "frontend/src/utils/chapterRevisionApi.js": "9cb98afdc3b378835af3484920f535e87b5181660a18dd35f8309f2d6efe0190",
+    "frontend/tests/chapterRevision.test.js": "d27099c2072e96c90fc60914e23f8758b54ab43abf25459d32d26f492653a69a",
+    "models/ChapterRevisionImportJob.js": "eb699df630e021995ab73f4af72ef44fba978750ed08a989fb72f90dd40ace36",
+    "routes/chapterRevisionRoutes.js": "3ca97a46cfe700bffd2b68bd987fd125eaa974ca54e8a74d6e1fa8204c6a5fb8",
+    "services/chapterRevisionImport.js": "283ce8e4cb4e5a9e43fdda5d8db4edf5458c7a82b429d596b53aaeebb2aa8216",
+    "tests/chapterRevision.integration.test.js": "f059443db3cedf9d4342edd70ec3a0f96a61585e740f9e6c2fc843cdb4475a9e",
+    "tests/chapterRevisionImport.test.js": "817f6ccbadf3c6cbf5005bde065b02588839545bd84a492f2cb8050549cbfc66",
+    "tests/navtaAIQuotaPartial.test.js": "e2f8901f5ce05467138d55fdba8d53064c0a1bfa9f0d9fdc51951926b83fb628"
   },
   "dashboardEntryValidation": {
     "verifiedAt": "2026-12-05T12:58:18.795Z",
@@ -398,5 +417,20 @@
     "providerAdviceHonored": true,
     "preservesPartialPdfQuestions": true,
     "existingLint": "No new lint errors; AdminNavtaTest retains the same 14 baseline errors and 3 warnings"
+  },
+  "pendingBrowserChecks": [
+    "Production PDF upload and generation",
+    "Production manual flashcards/flowcharts save, publish and learner viewing"
+  ],
+  "revisionPdfRelease": {
+    "passed": 122,
+    "failed": 0,
+    "skipped": 0,
+    "sourceBaseline": "4f6ad43a4c4027e6685bdf5523007d72d974a08a",
+    "privateRoutesChecked": 210,
+    "externalProvider": "Synthetic responses in local verification; no model or billing configuration changes",
+    "manualCreation": "Cards-only and flowcharts-only draft/save/publish passed with zero AI calls even when AI is unavailable",
+    "partialRecovery": "Daily/zero quota retains recovered questions and revision content with explicit unread pages and verification warning",
+    "existingLint": "No introduced lint errors; AdminNavtaTest retains the same 14 baseline errors and 3 warnings"
   }
 }
