@@ -1751,6 +1751,8 @@ const buildImportQuestion = ({
         question.needsReview
       ),
 
+    ...(question.verificationWarning ? { verificationWarning: question.verificationWarning } : {}),
+
     chapterConfidence:
       question.chapterConfidence,
 
@@ -2203,7 +2205,7 @@ const processPdfImport =
     // and hit the API quota.
     // =================================================
 
-    const { questions: detectedQuestionsRaw, failedPages: failedAnalysisPages } =
+    const { questions: detectedQuestionsRaw, failedPages: failedAnalysisPages, interruption, verificationIncomplete } =
       await analyseRenderedPages({
         pages:
           rendered.pages,
@@ -2332,8 +2334,8 @@ const processPdfImport =
 
     onProgress({
       stage: "processing-visuals",
-      message: "Preparing extracted questions and diagrams for review.",
-      completedPages: rendered.renderedPages,
+      message: interruption ? "Preparing recovered questions and diagrams from the partial scan for review." : "Preparing extracted questions and diagrams for review.",
+      completedPages: rendered.renderedPages - failedAnalysisPages.length,
       totalPages: rendered.renderedPages,
     });
 
@@ -2460,6 +2462,8 @@ const processPdfImport =
         startPage: rendered.startPage,
         endPage: rendered.endPage,
         failedPages: [...rendered.failedPages, ...failedAnalysisPages].sort((a, b) => a - b),
+        ...(interruption ? { partial: true, interruption } : {}),
+        ...(verificationIncomplete ? { verificationIncomplete: true } : {}),
 
         truncated:
           Boolean(
