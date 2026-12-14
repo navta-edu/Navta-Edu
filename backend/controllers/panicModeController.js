@@ -397,6 +397,7 @@ const buildQuestionFilter = ({
 
     isActive:
       true,
+    duplicateOf: null,
   };
 
   const safeClassLevel =
@@ -2363,15 +2364,7 @@ exports.startFixTest =
           now
         ) {
           const existingQuestions =
-            await NavtaQuestion.find({
-              _id: {
-                $in:
-                  existingAttempt.questionIds,
-              },
-
-              isActive:
-                true,
-            })
+            await NavtaQuestion.find(require('../services/questionDeduplication').assignedQuestionFilter(existingAttempt.questionIds))
               .select(
                 "_id question questionType options difficulty subject exam classLevel chapter"
               )

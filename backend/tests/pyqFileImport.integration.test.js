@@ -166,6 +166,27 @@ test('retained PYQ PDF uploads, scan provenance and Question Bank copies with re
       assert.equal(await access.system(() => PYQ.countDocuments({})), before);
     });
 
+    await t.test('school catalogue subjects resolve to real IDs once during explicit concurrent PDF uploads', async () => {
+      assert.equal(await Subject.countDocuments({ name: 'Science' }), 0);
+      const fields = metadata({ title: 'Class 6 Science paper', paperScope: 'subject', subjectId: 'navta-subject-5',
+        examAuthority: 'CBSE', examName: 'CBSE', classLevel: 'Class 6' });
+      const uploads = await Promise.all([upload(fields), upload(fields), upload(fields)]);
+      const science = await Subject.findOne({ name: 'Science' });
+      assert.ok(science);
+      assert.equal(await Subject.countDocuments({ name: 'Science' }), 1);
+      for (const saved of uploads) assert.equal(String((await access.system(() => PYQ.findById(saved.id).lean())).subject), String(science._id));
+      const sst = await Subject.create({ name: 'SST', code: 'QA_SST_ALIAS' });
+      const social = await upload({ ...fields, title: 'Class 6 SST paper', subjectId: 'navta-subject-6' });
+      assert.equal(String((await access.system(() => PYQ.findById(social.id).lean())).subject), String(sst._id));
+      assert.equal(await Subject.countDocuments({ name: 'Social Science' }), 0, 'alias links remain intact');
+      const subjects = await request(junior, '/content/navta-subjects');
+      assert.ok(subjects.data.data.some(row => row.name === 'Science' && String(row._id) === String(science._id)));
+      const before = await Subject.countDocuments();
+      const invalid = await request(main, '/admin/pyqs/upload', { method: 'POST', body: fileBody({ ...fields, subjectId: 'navta-subject-99' }), scope: A.id });
+      assert.equal(invalid.status, 400);
+      assert.equal(await Subject.countDocuments(), before);
+    });
+
     await t.test('retained PDF roundtrip excludes bytes from lists and enforces tenant, senior class and archive access', async () => {
       const paper = await upload();
       assert.equal(paper.paper.privateFile.data, undefined);
@@ -283,11 +304,17 @@ test('retained PYQ PDF uploads, scan provenance and Question Bank copies with re
       assert.equal(await access.system(() => Question.countDocuments({ 'sourceDocument.paperImport': paper.id })), 0);
       const retry = await save(paper, job, { bankWorkflowStatus: 'draft' });
       assert.equal(retry.status, 201, JSON.stringify(retry.data));
-      assert.equal(retry.data.bankImported, 2);
+      assert.equal(retry.data.bankImported, 1);
+      assert.equal(retry.data.bankDuplicates, 1, 'The already-published Physics question must be reused.');
       const copies = await access.system(() => Question.find({ 'sourceDocument.paperImport': paper.id }).lean());
-      assert.equal(copies.length, 2);
+      assert.equal(copies.length, 1);
       assert.ok(copies.every(question => question.workflowStatus === 'draft' && !question.isActive));
       assert.ok(copies.some(question => question.correctAnswer === undefined));
+      const canonical = await access.system(() => Question.findOne({ 'duplicateSources.paperImport': new mongoose.Types.ObjectId(paper.id) }).select('+duplicateSources').lean());
+      assert.equal(canonical.subject, 'Physics');
+      assert.equal(canonical.workflowStatus, 'published', 'Reusing a canonical question must preserve its review status.');
+      assert.ok(canonical.duplicateSources.some(source => String(source.paperImport) === paper.id));
+      assert.equal((await access.system(() => PYQ.findById(paper.id).select('+questions').lean())).questions.length, 2, 'Both paper-specific questions retain their provenance.');
     });
 
     await t.test('foreign tenants and scan owners cannot scan, download questions or attach another paper scan', async () => {

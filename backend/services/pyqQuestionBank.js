@@ -30,7 +30,7 @@ async function copyToBank(paper, incoming, job, workflowStatus, session) {
   for (const fields of data) {
     try { await new Question(fields).validate(); } catch (failure) { throw fail(failure.message); }
   }
-  await Question.create(data, { session, ordered: true });
-  return data.length;
+  const result = await require('./questionDeduplication').saveUniqueQuestions(data, { session });
+  return { imported: result.created.length, duplicates: result.reused.length };
 }
 module.exports = { bankQuestions, copyToBank };

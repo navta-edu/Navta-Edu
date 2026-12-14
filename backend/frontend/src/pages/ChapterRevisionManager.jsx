@@ -5,6 +5,8 @@ import useRevisionConfig from '../hooks/useRevisionConfig';
 import { canEditRevision, revisionChapterOptions, revisionExams, revisionKey } from '../utils/chapterRevision';
 import { isEntrancePreparation } from '../utils/preparationScope';
 import { selectedInstitution } from '../utils/institutionAccess';
+import usePreparedPdf from '../hooks/usePreparedPdf';
+import { PreparedPdfStatus } from '../components/PdfScanCheck';
 
 export function RevisionChapterPicker({ config, value, onChange, combinedEntrance = false, boardClass = '' }) {
   const subjects = Object.keys(config?.chapters || {});
@@ -40,11 +42,18 @@ export default function ChapterRevisionManager() {
   const { config, error, loading, reload } = useRevisionConfig();
   const [identity, setIdentity] = useState({ subject: '', classLevel: '', exam: 'Boards', chapter: '' });
   const [dirty, setDirty] = useState(false);
+  const [prepared, setPrepared] = useState(null);
+  const preparedMessage = usePreparedPdf('revision', (file, metadata) => {
+    if (dirty) throw new Error('Save or discard the current revision edits before loading another PDF.');
+    setPrepared({ file, range: metadata.range || { startPage: '', endPage: '' } });
+    setIdentity(value => ({ ...value, ...Object.fromEntries(['subject', 'classLevel', 'exam', 'chapter'].filter(key => typeof metadata[key] === 'string').map(key => [key, metadata[key]])) }));
+  });
   const dirtyChanged = useCallback(value => setDirty(value), []);
   const scope = typeof sessionStorage === 'undefined' ? '' : selectedInstitution();
   function selectChapter(next) {
     if (revisionKey(next) === revisionKey(identity)) return;
-    if (dirty && !window.confirm('Leave this chapter and discard unsaved changes? Save your draft first to keep them.')) return;
+    if (dirty && identity.chapter && !window.confirm('Leave this chapter and discard unsaved changes? Save your draft first to keep them.')) return;
+    if (identity.chapter) setPrepared(null);
     setDirty(false); setIdentity(next);
   }
   return <main className="revision-page">
@@ -55,7 +64,8 @@ export default function ChapterRevisionManager() {
         {error && <div role="alert" className="revision-error"><p>{error}</p><button type="button" className="revision-button" onClick={reload}>Try loading chapters again</button></div>}
         {config && <RevisionChapterPicker config={config} value={identity} onChange={selectChapter} />}
       </section>
-      <ChapterRevision key={revisionKey(identity, scope)} {...identity} editable onDirtyChange={dirtyChanged} />
+      <PreparedPdfStatus value={preparedMessage} />
+      <ChapterRevision key={revisionKey(identity, scope)} {...identity} editable onDirtyChange={dirtyChanged} preparedFile={prepared?.file} preparedRange={prepared?.range} />
     </>}
   </main>;
 }

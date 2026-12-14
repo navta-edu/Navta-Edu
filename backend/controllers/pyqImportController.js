@@ -100,7 +100,7 @@ async function saveImport(req, res) {
       throw error("Enter a title, exam name, and valid exam year.");
     }
     const fields = await buildPYQFields({ ...req.body, subjectId: subject, chapterId: chapter, title: paperTitle, examName: exam, year: examYear,
-      ...(existing ? { paperScope: existing.paperScope || 'subject', paperKind: existing.paperKind, examAuthority: existing.examAuthority, classLevel: existing.classLevel } : {}) }, existing?.toObject() || null, { allowMissingPdf: true });
+      ...(existing ? { paperScope: existing.paperScope || 'subject', paperKind: existing.paperKind, examAuthority: existing.examAuthority, classLevel: existing.classLevel } : {}) }, existing?.toObject() || null, { allowMissingPdf: true, allowCreateSubject: true });
     const classification = require('../services/pyqPaperBank').metadata(fields);
     await PYQ.init();
     const allowedImages = imageMap(job.result?.acceptedQuestions || []);
@@ -110,7 +110,7 @@ async function saveImport(req, res) {
     if (combined.length > 200 || contentSize > 6 * 1024 * 1024 || contentSize + (existing?.privateFile?.size || 0) > 14 * 1024 * 1024) {
       throw error("This paper has too much content. Save up to 200 questions in a separate paper.");
     }
-    let paper, bankImported = 0;
+    let paper, bankImported = 0, bankDuplicates = 0;
     const write = async session => {
       if (existing) {
       if (String(existing.scanJob) === jobId || existing.importJobs?.some(id => String(id) === jobId)) {
@@ -131,7 +131,9 @@ async function saveImport(req, res) {
       }
       if (req.body.addToQuestionBank === true) {
         const added = paper.questions.slice(combined.length - incoming.length);
-        bankImported = await require('../services/pyqQuestionBank').copyToBank(paper, added, job, req.body.bankWorkflowStatus || 'draft', session);
+        const copied = await require('../services/pyqQuestionBank').copyToBank(paper, added, job, req.body.bankWorkflowStatus || 'draft', session);
+        bankImported = copied.imported;
+        bankDuplicates = copied.duplicates;
       }
     };
     if (req.body.addToQuestionBank === true) {
@@ -140,7 +142,7 @@ async function saveImport(req, res) {
       try { await session.withTransaction(() => write(session)); } finally { await session.endSession(); }
     } else await write();
     await recordAdminActivity(req.user, "Imported questions", "PYQ", paper._id);
-    return res.status(201).json({ success: true, paper, imported: incoming.length, bankImported, bankWorkflowStatus: bankImported ? req.body.bankWorkflowStatus || 'draft' : undefined });
+    return res.status(201).json({ success: true, paper, imported: incoming.length, bankImported, bankDuplicates, bankWorkflowStatus: bankImported ? req.body.bankWorkflowStatus || 'draft' : undefined });
   } catch (failure) {
     const status = failure.code === 11000 ? 409 : failure.statusCode || (failure.name === "ValidationError" ? 400 : 500);
     return res.status(status).json({ message: failure.code === 11000 ? "This scan has already been saved." :

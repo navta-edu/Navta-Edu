@@ -1,0 +1,10 @@
+const router = require('express').Router();
+const { protect, authorizeRoles } = require('../middleware/auth');
+const access = require('../services/institutionAccess');
+const controller = require('../controllers/questionDuplicateController');
+router.use(protect, authorizeRoles('admin'), (req, res, next) => access.hasPermission(req.user, 'questions.manage') ? next() : res.status(403).json({ message: 'Question Bank permission is required.' }));
+router.post('/preview', controller.preview);
+router.post('/archive', controller.archive);
+router.post('/undo', controller.undo);
+router.get('/batches', controller.batches);
+module.exports = router;

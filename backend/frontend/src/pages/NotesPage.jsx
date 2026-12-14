@@ -1,5 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { contentAPI, curriculumAPI } from "../utils/api";
+import { SCHOOL_CHAPTERS, SCHOOL_SYLLABUS_EDITION, subjectsForPreparation, classesForPreparation, examsForPreparation, normalizeSchoolSubject } from '../utils/schoolSyllabus';
 import { COMBINED_SENIOR_CLASS, isEntrancePreparation, studentPreparationClass } from "../utils/preparationScope";
 import { useAuth } from "../context/AuthContext";
 import { Link, useLocation } from "react-router-dom";
@@ -50,6 +51,8 @@ This prevents Study Notes and NAVTA Test from drifting apart.
 */
 
 const SUBJECT_CONFIG = {
+Science: { icon: FlaskConical, color: "blue", preparations: ["Boards"] },
+"Social Science": { icon: BookOpen, color: "purple", preparations: ["Boards"] },
 Physics: {
 icon: Atom,
 color: "blue",
@@ -86,7 +89,7 @@ const CLASSES = ["Class 6","Class 7","Class 8","Class 9","Class 10","Class 11","
 // NAVTA Test uses "Maths". Older Study Notes data may still say
 // "Math" or "Mathematics", so keep all three names compatible.
 const getSubjectConfigKey = (subjectName = "") => {
-const value = String(subjectName || "").trim().toLowerCase();
+const value = normalizeSchoolSubject(subjectName).toLowerCase();
 
 if (
 value === "maths" ||
@@ -399,14 +402,13 @@ const savedPreparationTrack = String(user?.preparationTrack || user?.examGoal ||
 const normalizedSavedClass = String(user?.classLevel || "").trim().toLowerCase();
 const isSeniorSavedClass = /class\s*1[12]|\b1[12](st|th)?\b/.test(normalizedSavedClass);
 const allowedStudentSubjects = useMemo(() => {
-  if (!user?.classLevel || !isSeniorSavedClass) return null;
-  if (savedPreparationTrack === "JEE") return ["Physics", "Chemistry", "Maths", "Mathematics"];
-  if (savedPreparationTrack === "NEET") return ["Physics", "Chemistry", "Biology"];
-  return null;
+  if (!user?.classLevel) return null;
+  return subjectsForPreparation(user.classLevel, isSeniorSavedClass && ['NEET','JEE'].includes(savedPreparationTrack) ? savedPreparationTrack : 'Boards');
 }, [user?.classLevel, isSeniorSavedClass, savedPreparationTrack]);
 
 const [chapters, setChapters] = useState([]);
 const [selectedChapter, setSelectedChapter] = useState("");
+const [includeLegacyChapters, setIncludeLegacyChapters] = useState(false);
 
 const [notes, setNotes] = useState([]);
 const [selectedNote, setSelectedNote] = useState(null);
@@ -430,7 +432,7 @@ useEffect(() => {
   Promise.all([
     curriculumAPI.getClasses(),
     curriculumAPI.getPreparationMethods(),
-    curriculumAPI.getSubjects()
+    curriculumAPI.getSubjects({ includeDefaults: true })
   ])
     .then(([classResponse, methodResponse, subjectResponse]) => {
       const classRows = Array.isArray(classResponse?.data) ? classResponse.data : Array.isArray(classResponse) ? classResponse : [];
@@ -472,14 +474,15 @@ const selectedCurriculumMethods = (selectedCurriculumSubject?.preparationMethods
     ? curriculumPreparationMethods.find((method) => String(method?._id || method?.id) === item)?.name || item
     : item?.name || curriculumPreparationMethods.find((method) => String(method?._id || method?.id) === String(item?._id || item))?.name)
   .filter(Boolean);
-const availableNotePreparations = selectedCurriculumMethods.length
+const availableNotePreparations = (selectedCurriculumMethods.length
   ? selectedCurriculumMethods
-  : (SUBJECT_CONFIG[getSubjectConfigKey(selectedSubject?.name)]?.preparations || []);
+  : (SUBJECT_CONFIG[getSubjectConfigKey(selectedSubject?.name)]?.preparations || [])).filter(exam =>
+    !SUBJECT_CONFIG[getSubjectConfigKey(selectedSubject?.name)] || examsForPreparation(selectedSubject?.name, user?.classLevel || selectedClass).includes(exam));
 const selectedCurriculumMethod = curriculumPreparationMethods.find((item) =>
   String(item?.name || "").trim().toLowerCase() === String(selectedExam || "").trim().toLowerCase()
 );
 const noteClassNamesForSelection = (() => {
-  if (isEntrancePreparation(selectedExam)) return [COMBINED_SENIOR_CLASS];
+  if (isEntrancePreparation(selectedExam)) return classesForPreparation(selectedSubject?.name, selectedExam).length ? [COMBINED_SENIOR_CLASS] : [];
   const legacyNames = [...CLASSES];
   const allNames = [...new Set([...legacyNames, ...curriculumClasses])];
   const resolveNames = (list = []) => list.map((item) => typeof item === "string"
@@ -494,7 +497,10 @@ const noteClassNamesForSelection = (() => {
   let addedClasses = [...addedNames];
   if (methodClasses.length) addedClasses = addedClasses.filter((name) => methodClasses.includes(name));
   if (subjectClasses.length) addedClasses = addedClasses.filter((name) => subjectClasses.includes(name));
-  return [...new Set([...legacyNames, ...addedClasses])];
+  const canonical = normalizeSchoolSubject(selectedSubject?.name);
+  const validClasses = classesForPreparation(canonical, selectedExam);
+  return [...new Set([...legacyNames, ...addedClasses])].filter(name =>
+    (!SUBJECT_CONFIG[canonical] || validClasses.includes(name)) && (!user?.classLevel || name === user.classLevel));
 })();
 
 useEffect(() => {
@@ -744,7 +750,8 @@ try {
       ? await contentAPI.getNavtaChapters(
           subjectName,
           selectedClass,
-          selectedExam
+          selectedExam,
+          { includeLegacy: includeLegacyChapters }
         )
       : await contentAPI.getChapters(
           subjectName,
@@ -893,6 +900,7 @@ cancelled = true;
 selectedSubject,
 selectedExam,
 selectedClass,
+includeLegacyChapters,
 curriculumClasses,
 panicState,
 panicChapter,
@@ -1418,7 +1426,7 @@ return (
 
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4 sm:gap-4">
 
-        {subjects.filter((subject) => !allowedStudentSubjects || allowedStudentSubjects.some((name) => name.toLowerCase() === String(subject?.name || "").trim().toLowerCase())).map((subject) => {
+        {subjects.filter((subject) => !allowedStudentSubjects || allowedStudentSubjects.includes(normalizeSchoolSubject(subject?.name))).map((subject) => {
 
           const config =
             SUBJECT_CONFIG[
@@ -1638,6 +1646,13 @@ return (
 
         {/* SEARCH */}
 
+        {Object.keys(SCHOOL_CHAPTERS[normalizeSchoolSubject(selectedSubject?.name)] || {}).includes(selectedClass) && <div className="text-xs text-slate-500">
+          <p>Current NCERT {SCHOOL_SYLLABUS_EDITION.academicYear} chapters are shown by default.</p>
+          <button type="button" className="mt-2 font-semibold text-primary-500" aria-pressed={includeLegacyChapters} onClick={() => {
+            setIncludeLegacyChapters(value => !value); setSelectedChapter(''); setNotes([]); setSelectedNote(null);
+          }}>{includeLegacyChapters ? 'Show current chapters only' : 'Show previous edition / custom resources'}</button>
+        </div>}
+
         <div className="relative w-full max-w-md">
 
           <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
@@ -1700,6 +1715,7 @@ return (
 
                     <span className="min-w-0 flex-1 break-words">
                       {chapter.title}
+                      {chapter.isCurrentSyllabus === false && <span className="mt-0.5 block text-[10px] opacity-80">Previous edition / custom chapter</span>}
                       {isEntrancePreparation(selectedExam) && (
                         <span className="mt-0.5 block text-[10px] opacity-80">{chapter.classLevel || chapter.className}</span>
                       )}
@@ -1762,7 +1778,7 @@ return (
           {/* NOTE READER */}
 
           <div className="min-w-0 lg:col-span-3">
-            <ChapterRevision subject={getSubjectConfigKey(selectedSubject?.name)} classLevel={chapters.find(item => String(item._id) === String(selectedChapter))?.classLevel || selectedClass} exam={selectedExam} chapter={chapters.find(item => String(item._id) === String(selectedChapter))?.title} />
+            {chapters.find(item => String(item._id) === String(selectedChapter))?.isCurrentSyllabus !== false && <ChapterRevision subject={getSubjectConfigKey(selectedSubject?.name)} classLevel={chapters.find(item => String(item._id) === String(selectedChapter))?.classLevel || selectedClass} exam={selectedExam} chapter={chapters.find(item => String(item._id) === String(selectedChapter))?.title} />}
 
             {notesLoading ? (
               <div className="flex min-h-[350px] flex-col items-center justify-center rounded-3xl border-2 border-dashed border-slate-200 px-5 dark:border-slate-800 sm:min-h-[400px]">

@@ -9,6 +9,9 @@ import PYQQuestions from './PYQQuestions';
 import PYQDownload from './PYQDownload';
 import { uploadPaperPdf } from '../utils/pyqFiles';
 import { COMBINED_SENIOR_CLASS } from '../utils/preparationScope';
+import usePreparedPdf from '../hooks/usePreparedPdf';
+import { PreparedPdfStatus } from './PdfScanCheck';
+import { normalizeSchoolSubject } from '../utils/schoolSyllabus';
 
 const fieldClass = 'w-full rounded-xl border border-slate-200 px-3 py-2 text-sm text-slate-800 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100';
 const labelClass = 'grid gap-1 text-sm font-semibold text-slate-700 dark:text-slate-300';
@@ -39,7 +42,24 @@ export default function AdminCatalog({ kind, subjects = [] }) {
   const [fileMode, setFileMode] = useState(true);
   const [pdfFile, setPdfFile] = useState(null);
   const [savedFile, setSavedFile] = useState(null);
+  const [preparedFile, setPreparedFile] = useState(null);
+  const [preparedRange, setPreparedRange] = useState(null);
+  const [preparedSubject, setPreparedSubject] = useState('');
+  const preparedMessage = usePreparedPdf('pyq', (file, metadata) => {
+    if (busy) throw new Error('Finish the current paper operation before loading another PDF.');
+    setEditingId(''); setSavedFile(null); setPdfFile(null); setPreparedFile(file); setScanMode(true);
+    setPreparedRange(metadata.range || null);
+    setPreparedSubject(typeof metadata.subject === 'string' ? normalizeSchoolSubject(metadata.subject) : '');
+    setForm({ ...emptyPaper, ...Object.fromEntries(Object.keys(emptyPaper).filter(key => typeof metadata[key] === 'string').map(key => [key, metadata[key]])),
+      title: String(metadata.title || file.name.replace(/\.pdf$/i, '')).slice(0, 180) });
+    setMessage('Prepared PDF loaded for a new paper. Existing paper attachments stay unchanged.');
+  }, { enabled: isPaper });
   const subjectId = isPaper ? form.subjectId : '';
+  useEffect(() => {
+    if (!isPaper || !preparedFile || !preparedSubject || form.subjectId) return;
+    const subject = subjects.find(item => normalizeSchoolSubject(item.name) === preparedSubject);
+    if (subject) setForm(value => value.subjectId ? value : { ...value, subjectId: String(subject._id || subject.id) });
+  }, [isPaper, preparedFile, preparedSubject, form.subjectId, subjects]);
   const isFullPaper = isPaper && form.paperScope === 'full';
 
   useEffect(() => {
@@ -95,6 +115,9 @@ export default function AdminCatalog({ kind, subjects = [] }) {
     setError('');
     setPdfFile(null);
     setSavedFile(null);
+    setPreparedFile(null);
+    setPreparedRange(null);
+    setPreparedSubject('');
   };
 
   const edit = (item) => {
@@ -274,6 +297,7 @@ export default function AdminCatalog({ kind, subjects = [] }) {
             {editingId && <Button variant="secondary" disabled={busy} onClick={resetForm}>Cancel edit</Button>}
           </div>
           {isPaper && scanMode && <PYQPdfImport key={editingId || 'new-paper'} metadata={form} subjectName={currentSubject?.name || ''}
+            preparedFile={preparedFile} preparedRange={preparedRange}
             chapterName={chapters.find(chapter => chapter._id === form.chapterId)?.title || ''} hasSavedFile={Boolean(savedFile?.size)}
             paperId={editingId} onBusy={setBusy} onSaved={(count, bankCount = 0) => {
               resetForm(); setScanMode(false); setMessage(`${count} questions saved to the paper.${bankCount ? ` ${bankCount} also added to Question Bank.` : ''}`); setStatus('all'); setPage(1); refresh();
@@ -290,6 +314,7 @@ export default function AdminCatalog({ kind, subjects = [] }) {
           </select>
         </label>
         {message && <p role="status" className="mt-3 text-sm text-emerald-600 dark:text-emerald-400">{message}</p>}
+        <PreparedPdfStatus value={preparedMessage} />
         {error && <p role="alert" className="mt-3 text-sm text-red-600 dark:text-red-400">{error}</p>}
         {loading ? (
           <p role="status" className="mt-4 text-sm text-slate-500">Loading…</p>

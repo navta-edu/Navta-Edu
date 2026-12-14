@@ -1,5 +1,6 @@
 const { isObjectIdOrHexString } = require("mongoose");
 const NavtaQuestion = require("../models/NavtaQuestion");
+const { findExact, validatedUpdate } = require('../services/questionDeduplication');
 const { recordAdminActivity } = require("../services/adminActivity");
 const {
   planQuestionAttachments,
@@ -24,6 +25,7 @@ function requestError(statusCode, message) {
 }
 
 function respondWithError(res, error) {
+  if (error.code === 11000) error = requestError(409, 'An exact copy was saved concurrently. Refresh the question bank; the existing question was kept.');
   const status = error.statusCode || 500;
   if (status === 500) console.error("NAVTA QUESTION BANK ERROR:", error);
   return res.status(status).json({
@@ -132,6 +134,8 @@ async function validateQuestion(question) {
 function responseQuestion(question) {
   const result = question.toObject();
   delete result.imageContentHash;
+  delete result.deduplicationHash;
+  delete result.duplicateSources;
   return { ...result, workflowStatus: getWorkflowStatus(result) };
 }
 
@@ -163,11 +167,14 @@ async function updateQuestion(req, res) {
         question.imageCropSource = "ai";
       }
     }
+    await validateQuestion(question);
+    const exactCopy = await findExact(question, { excludeId: question._id });
+    if (exactCopy) throw requestError(409, 'These changes would copy an existing question. The current saved question was kept; open the existing copy instead.');
     const duplicates = await findQuestionDuplicates(question, { excludeId: question._id });
     const update = question.getChanges();
     const changed = Object.keys(update).length > 0;
     const saved = changed
-      ? await NavtaQuestion.findOneAndUpdate(versionFilter(question), { ...update, $inc: { ...update.$inc, __v: 1 } }, { new: true })
+      ? await validatedUpdate(NavtaQuestion.findOneAndUpdate(versionFilter(question), { ...update, $inc: { ...update.$inc, __v: 1 } }, { new: true }), question)
       : question;
     if (!saved) throw requestError(409, "This question changed. Refresh the question bank before saving.");
     persisted = true;
@@ -194,6 +201,7 @@ async function transitionQuestion(req, res) {
     const { updatedAt, version, workflowStatus } = req.body || {};
     const question = await readQuestion(req.params.id);
     assertQuestionVersion(question, updatedAt, version);
+    if (question.duplicateOf && workflowStatus !== 'archived') throw requestError(409, 'This copy belongs to a duplicate cleanup. Use Undo on Duplicate Questions to restore it.');
     const nextFields = workflowFields(workflowStatus);
     const update = { $set: nextFields, $inc: { __v: 1 } };
 
@@ -205,6 +213,7 @@ async function transitionQuestion(req, res) {
       if (workflowStatus === "published" || workflowStatus === "review") {
         candidate.workflowStatus = workflowStatus;
         await validateQuestion(candidate);
+        if (await findExact(candidate, { excludeId: candidate._id })) throw requestError(409, 'An exact copy already exists. Use Duplicate Questions cleanup before publishing this copy.');
       }
     };
 
@@ -230,7 +239,8 @@ async function transitionQuestion(req, res) {
       });
     } else {
       await checkTransition(question);
-      saved = await NavtaQuestion.findOneAndUpdate(versionFilter(question), update, { new: true });
+      question.workflowStatus = workflowStatus;
+      saved = await validatedUpdate(NavtaQuestion.findOneAndUpdate(versionFilter(question), update, { new: true }), question);
     }
     if (!saved) throw requestError(409, "This question changed. Refresh the question bank before saving.");
     const action = { draft: "Moved to draft", review: "Sent for review", published: "Published", archived: "Archived" }[workflowStatus];

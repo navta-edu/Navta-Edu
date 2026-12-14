@@ -38,7 +38,7 @@ const upload = multer({ storage: multer.memoryStorage(), limits: { fileSize: rev
 const readUpload = (req, res, next) => upload(req, res, error => error ? res.status(400).json({ message: 'Choose one PDF up to 10 MB.' }) : next());
 
 router.use(protect);
-router.get('/config', (req, res) => res.json({ chapters, exams: ['Boards', 'NEET', 'JEE'], importLimits: { fileMegabytes: 10, pages: 12 } }));
+router.get('/config', (req, res) => res.json({ chapters, exams: ['Boards', 'NEET', 'JEE'], importLimits: { fileMegabytes: 10, pages: 12 }, schoolSyllabus: require('../config/ncertSchoolSyllabus.json') }));
 router.get('/', wrap(async (req, res) => {
   const key = revisionImport.identity(req.query);
   if (!key) return res.status(400).json({ message: 'Choose a valid subject, class, preparation, and chapter.' });

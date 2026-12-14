@@ -11,10 +11,14 @@
 // 4. PYQ / future content systems
 //
 // IMPORTANT:
-// Add or remove chapters ONLY HERE.
+// Senior chapter lists live here; current NCERT Classes 6–10
+// are sourced in ncertSchoolSyllabus.json with edition metadata.
 // Any page using the chapter API will automatically
 // receive the updated chapter list.
 // =====================================================
+
+const schoolSyllabus = require('./ncertSchoolSyllabus.json');
+const { normalizeSubject, normalizeClass } = require('../services/schoolSubjects');
 
 const chapters = {
   Physics: {
@@ -156,6 +160,14 @@ const chapters = {
   }
 };
 
+// Add the current school textbook series without changing senior lists or
+// rewriting any stored question/chapter records from previous editions.
+for (const [classLevel, subjects] of Object.entries(schoolSyllabus.classes)) {
+  for (const [subject, section] of Object.entries(subjects)) {
+    (chapters[subject] ||= {})[classLevel] = section.books.flatMap(book => book.chapters);
+  }
+}
+
 // =====================================================
 // SUBJECT ALIASES
 // =====================================================
@@ -167,77 +179,36 @@ const chapters = {
 // Both should resolve to the same chapter list.
 // =====================================================
 
-const SUBJECT_ALIASES = {
-  physics: "Physics",
-  chemistry: "Chemistry",
-
-  maths: "Maths",
-  math: "Maths",
-  mathematics: "Maths",
-
-  biology: "Biology",
-  bio: "Biology"
-};
-
-// =====================================================
-// CLASS ALIASES
-// =====================================================
-
-const CLASS_ALIASES = {
-  "11": "Class 11",
-  "class 11": "Class 11",
-  "class11": "Class 11",
-  "xi": "Class 11",
-
-  "12": "Class 12",
-  "class 12": "Class 12",
-  "class12": "Class 12",
-  "xii": "Class 12"
-};
-
 // =====================================================
 // NORMALIZE SUBJECT
 // =====================================================
 
-const normalizeSubjectName = (value = "") => {
-  const raw = String(value || "").trim();
-
-  if (!raw) {
-    return "";
-  }
-
-  if (chapters[raw]) {
-    return raw;
-  }
-
-  return (
-    SUBJECT_ALIASES[raw.toLowerCase()] ||
-    ""
-  );
-};
+const normalizeSubjectName = normalizeSubject;
 
 // =====================================================
 // NORMALIZE CLASS
 // =====================================================
 
-const normalizeClassName = (value = "") => {
-  const raw = String(value || "").trim();
+const normalizeClassName = normalizeClass;
 
-  if (!raw) {
-    return "";
-  }
+const getSyllabusMetadata = (subject = '', classLevel = '') => {
+  const section = schoolSyllabus.classes[normalizeClass(classLevel)]?.[normalizeSubject(subject)];
+  return section ? {
+    academicYear: schoolSyllabus.academicYear,
+    verifiedOn: schoolSyllabus.verifiedOn,
+    catalogVersion: schoolSyllabus.catalogVersion,
+    ...JSON.parse(JSON.stringify(section)),
+  } : null;
+};
 
-  if (
-    raw === "Class 11" ||
-    raw === "Class 12"
-  ) {
-    return raw;
-  }
-
-  return (
-    CLASS_ALIASES[raw.toLowerCase()] ||
-    ""
-  );
+// Resolve spelling punctuation only, so existing links can keep their IDs.
+// Chapters from a different NCERT edition are never mapped by position.
+const canonicalChapterName = (subject, classLevel, value = '') => {
+  const list = chapters[normalizeSubject(subject)]?.[normalizeClass(classLevel)] || [];
+  if (list.includes(value)) return value;
+  const key = text => String(text).normalize('NFKC').toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
+  const incoming = key(value);
+  return incoming ? list.find(name => key(name) === incoming) || '' : '';
 };
 
 // =====================================================
@@ -267,7 +238,7 @@ const getClassesForSubject = (
 
   return Object.keys(
     chapters[normalizedSubject]
-  );
+  ).sort((a, b) => Number(a.replace('Class ', '')) - Number(b.replace('Class ', '')));
 };
 
 // =====================================================
@@ -503,6 +474,16 @@ Object.defineProperties(
         getStructuredChapters,
       enumerable:
         false
+    },
+
+    getSyllabusMetadata: {
+      value: getSyllabusMetadata,
+      enumerable: false
+    },
+
+    canonicalChapterName: {
+      value: canonicalChapterName,
+      enumerable: false
     }
   }
 );

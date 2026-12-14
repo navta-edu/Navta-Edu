@@ -1,0 +1,594 @@
+{
+  "academicYear": "2026-27",
+  "verifiedOn": "2026-12-14",
+  "publisher": "NCERT",
+  "catalogVersion": "ncert-school-2026-27",
+  "sourceIndex": "https://ncert.nic.in/textbook.php",
+  "curriculumSource": "https://www.ncert.nic.in/syllabus_nep.php?ln=en",
+  "editionPolicy": "Classes 6–9 use the current NCF-SE 2023 textbook series, including the June 2026 Class 8 Social Science Part II replacement. Class 10 uses the rationalised 2026–27 reprints. Book contents are listed; board-specific assessment exclusions are not a separate syllabus. Existing stored legacy chapters are not renamed or deleted.",
+  "classes": {
+    "Class 6": {
+      "Maths": {
+        "framework": "NCF-SE 2023",
+        "books": [
+          {
+            "title": "Ganita Prakash",
+            "firstEdition": "August 2024",
+            "edition": "August 2024",
+            "source": "https://ncert.nic.in/textbook/pdf/fegp1ps.pdf",
+            "contentsPages": [
+              19
+            ],
+            "chapters": [
+              "Patterns in Mathematics",
+              "Lines and Angles",
+              "Number Play",
+              "Data Handling and Presentation",
+              "Prime Time",
+              "Perimeter and Area",
+              "Fractions",
+              "Playing with Constructions",
+              "Symmetry",
+              "The Other Side of Zero"
+            ]
+          }
+        ]
+      },
+      "Science": {
+        "framework": "NCF-SE 2023",
+        "books": [
+          {
+            "title": "Curiosity",
+            "firstEdition": "July 2024",
+            "edition": "July 2024",
+            "source": "https://ncert.nic.in/textbook/pdf/fecu1ps.pdf",
+            "contentsPages": [
+              17
+            ],
+            "chapters": [
+              "The Wonderful World of Science",
+              "Diversity in the Living World",
+              "Mindful Eating: A Path to a Healthy Body",
+              "Exploring Magnets",
+              "Measurement of Length and Motion",
+              "Materials Around Us",
+              "Temperature and its Measurement",
+              "A Journey through States of Water",
+              "Methods of Separation in Everyday Life",
+              "Living Creatures: Exploring their Characteristics",
+              "Nature’s Treasures",
+              "Beyond Earth"
+            ]
+          }
+        ]
+      },
+      "Social Science": {
+        "framework": "NCF-SE 2023",
+        "books": [
+          {
+            "title": "Exploring Society: India and Beyond",
+            "firstEdition": "June 2024",
+            "edition": "June 2024",
+            "source": "https://ncert.nic.in/textbook/pdf/fees1ps.pdf",
+            "contentsPages": [
+              19
+            ],
+            "chapters": [
+              "Locating Places on the Earth",
+              "Oceans and Continents",
+              "Landforms and Life",
+              "Timeline and Sources of History",
+              "India, That Is Bharat",
+              "The Beginnings of Indian Civilisation",
+              "India's Cultural Roots",
+              "Unity in Diversity, or 'Many in the One'",
+              "Family and Community",
+              "Grassroots Democracy — Part 1: Governance",
+              "Grassroots Democracy — Part 2: Local Government in Rural Areas",
+              "Grassroots Democracy — Part 3: Local Government in Urban Areas",
+              "The Value of Work",
+              "Economic Activities Around Us"
+            ]
+          }
+        ]
+      }
+    },
+    "Class 7": {
+      "Maths": {
+        "framework": "NCF-SE 2023",
+        "books": [
+          {
+            "title": "Ganita Prakash",
+            "part": "Part I",
+            "firstEdition": "April 2025",
+            "edition": "April 2025",
+            "source": "https://ncert.nic.in/textbook/pdf/gegp1ps.pdf",
+            "contentsPages": [
+              17
+            ],
+            "chapters": [
+              "Large Numbers Around Us",
+              "Arithmetic Expressions",
+              "A Peek Beyond the Point",
+              "Expressions using Letter-Numbers",
+              "Parallel and Intersecting Lines",
+              "Number Play",
+              "A Tale of Three Intersecting Lines",
+              "Working with Fractions"
+            ]
+          },
+          {
+            "title": "Ganita Prakash",
+            "part": "Part II",
+            "firstEdition": "October 2025",
+            "edition": "October 2025",
+            "source": "https://ncert.nic.in/textbook/pdf/gegp2ps.pdf",
+            "contentsPages": [
+              17
+            ],
+            "chapters": [
+              "Geometric Twins",
+              "Operations with Integers",
+              "Finding Common Ground",
+              "Another Peek Beyond the Point",
+              "Connecting the Dots...",
+              "Constructions and Tilings",
+              "Finding the Unknown"
+            ]
+          }
+        ]
+      },
+      "Science": {
+        "framework": "NCF-SE 2023",
+        "books": [
+          {
+            "title": "Curiosity",
+            "firstEdition": "April 2025",
+            "edition": "April 2025",
+            "source": "https://ncert.nic.in/textbook/pdf/gecu1ps.pdf",
+            "contentsPages": [
+              19
+            ],
+            "chapters": [
+              "The Ever-Evolving World of Science",
+              "Exploring Substances: Acidic, Basic, and Neutral",
+              "Electricity: Circuits and their Components",
+              "The World of Metals and Non-metals",
+              "Changes Around Us: Physical and Chemical",
+              "Adolescence: A Stage of Growth and Change",
+              "Heat Transfer in Nature",
+              "Measurement of Time and Motion",
+              "Life Processes in Animals",
+              "Life Processes in Plants",
+              "Light: Shadows and Reflections",
+              "Earth, Moon, and the Sun"
+            ]
+          }
+        ]
+      },
+      "Social Science": {
+        "framework": "NCF-SE 2023",
+        "books": [
+          {
+            "title": "Exploring Society: India and Beyond",
+            "part": "Part I",
+            "firstEdition": "April 2025",
+            "edition": "April 2025",
+            "source": "https://ncert.nic.in/textbook/pdf/gees1ps.pdf",
+            "contentsPages": [
+              21
+            ],
+            "chapters": [
+              "Geographical Diversity of India",
+              "Understanding the Weather",
+              "Climates of India",
+              "New Beginnings: Cities and States",
+              "The Rise of Empires",
+              "The Age of Reorganisation",
+              "The Gupta Era: An Age of Tireless Creativity",
+              "How the Land Becomes Sacred",
+              "From the Rulers to the Ruled: Types of Governments",
+              "The Constitution of India — An Introduction",
+              "From Barter to Money",
+              "Understanding Markets"
+            ]
+          },
+          {
+            "title": "Exploring Society: India and Beyond",
+            "part": "Part II",
+            "firstEdition": "November 2025",
+            "edition": "November 2025",
+            "source": "https://ncert.nic.in/textbook/pdf/gees2ps.pdf",
+            "contentsPages": [
+              15
+            ],
+            "chapters": [
+              "The Story of Indian Farming",
+              "India and Her Neighbours",
+              "Empires and Kingdoms: 6th to 10th Centuries",
+              "Turning Tides: 11th and 12th Centuries",
+              "India, a Home to Many",
+              "The State, the Government, and You",
+              "Infrastructure: Engine of India’s Development",
+              "Banks and the Magic of Finance"
+            ]
+          }
+        ]
+      }
+    },
+    "Class 8": {
+      "Maths": {
+        "framework": "NCF-SE 2023",
+        "books": [
+          {
+            "title": "Ganita Prakash",
+            "part": "Part I",
+            "firstEdition": "July 2025",
+            "edition": "July 2025",
+            "source": "https://ncert.nic.in/textbook/pdf/hegp1ps.pdf",
+            "contentsPages": [
+              15
+            ],
+            "chapters": [
+              "A Square and A Cube",
+              "Power Play",
+              "A Story of Numbers",
+              "Quadrilaterals",
+              "Number Play",
+              "We Distribute, Yet Things Multiply",
+              "Proportional Reasoning-1"
+            ]
+          },
+          {
+            "title": "Ganita Prakash",
+            "part": "Part II",
+            "firstEdition": "December 2025",
+            "edition": "December 2025",
+            "source": "https://ncert.nic.in/textbook/pdf/hegp2ps.pdf",
+            "contentsPages": [
+              15
+            ],
+            "chapters": [
+              "Fractions in Disguise",
+              "The Baudhayana-Pythagoras Theorem",
+              "Proportional Reasoning-2",
+              "Exploring Some Geometric Themes",
+              "Tales by Dots and Lines",
+              "Algebra Play",
+              "Area"
+            ]
+          }
+        ]
+      },
+      "Science": {
+        "framework": "NCF-SE 2023",
+        "books": [
+          {
+            "title": "Curiosity",
+            "firstEdition": "June 2025",
+            "edition": "June 2025",
+            "source": "https://ncert.nic.in/textbook/pdf/hecu1ps.pdf",
+            "contentsPages": [
+              19
+            ],
+            "chapters": [
+              "Exploring the Investigative World of Science",
+              "The Invisible Living World: Beyond Our Naked Eye",
+              "Health: The Ultimate Treasure",
+              "Electricity: Magnetic and Heating Effects",
+              "Exploring Forces",
+              "Pressure, Winds, Storms, and Cyclones",
+              "Particulate Nature of Matter",
+              "Nature of Matter: Elements, Compounds, and Mixtures",
+              "The Amazing World of Solutes, Solvents, and Solutions",
+              "Light: Mirrors and Lenses",
+              "Keeping Time with the Skies",
+              "How Nature Works in Harmony",
+              "Our Home: Earth, a Unique Life Sustaining Planet"
+            ]
+          }
+        ]
+      },
+      "Social Science": {
+        "framework": "NCF-SE 2023",
+        "books": [
+          {
+            "title": "Exploring Society: India and Beyond",
+            "part": "Part I",
+            "firstEdition": "July 2025",
+            "edition": "July 2025",
+            "source": "https://ncert.nic.in/textbook/pdf/hees1ps.pdf",
+            "contentsPages": [
+              21
+            ],
+            "chapters": [
+              "Natural Resources and Their Use",
+              "Reshaping India’s Political Map",
+              "The Rise of the Marathas",
+              "The Colonial Era in India",
+              "Universal Franchise and India’s Electoral System",
+              "The Parliamentary System: Legislature and Executive",
+              "Factors of Production"
+            ]
+          },
+          {
+            "title": "Exploring Society: India and Beyond",
+            "part": "Part II",
+            "firstEdition": "June 2026",
+            "edition": "June 2026",
+            "source": "https://ncert.nic.in/textbook/pdf/hees2ps.pdf",
+            "contentsPages": [
+              17
+            ],
+            "chapters": [
+              "World Geography: Some Glimpses",
+              "India’s Long Road to Independence",
+              "A Journey Through Indian Architecture",
+              "The Role of the Judiciary in Our Society",
+              "Citizenship: Rights and Duties",
+              "Dynamics of Population",
+              "India’s Urban Landscape",
+              "Cultural Currents: 13th to 17th Centuries"
+            ]
+          }
+        ]
+      }
+    },
+    "Class 9": {
+      "Maths": {
+        "framework": "NCF-SE 2023",
+        "books": [
+          {
+            "title": "Ganita Manjari",
+            "part": "Part I",
+            "firstEdition": "April 2026",
+            "edition": "April 2026",
+            "source": "https://ncert.nic.in/textbook/pdf/iemh1ps.pdf",
+            "contentsPages": [
+              19
+            ],
+            "chapters": [
+              "Orienting Yourself: The Use of Coordinates",
+              "Introduction to Linear Polynomials",
+              "The World of Numbers",
+              "Exploring Algebraic Identities",
+              "I’m Up and Down, and Round and Round",
+              "Measuring Space: Perimeter and Area",
+              "The Mathematics of Maybe: Introduction to Probability",
+              "Predicting What Comes Next: Exploring Sequences and Progressions"
+            ]
+          },
+          {
+            "title": "Ganita Manjari",
+            "part": "Part II",
+            "firstEdition": "August 2026",
+            "edition": "August 2026",
+            "source": "https://ncert.nic.in/textbook/pdf/iemh2ps.pdf",
+            "contentsPages": [
+              19
+            ],
+            "chapters": [
+              "Propositions and their Converses",
+              "How Quantities Combine: Understanding Data",
+              "The World of Algorithms",
+              "Quadrilaterals",
+              "Two Variables, One Line",
+              "Math of Space: Surface Area and Volume"
+            ]
+          }
+        ]
+      },
+      "Science": {
+        "framework": "NCF-SE 2023",
+        "books": [
+          {
+            "title": "Exploration",
+            "firstEdition": "April 2026",
+            "edition": "April 2026",
+            "source": "https://ncert.nic.in/textbook/pdf/iesc1ps.pdf",
+            "contentsPages": [
+              19
+            ],
+            "chapters": [
+              "Exploration: Entering the World of Secondary Science",
+              "Cell: The Building Block of Life",
+              "Tissues in Action",
+              "Describing Motion Around Us",
+              "Exploring Mixtures and their Separation",
+              "How Forces Affect Motion",
+              "Work, Energy, and Simple Machines",
+              "Journey Inside the Atom",
+              "Atomic Foundations of Matter",
+              "Sound Waves: Characteristics and Applications",
+              "Reproduction: How Life Continues",
+              "Patterns in Life: Diversity and Classification",
+              "Earth as a System: Energy, Matter, and Life"
+            ]
+          }
+        ]
+      },
+      "Social Science": {
+        "framework": "NCF-SE 2023",
+        "books": [
+          {
+            "title": "Understanding Society: India and Beyond",
+            "part": "Part I",
+            "firstEdition": "June 2026",
+            "edition": "June 2026",
+            "source": "https://ncert.nic.in/textbook/pdf/iest1ps.pdf",
+            "contentsPages": [
+              23
+            ],
+            "chapters": [
+              "Understanding Social Science",
+              "Shaping of the Earth’s Surface",
+              "Atmosphere and Climate",
+              "Early Humans and Beginning of Civilisation",
+              "State and Society up to 1000 CE",
+              "Democracy",
+              "Elections",
+              "Building Blocks in Economics: The Problem of Choice",
+              "The Price Puzzle: What Drives the Market"
+            ]
+          },
+          {
+            "title": "Understanding Society: India and Beyond",
+            "part": "Part II",
+            "firstEdition": "September 2026",
+            "edition": "September 2026",
+            "source": "https://ncert.nic.in/textbook/pdf/iest2ps.pdf",
+            "contentsPages": [
+              23
+            ],
+            "chapters": [
+              "Oceans and Life",
+              "Life on Earth",
+              "Resistance and Resilience (1000–1700 CE)",
+              "Governance and Public Policy",
+              "Managing Your Personal Finances",
+              "From Ideas to Startups"
+            ]
+          }
+        ]
+      }
+    },
+    "Class 10": {
+      "Maths": {
+        "framework": "Rationalised NCERT 2026–27",
+        "books": [
+          {
+            "title": "Mathematics",
+            "firstEdition": "December 2006",
+            "edition": "Rationalised reprint 2026–27",
+            "source": "https://ncert.nic.in/textbook/pdf/jemh1ps.pdf",
+            "contentsPages": [
+              11,
+              12,
+              13
+            ],
+            "chapters": [
+              "Real Numbers",
+              "Polynomials",
+              "Pair of Linear Equations in Two Variables",
+              "Quadratic Equations",
+              "Arithmetic Progressions",
+              "Triangles",
+              "Coordinate Geometry",
+              "Introduction to Trigonometry",
+              "Some Applications of Trigonometry",
+              "Circles",
+              "Areas Related to Circles",
+              "Surface Areas and Volumes",
+              "Statistics",
+              "Probability"
+            ]
+          }
+        ]
+      },
+      "Science": {
+        "framework": "Rationalised NCERT 2026–27",
+        "books": [
+          {
+            "title": "Science",
+            "firstEdition": "December 2006",
+            "edition": "Rationalised reprint 2026–27",
+            "source": "https://ncert.nic.in/textbook/pdf/jesc1ps.pdf",
+            "contentsPages": [
+              11
+            ],
+            "chapters": [
+              "Chemical Reactions and Equations",
+              "Acids, Bases and Salts",
+              "Metals and Non-metals",
+              "Carbon and its Compounds",
+              "Life Processes",
+              "Control and Coordination",
+              "How do Organisms Reproduce?",
+              "Heredity",
+              "Light – Reflection and Refraction",
+              "The Human Eye and the Colourful World",
+              "Electricity",
+              "Magnetic Effects of Electric Current",
+              "Our Environment"
+            ]
+          }
+        ]
+      },
+      "Social Science": {
+        "framework": "Rationalised NCERT 2026–27",
+        "books": [
+          {
+            "title": "Contemporary India II",
+            "part": "Geography",
+            "firstEdition": "January 2006",
+            "edition": "Rationalised reprint 2026–27",
+            "source": "https://ncert.nic.in/textbook/pdf/jess1ps.pdf",
+            "contentsPages": [
+              11
+            ],
+            "chapters": [
+              "Resources and Development",
+              "Forest and Wildlife Resources",
+              "Water Resources",
+              "Agriculture",
+              "Minerals and Energy Resources",
+              "Manufacturing Industries",
+              "Lifelines of National Economy"
+            ]
+          },
+          {
+            "title": "Understanding Economic Development",
+            "part": "Economics",
+            "firstEdition": "December 2006",
+            "edition": "Rationalised reprint 2026–27",
+            "source": "https://ncert.nic.in/textbook/pdf/jess2ps.pdf",
+            "contentsPages": [
+              13
+            ],
+            "chapters": [
+              "Development",
+              "Sectors of the Indian Economy",
+              "Money and Credit",
+              "Globalisation and the Indian Economy",
+              "Consumer Rights"
+            ]
+          },
+          {
+            "title": "India and the Contemporary World II",
+            "part": "History",
+            "firstEdition": "March 2007",
+            "edition": "Rationalised reprint 2026–27",
+            "source": "https://ncert.nic.in/textbook/pdf/jess3ps.pdf",
+            "contentsPages": [
+              11
+            ],
+            "chapters": [
+              "The Rise of Nationalism in Europe",
+              "Nationalism in India",
+              "The Making of a Global World",
+              "The Age of Industrialisation",
+              "Print Culture and the Modern World"
+            ]
+          },
+          {
+            "title": "Democratic Politics II",
+            "part": "Political Science",
+            "firstEdition": "March 2007",
+            "edition": "Rationalised reprint 2026–27",
+            "source": "https://ncert.nic.in/textbook/pdf/jess4ps.pdf",
+            "contentsPages": [
+              13
+            ],
+            "chapters": [
+              "Power-sharing",
+              "Federalism",
+              "Gender, Religion and Caste",
+              "Political Parties",
+              "Outcomes of Democracy"
+            ]
+          }
+        ]
+      }
+    }
+  }
+}

@@ -113,6 +113,8 @@ const AdminNavtaTest = lazy(() =>
   import('./pages/AdminNavtaTest')
 );
 const ChapterRevisionManager = lazy(() => import('./pages/ChapterRevisionManager'));
+const PDFPreflight = lazy(() => import('./pages/PDFPreflight'));
+const DuplicateQuestionCleanup = lazy(() => import('./pages/DuplicateQuestionCleanup'));
 const InstitutionAdmin = lazy(() => import('./pages/InstitutionAdmin'));
 const AccountAction = lazy(() => import('./pages/AccountAction'));
 const InstitutionWorkspace = lazy(() => import('./pages/InstitutionWorkspace'));
@@ -632,6 +634,8 @@ export default function App() {
                 <Route path="/admin/active-users" element={<ActiveUsersPage />} />
                 <Route path="/admin/team-chat" element={<TeamChatPage />} />
                 <Route path="/admin/chapter-revision" element={<ChapterRevisionManager />} />
+                <Route path="/admin/pdf-check" element={<PDFPreflight />} />
+                <Route path="/admin/question-duplicates" element={<DuplicateQuestionCleanup />} />
                 <Route path="/admin/tocho" element={<Tocho />} />
 
                 <Route

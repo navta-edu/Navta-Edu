@@ -1,3 +1,4 @@
+const { normalizeSubject: normalizeSchoolSubject, normalizeClass } = require("./schoolSubjects");
 // =====================================================
 // NAVTA AI QUESTION SERVICE
 // Gemini quota-optimized question separator
@@ -338,37 +339,7 @@ const normalizeDifficulty = (
   return "";
 };
 
-const normalizeSubject = (
-  value
-) => {
-  const text = cleanString(
-    value
-  ).toLowerCase();
-
-  if (text === "physics") {
-    return "Physics";
-  }
-
-  if (text === "chemistry") {
-    return "Chemistry";
-  }
-
-  if (
-    [
-      "math",
-      "maths",
-      "mathematics",
-    ].includes(text)
-  ) {
-    return "Maths";
-  }
-
-  if (text === "biology") {
-    return "Biology";
-  }
-
-  return "";
-};
+const normalizeSubject = normalizeSchoolSubject;
 
 const normalizeExam = (
   value
@@ -395,7 +366,7 @@ const normalizeExam = (
   return "";
 };
 
-const normalizeClassLevel = value => {const name=require('./institutionDirectory').className(value);return require('../config/classLevels.json').includes(name)?name:'';};
+const normalizeClassLevel = normalizeClass;
 
 const normalizeCorrectAnswer = (
   value
@@ -887,6 +858,8 @@ Physics
 Chemistry
 Maths
 Biology
+Science
+Social Science
 
 SUPPORTED EXAMS:
 NEET
@@ -901,6 +874,8 @@ Class 9
 Class 10
 Class 11
 Class 12
+
+For Classes 6–10 Boards, use Science, Maths, or Social Science (SST) and the current NCERT chapter names supplied in allowedChapters. Science and Social Science are not NEET/JEE subjects. NEET/JEE applies only to Classes 11–12.
 
 SUPPORTED DIFFICULTIES:
 Easy
@@ -3725,6 +3700,8 @@ Physics
 Chemistry
 Maths
 Biology
+Science
+Social Science
 
 SUPPORTED EXAMS:
 
@@ -3741,6 +3718,8 @@ Class 9
 Class 10
 Class 11
 Class 12
+
+For Classes 6–10 Boards, use Science, Maths, or Social Science (SST) and the current NCERT chapter names supplied in allowedChapters. Science and Social Science are not NEET/JEE subjects. NEET/JEE applies only to Classes 11–12.
 
 QUESTION TYPES:
 

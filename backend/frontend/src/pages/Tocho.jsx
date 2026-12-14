@@ -1,6 +1,10 @@
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { getAuthenticatedHeaders } from "../utils/portalTest";
+import usePdfScanCheck from '../hooks/usePdfScanCheck';
+import usePreparedPdf from '../hooks/usePreparedPdf';
+import PdfScanCheck from '../components/PdfScanCheck';
+import { classesForPreparation, examsForPreparation } from '../utils/schoolSyllabus';
 
 const active = new Set(["scanning", "routing"]);
 const labels = { uploading: "Uploading", scanning: "Scanning", routing: "Sorting content", failed: "Needs attention", complete: "Complete" };
@@ -43,6 +47,13 @@ export default function Tocho() {
   const [review, setReview] = useState(null);
   const job = jobs.find(item => item._id === selected);
   const isActive = active.has(job?.status);
+  const pdfCheck = usePdfScanCheck(file, { target: 'tocho', subject: hints.subject });
+  const preparedMessage = usePreparedPdf('tocho', (preparedFile, metadata) => {
+    if (uploadStatus || starting || isActive) throw new Error('Finish the current book import before loading a prepared PDF.');
+    setFile(preparedFile);
+    setTitle(String(metadata.title || preparedFile.name.replace(/\.pdf$/i, '')).slice(0, 160));
+    setHints(value => ({ ...value, ...Object.fromEntries(['subject', 'classLevel', 'exam'].filter(key => typeof metadata[key] === 'string').map(key => [key, metadata[key]])) }));
+  });
   const setJob = current => setJobs(previous => [current, ...previous.filter(item => item._id !== current._id)]);
 
   useEffect(() => {
@@ -79,6 +90,7 @@ export default function Tocho() {
   async function upload(event) {
     event.preventDefault();
     if (!file || !config || uploadStatus) return;
+    if (!pdfCheck.approved) { setError(pdfCheck.message); return; }
     setError("");
     if (!/\.(pdf|docx)$/i.test(file.name) || file.size > config.maxBytes) {
       setError("Choose a PDF or Word (.docx) file up to 250 MB.");
@@ -142,13 +154,15 @@ export default function Tocho() {
           <h2 className="text-xl font-bold">Upload a book</h2>
           <fieldset className="space-y-4" disabled={Boolean(uploadStatus) || !config}>
             <label className="block space-y-1"><span className="text-sm font-semibold">PDF or Word file</span>
-              <input type="file" className={input} accept=".pdf,.docx" required onChange={event => {
+              <input type="file" className={input} accept=".pdf,.docx" required={!file} onChange={event => {
                 const chosen = event.target.files[0];
                 setFile(chosen || null);
                 setTitle(chosen?.name.replace(/\.(pdf|docx)$/i, "").slice(0, 160) || "");
               }} />
             </label>
             <p className="text-sm text-slate-600 dark:text-slate-300">Up to 250 MB. Upload a PDF or Word (.docx) book. Use PDF when the exact page layout matters.</p>
+            {file && <p className="text-sm">Selected: {file.name}</p>}
+            <PdfScanCheck file={file} target="tocho" subject={hints.subject} check={pdfCheck} metadata={{ ...hints, title }} preparedMessage={preparedMessage} disabled={Boolean(uploadStatus) || starting} />
             <label className="block space-y-1"><span className="text-sm font-semibold">Book title</span>
               <input className={input} value={title} onChange={event => setTitle(event.target.value)} maxLength={160} required />
             </label>
@@ -156,14 +170,19 @@ export default function Tocho() {
               <legend className="mb-2 text-sm font-semibold">Curriculum hints (optional)</legend>
               {Object.entries({ subject: config?.subjects, classLevel: config?.classes, exam: config?.exams }).map(([key, values]) => (
                 <label className="space-y-1 text-sm" key={key}><span>{fields[key]}</span>
-                  <select className={input} value={hints[key]} onChange={event => setHints({ ...hints, [key]: event.target.value })}>
+                  <select className={input} value={hints[key]} onChange={event => setHints(previous => {
+                    const next = { ...previous, [key]: event.target.value };
+                    if (next.subject && !classesForPreparation(next.subject, next.exam).includes(next.classLevel)) next.classLevel = '';
+                    if (next.subject && !examsForPreparation(next.subject, next.classLevel).includes(next.exam)) next.exam = '';
+                    return next;
+                  })}>
                     <option value="">Auto detect</option>
-                    {(values || []).map(value => <option key={value}>{value}</option>)}
+                    {(key === 'classLevel' && hints.subject ? classesForPreparation(hints.subject, hints.exam) : key === 'exam' && hints.subject ? examsForPreparation(hints.subject, hints.classLevel) : values || []).map(value => <option key={value}>{value}</option>)}
                   </select>
                 </label>
               ))}
             </fieldset>
-            <button className="rounded-lg bg-indigo-700 px-4 py-2.5 font-semibold text-white disabled:opacity-50" disabled={!file}>Upload and scan</button>
+            <button className="rounded-lg bg-indigo-700 px-4 py-2.5 font-semibold text-white disabled:opacity-50" disabled={!file || !pdfCheck.approved}>Upload and scan</button>
           </fieldset>
           {uploadStatus && <p role="status" className="text-sm">{uploadStatus}</p>}
         </form>
@@ -195,8 +214,8 @@ export default function Tocho() {
               {job.status === "complete" && (
                 <>
                   <dl className="grid grid-cols-2 gap-3 text-sm">
-                    {Object.entries({ questionCount: "Question drafts", matchedCount: "Solutions matched", notesCount: "Study sections", reviewCount: "Items to review" }).map(([key, label]) => (
-                      <div className="rounded-lg bg-slate-100 p-3 dark:bg-slate-800" key={key}><dt>{label}</dt><dd className="text-lg font-bold">{job[key]}</dd></div>
+                    {Object.entries({ questionCount: "Question drafts", duplicatesSkipped: "Exact copies reused", matchedCount: "Solutions matched", notesCount: "Study sections", reviewCount: "Items to review" }).map(([key, label]) => (
+                      <div className="rounded-lg bg-slate-100 p-3 dark:bg-slate-800" key={key}><dt>{label}</dt><dd className="text-lg font-bold">{job[key] || 0}</dd></div>
                     ))}
                   </dl>
                   <div className="flex flex-wrap gap-3 text-sm font-semibold">

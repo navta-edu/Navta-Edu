@@ -86,7 +86,15 @@ exports.updatePreparationMethod = async (req, res) => {
 exports.listSubjects = async (req, res) => {
   try {
     const subjects = await Subject.find({ isActive: { $ne: false } }).populate('classes', 'name code').populate('preparationMethods', 'name code').sort({ name: 1 }).lean();
-    res.json({ success: true, data: subjects });
+    if (req.query?.includeDefaults !== 'true') return res.json({ success: true, data: subjects });
+    const chapters = require('../config/navtaChapters');
+    const { SCHOOL_SUBJECTS } = require('../services/schoolSubjects');
+    const defaults = chapters.getSubjectNames().map((name, index) => ({
+      _id: `navta-subject-${index + 1}`, name, legacy: true,
+      classes: chapters.getClassesForSubject(name).map(className => ({ name: className })),
+      preparationMethods: (SCHOOL_SUBJECTS.includes(name) && name !== 'Maths' ? ['Boards'] : name === 'Maths' ? ['Boards','JEE'] : name === 'Biology' ? ['Boards','NEET'] : ['Boards','NEET','JEE']).map(method => ({ name: method })),
+    }));
+    res.json({ success: true, data: require('../services/subjectCatalog').group([...defaults, ...subjects]) });
   } catch (error) { sendError(res, error); }
 };
 

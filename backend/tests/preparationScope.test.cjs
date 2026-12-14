@@ -23,6 +23,7 @@ function response() {
 
 const matches = (item, query) => Object.entries(query).every(([key, expected]) => {
   if (key.includes('.')) return true;
+  if (expected === null) return item[key] == null;
   if (expected && typeof expected === 'object' && '$in' in expected) return expected.$in.includes(item[key] ?? null);
   return item[key] === expected;
 });
@@ -32,6 +33,7 @@ function studentController(fixtures) {
   const queries = [];
   const controller = loadWithDependencies('controllers/navtaTestController.js', {
     '../services/preparationScope': scope,
+    '../services/schoolSubjects': require('../services/schoolSubjects'),
     '../models/NavtaQuestion': {
       find(query) {
         queries.push(query);

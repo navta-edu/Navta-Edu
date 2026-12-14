@@ -10,6 +10,9 @@ import Button from '../components/Button';
 import AdminActivityPanel from '../components/AdminActivityPanel';
 import AdminCatalog from '../components/AdminCatalog';
 import AdminPagination from '../components/AdminPagination';
+import usePdfScanCheck from '../hooks/usePdfScanCheck';
+import usePreparedPdf from '../hooks/usePreparedPdf';
+import PdfScanCheck from '../components/PdfScanCheck';
 import { PortalTestSwitches } from '../components/PortalTestControls';
 
 import {
@@ -52,7 +55,9 @@ const SUBJECT_RULES = {
   Chemistry: ['JEE Mains', 'NEET', 'Boards'],
   Mathematics: ['JEE Mains', 'Boards'],
   Maths: ['JEE Mains', 'Boards'],
-  Biology: ['NEET', 'Boards']
+  Biology: ['NEET', 'Boards'],
+  Science: ['Boards'],
+  'Social Science': ['Boards']
 };
 
 const CLASS_OPTIONS = ["Class 6","Class 7","Class 8","Class 9","Class 10","Class 11","Class 12"];
@@ -861,6 +866,17 @@ const fetchData = async () => {
 
   const selectedSubjectObject =
     getSelectedSubjectObject();
+  const notePdfCheck = usePdfScanCheck(notePdfFile, { target: 'study-notes', subject: selectedSubjectObject?.name || '' });
+  const notePreparedMessage = usePreparedPdf('study-notes', (file, metadata) => {
+    if (noteUploading || notePdfFile) throw new Error('Save or remove the current Study Notes PDF before loading another.');
+    setNotePdfFile(file);
+    if (typeof metadata.subjectId === 'string') setSelectedSubject(metadata.subjectId);
+    if (typeof metadata.exam === 'string') setSelectedExam(metadata.exam);
+    if (typeof metadata.classLevel === 'string') setSelectedClass(metadata.classLevel);
+    if (typeof metadata.chapterId === 'string') setSelectedChapter(metadata.chapterId);
+    if (typeof metadata.title === 'string') setNoteTitle(metadata.title);
+    if (typeof metadata.content === 'string') setNoteContent(metadata.content);
+  }, { enabled: location.hash === '#note' });
 
 
   // Prefer administrator-configured curriculum links; retain the legacy
@@ -1683,6 +1699,7 @@ const fetchData = async () => {
   const handleAddNote = async (e) => {
 
     e.preventDefault();
+    if (notePdfFile && !notePdfCheck.approved) { alert(notePdfCheck.message || 'Complete the PDF check before uploading.'); return; }
 
 
     if (!selectedSubject) {
@@ -3545,6 +3562,9 @@ F = ma
             </div>
 
 
+            <PdfScanCheck file={notePdfFile} target="study-notes" subject={selectedSubjectObject?.name || ''} check={notePdfCheck}
+              metadata={{ subjectId: selectedSubject, exam: selectedExam, classLevel: selectedClass, chapterId: selectedChapter, title: noteTitle, content: noteContent }}
+              disabled={noteUploading} preparedMessage={notePreparedMessage} />
             {/* Optional URL */}
 
             <details className="rounded-2xl border border-slate-200 dark:border-slate-800 p-4">

@@ -55,6 +55,7 @@ export function revisionCardIndex(index, length) {
   return Math.max(0, Math.min(Number.isInteger(index) ? index : 0, Math.max(0, length - 1)));
 }
 export function revisionExams(subject, classLevel, exams = ['Boards', 'NEET', 'JEE']) {
+  if (['science', 'social science', 'sst', 'social studies'].includes(String(subject).trim().toLowerCase())) return exams.filter(exam => exam === 'Boards');
   if (classLevel && !SENIOR_CLASSES.includes(classLevel)) return exams.filter(exam => exam === 'Boards');
   const subjectName = String(subject).toLowerCase();
   return exams.filter(exam => exam === 'Boards' || exam === 'NEET' && !/math/.test(subjectName) || exam === 'JEE' && subjectName !== 'biology');

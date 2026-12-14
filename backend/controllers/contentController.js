@@ -1,3 +1,4 @@
+const { normalizeSubject, normalizeClass } = require("../services/schoolSubjects");
 const mongoose = require('mongoose');
 
 const Subject = require('../models/Subject');
@@ -31,71 +32,8 @@ const escapeRegex = (value = '') => {
   );
 };
 
-const normalizeSubjectName = (value = '') => {
-  const raw = cleanString(value);
-  const lower = raw.toLowerCase();
-
-  if (lower === 'physics') {
-    return 'Physics';
-  }
-
-  if (lower === 'chemistry') {
-    return 'Chemistry';
-  }
-
-  if (
-    lower === 'maths' ||
-    lower === 'math' ||
-    lower === 'mathematics'
-  ) {
-    return 'Maths';
-  }
-
-  if (
-    lower === 'biology' ||
-    lower === 'bio'
-  ) {
-    return 'Biology';
-  }
-
-  return raw;
-};
-
-
-const normalizeClassName = (
-  value = ''
-) => {
-  const raw =
-    cleanString(value);
-
-  if (!raw) {
-    return '';
-  }
-
-  const compact =
-    raw
-      .toLowerCase()
-      .replace(/\s+/g, '');
-
-  if (
-    compact === '11' ||
-    compact === 'class11' ||
-    compact === 'xi'
-  ) {
-    return 'Class 11';
-  }
-
-  if (
-    compact === '12' ||
-    compact === 'class12' ||
-    compact === 'xii'
-  ) {
-    return 'Class 12';
-  }
-
-  return raw;
-};
-
+const normalizeSubjectName = (value = "") => normalizeSubject(value) || cleanString(value);
+const normalizeClassName = (value = "") => normalizeClass(value) || cleanString(value);
 
 const normalizePreparationName = (
   value = ''
@@ -660,8 +598,10 @@ exports.getPYQs = async (req, res) => {
     const paperScope = cleanString(req.query.paperScope);
     const query = { archivedAt: null };
     if (subjectId) {
-      if (!isObjectId(subjectId)) return res.status(400).json({ success: false, message: 'Invalid subject.' });
-      query.subject = { $in: await require('../services/subjectCatalog').ids(subjectId) };
+      const { configuredSubject, resolvePYQSubject } = require('../services/pyqMetadata');
+      if (!isObjectId(subjectId) && !configuredSubject(subjectId)) return res.status(400).json({ success: false, message: 'Invalid subject.' });
+      const resolved = isObjectId(subjectId) ? subjectId : await resolvePYQSubject(subjectId, { allowMissing: true });
+      query.subject = { $in: resolved ? await require('../services/subjectCatalog').ids(resolved) : [] };
     }
     if (exam) {
       query.$or = [{ examAuthority: exam === 'JEE' ? { $in: ['JEE Main', 'JEE Advanced'] } : 'NEET' },

@@ -2,6 +2,7 @@ const chapters = require('../config/navtaChapters');
 const ai = require('./navtaAIQuestionService');
 const pdf = require('./navtaPdfVisualService');
 const { publicQuotaMetadata } = require('./navtaAITransport');
+const { isPreparationSubject } = require('./schoolSubjects');
 
 const LIMITS = Object.freeze({ fileBytes: 10 * 1024 * 1024, pages: 12, batchPages: 3, cards: 100, flowcharts: 15 });
 const fail = (message, statusCode = 400, code = 'NAVTA_REVISION_INPUT', retryable = false) =>
@@ -13,8 +14,7 @@ function identity(input) {
       !['Boards', 'NEET', 'JEE'].includes(exam) || !Object.hasOwn(chapters, subject) ||
       !Object.hasOwn(chapters[subject], classLevel) ||
       !chapters.getChaptersForSubject(subject, classLevel).includes(chapter)) return null;
-  if (exam !== 'Boards' && !['Class 11', 'Class 12'].includes(classLevel)) return null;
-  if (exam === 'NEET' && subject === 'Maths' || exam === 'JEE' && subject === 'Biology') return null;
+  if (!isPreparationSubject(subject, classLevel, exam)) return null;
   return { subject, classLevel, exam, chapter };
 }
 

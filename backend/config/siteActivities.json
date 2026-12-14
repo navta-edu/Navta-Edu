@@ -9,6 +9,8 @@
   {"key":"team-chat","label":"Team Chat","category":"working","path":"/admin/team-chat"},
   {"key":"active-users","label":"Active Users","category":"working","path":"/admin/active-users"},
   {"key":"question-studio","label":"Question Studio","category":"working","path":"/admin/navta-test"},
+  {"key":"pdf-check","label":"PDF Check & Split","category":"working","path":"/admin/pdf-check"},
+  {"key":"question-duplicates","label":"Duplicate Questions","category":"working","path":"/admin/question-duplicates"},
   {"key":"paper-builder","label":"Paper Builder","category":"working","path":"/admin/question-paper-builder"},
   {"key":"pdf-cropper","label":"PDF Question Cropper","category":"working","path":"/admin/pdf-question-cropper"},
   {"key":"admin-pyqs","label":"PYQ Library","category":"working","path":"/admin#pyq"},

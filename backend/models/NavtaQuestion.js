@@ -8,12 +8,7 @@ const navtaQuestionSchema = new mongoose.Schema(
 
     subject: {
       type: String,
-      enum: [
-        "Physics",
-        "Chemistry",
-        "Maths",
-        "Biology",
-      ],
+      enum: require('../services/schoolSubjects').SUBJECTS,
       required: true,
     },
 
@@ -574,6 +569,10 @@ const navtaQuestionSchema = new mongoose.Schema(
 navtaQuestionSchema.pre(
   "validate",
   function (next) {
+    const school = require('../services/schoolSubjects');
+    this.subject = school.normalizeSubject(this.subject) || this.subject;
+    this.classLevel = school.normalizeClass(this.classLevel) || this.classLevel;
+    if (!school.isPreparationSubject(this.subject, this.classLevel, this.exam)) return next(new Error('This subject and preparation are unavailable for the selected class.'));
     try{if(this.responseFormat==='true-false-objective'&&this.answerMode!=='single')throw Error('True / False objective questions use one correct choice.');if(this.caseParts?.length)Object.assign(this,require('../services/questionStructure').caseFields(this));if(this.responseFormat==='true-false-objective'&&this.questionType==='mcq'&&this.answerMode==='single'&&(!Number.isInteger(this.correctAnswer)||this.correctAnswer<0||this.correctAnswer>1))throw Error('True / False answer must be True or False.');}catch(e){return next(e);}
     // ---------------------------------------------
     // NEET AND JEE
@@ -794,6 +793,53 @@ navtaQuestionSchema.index({ institution: 1, 'sourceDocument.paperImport': 1, 'so
   unique: true, partialFilterExpression: { 'sourceDocument.paperImport': { $type: 'objectId' }, 'sourceDocument.paperQuestion': { $type: 'objectId' } },
 });
 navtaQuestionSchema.index({ imageContentHash: 1 }, { sparse: true });
+navtaQuestionSchema.add({
+  deduplicationHash: { type: String, select: false },
+  duplicateOf: { type: mongoose.Schema.Types.ObjectId, ref: 'NavtaQuestion', default: null },
+  duplicateCleanup: { type: mongoose.Schema.Types.ObjectId, default: null },
+  duplicateSources: { type: [mongoose.Schema.Types.Mixed], default: undefined, select: false },
+});
+// Legacy questions have no hash and therefore cannot make this index fail.
+navtaQuestionSchema.index({ institution: 1, deduplicationHash: 1 }, {
+  unique: true, partialFilterExpression: { deduplicationHash: { $type: 'string' } },
+});
+navtaQuestionSchema.pre('validate', function () {
+  const { duplicateHash } = require('../services/questionDuplicateKey');
+  if (!this.isNew && (this.isModified('questionImage') || this.isModified('questionImages')) && !this.isModified('imageContentHash')) {
+    this.imageContentHash = undefined;
+    this.markModified('imageContentHash');
+  }
+  this.deduplicationHash = this.workflowStatus === 'archived' || this.duplicateOf ? undefined : duplicateHash(this) || undefined;
+});
+navtaQuestionSchema.pre(['findOneAndUpdate', 'updateOne', 'updateMany'], function () {
+  const update = this.getUpdate();
+  if (!update || Array.isArray(update)) return;
+  const contentFields = ['subject', 'exam', 'classLevel', 'chapter', 'questionType', 'responseFormat', 'answerMode', 'question',
+    'options', 'correctAnswer', 'correctAnswers', 'numericAnswer', 'maxMarks', 'modelAnswer', 'keyPoints', 'evaluationInstructions',
+    'explanation', 'matchColumns', 'questionImage', 'questionImages', 'imageContentHash', 'hasVisual', 'visualType', 'caseParts', 'caseStudy'];
+  const paths = [...Object.keys(update.$set || {}), ...Object.keys(update.$unset || {})];
+  if (paths.some(key => ['questionImage', 'questionImages'].some(field => key === field || key.startsWith(field + '.'))) && !Object.hasOwn(update.$set || {}, 'imageContentHash')) {
+    update.$unset = { ...update.$unset, imageContentHash: 1 };
+  }
+  if (Object.hasOwn(this, '_navtaValidatedDuplicateHash')) {
+    if (this._navtaValidatedDuplicateHash) {
+      update.$set = { ...update.$set, deduplicationHash: this._navtaValidatedDuplicateHash };
+      if (update.$unset) delete update.$unset.deduplicationHash;
+    } else {
+      if (update.$set) delete update.$set.deduplicationHash;
+      update.$unset = { ...update.$unset, deduplicationHash: 1 };
+    }
+    this.setUpdate(update);
+    return;
+  }
+  if (update.$set?.workflowStatus === 'archived' || paths.some(key => contentFields.some(field => key === field || key.startsWith(field + '.')))) {
+    // Query/bulk image edits cannot safely retain a hash for the previous content.
+    // The next create still checks the full legacy record before adding a copy.
+    if (update.$set) delete update.$set.deduplicationHash;
+    update.$unset = { ...update.$unset, deduplicationHash: 1 };
+    this.setUpdate(update);
+  }
+});
 
 // =====================================================
 // EXPORT

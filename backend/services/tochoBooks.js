@@ -2,7 +2,7 @@ const { ObjectId } = require("mongoose").mongo;
 const mongoose = require("mongoose");
 const { createHash, randomUUID } = require("node:crypto");
 const { setImmediate: yieldToServer } = require("node:timers/promises");
-const NavtaQuestion = require("../models/NavtaQuestion");
+const NavtaQuestion = require('../models/NavtaQuestion');
 const Note = require("../models/Note");
 const { openBook, scanUnit, matchBookSolutions } = require("./tochoScan");
 
@@ -173,6 +173,7 @@ async function routeBook(job, lease) {
   }
   const { matches, used } = matchBookSolutions(references);
   let questionCount = 0;
+  let duplicatesSkipped = 0;
   let matchedCount = 0;
   let notesCount = 0;
   let reviewCount = 0;
@@ -188,11 +189,14 @@ async function routeBook(job, lease) {
           solution = source?.items[ref.index];
         }
         const id = questionId(job._id, item);
-        const draft = new NavtaQuestion({ _id: id, ...questionDraft(job, item, solution) });
-        await draft.validate();
-        await NavtaQuestion.collection.updateOne({ _id: id }, {
-          $setOnInsert: { ...draft.toObject(), createdAt: new Date(), updatedAt: new Date(), __v: 0 },
-        }, { upsert: true });
+        const unique = await require('./institutionAccess').system(async () => {
+          // A resumed job must retain a reviewed or archived row at its stable
+          // source ID rather than recreate it or change its workflow status.
+          const existing = await NavtaQuestion.findOne({ _id: id, institution: null });
+          if (existing) return { question: existing, created: false };
+          return require('./questionDeduplication').saveUniqueQuestion({ _id: id, ...questionDraft(job, item, solution), institution: null });
+        });
+        if (!unique.created) duplicatesSkipped++;
         questionCount++;
         if (solution) matchedCount++;
         if (item.warning || !solution || (item.classification.questionType === "mcq" && !solution.answerChoice)) reviewCount++;
@@ -211,7 +215,7 @@ async function routeBook(job, lease) {
     await note.validate();
     await Note.collection.updateOne({ _id: job._id }, { $setOnInsert: note.toObject() }, { upsert: true });
   }
-  await setProgress(job._id, lease, { status: "complete", questionCount, matchedCount, notesCount, reviewCount, completedAt: new Date() });
+  await setProgress(job._id, lease, { status: "complete", questionCount, duplicatesSkipped, matchedCount, notesCount, reviewCount, completedAt: new Date() });
   await chunks().deleteMany({ book: job._id }).catch(error => console.error("Tocho upload cleanup failed:", error.name));
 }
 
