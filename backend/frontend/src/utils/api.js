@@ -1691,6 +1691,9 @@ const normalizeNavtaSubjectName = (
     return 'Biology';
   }
 
+  if (lower === 'science' || lower === 'general science') return 'Science';
+  if (['socialscience', 'socialstudies', 'sst'].includes(lower.replace(/[\s._-]+/g, ''))) return 'Social Science';
+
   return raw;
 };
 
@@ -1864,7 +1867,8 @@ export const contentAPI = {
   getChapters: async (
     subjectOrId,
     classLevel = '',
-    examination = ''
+    examination = '',
+    options = {}
   ) => {
     const rawSubject =
       String(subjectOrId || '').trim();
@@ -1885,11 +1889,13 @@ export const contentAPI = {
       'navta-subject-1': 'Physics',
       'navta-subject-2': 'Chemistry',
       'navta-subject-3': 'Maths',
-      'navta-subject-4': 'Biology'
+      'navta-subject-4': 'Biology',
+      'navta-subject-5': 'Science',
+      'navta-subject-6': 'Social Science'
     };
 
     subject =
-      fallbackIdMap[rawSubject] ||
+      navtaSubjectIdToName.get(rawSubject) || fallbackIdMap[rawSubject] ||
       subject;
 
     try {
@@ -1905,6 +1911,7 @@ export const contentAPI = {
           classLevel;
       }
       if (examination) params.examination = examination;
+      if (options.includeLegacy === true) params.includeLegacy = 'true';
 
       const response =
         await api.get(
@@ -2047,12 +2054,14 @@ export const contentAPI = {
   getNavtaChapters: async (
     subject,
     classLevel = '',
-    examination = ''
+    examination = '',
+    options = {}
   ) => {
     return contentAPI.getChapters(
       subject,
       classLevel,
-      examination
+      examination,
+      options
     );
   },
 
@@ -3737,7 +3746,7 @@ export const curriculumAPI = {
   getPreparationMethods: async () => (await api.get('/curriculum/preparation-methods')).data,
   createPreparationMethod: async (data) => (await api.post('/curriculum/preparation-methods', data)).data,
   updatePreparationMethod: async (id, data) => (await api.patch(`/curriculum/preparation-methods/${id}`, data)).data,
-  getSubjects: async () => (await api.get('/curriculum/subjects')).data,
+  getSubjects: async (params = {}) => (await api.get('/curriculum/subjects', { params })).data,
   updateSubjectLinks: async (id, data) => (await api.patch(`/curriculum/subjects/${id}/links`, data)).data
 };
 
