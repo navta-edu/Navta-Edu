@@ -237,6 +237,7 @@ app.use('/api/presence', require('./routes/presenceRoutes'));
 app.use('/api/team-chat', require('./routes/teamChatRoutes'));
 app.use("/api/institutions", require("./routes/institutionRoutes"));
 app.use("/api/chapter-revision", require("./routes/chapterRevisionRoutes"));
+app.use('/api/question-duplicates', require('./routes/questionDuplicateRoutes'));
 app.use("/api/tocho", tochoRoutes.admin);
 app.use("/api/content/book-notes", tochoRoutes.notes);
 
