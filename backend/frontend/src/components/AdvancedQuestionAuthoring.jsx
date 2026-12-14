@@ -1,5 +1,6 @@
 import { useState } from "react";
 import MathTextField from "./MathTextField";
+import { classesForPreparation, examsForPreparation } from '../utils/schoolSyllabus';
 
 let nextQuestionId = 0;
 const newQuestion = () => ({
@@ -227,9 +228,9 @@ export default function AdvancedQuestionAuthoring({
           <div className="admin-navta-grid">
             <SelectField label="Subject" value={classification.subject} options={Object.keys(subjects)}
               onChange={(subject) => updateClassification({ subject, exam: "", classLevel: "", chapter: "" })} />
-            <SelectField label="Preparation" value={classification.exam} options={subjects[classification.subject] || []}
+            <SelectField label="Preparation" value={classification.exam} options={examsForPreparation(classification.subject, classification.classLevel)}
               onChange={(exam) => updateClassification({ exam })} disabled={!classification.subject} />
-            <SelectField label="Class" value={classification.classLevel} options={classes}
+            <SelectField label="Class" value={classification.classLevel} options={classes.filter(level => classesForPreparation(classification.subject, classification.exam).includes(level))}
               onChange={(classLevel) => updateClassification({ classLevel, chapter: "" })} disabled={!classification.subject} />
             <SelectField label="Chapter" value={classification.chapter}
               options={chapters[classification.subject]?.[classification.classLevel] || []}

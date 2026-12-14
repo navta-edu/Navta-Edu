@@ -4,6 +4,8 @@ import { selectedInstitution } from '../utils/institutionAccess';
 import { revisionApi } from '../utils/chapterRevisionApi';
 import { importFailure, importRecoveryMessage } from '../utils/navtaImport';
 import useImportCooldown from '../hooks/useImportCooldown';
+import usePdfScanCheck from '../hooks/usePdfScanCheck';
+import PdfScanCheck from './PdfScanCheck';
 import MathTextField from './MathTextField';
 import { PYQText } from './PYQQuestions';
 import {
@@ -145,7 +147,7 @@ function DocumentSummary({ info }) {
   </div>;
 }
 
-function ChapterRevisionContent({ subject, classLevel, exam, chapter, editable = false, scope = '', onDirtyChange, showEmpty = false }) {
+function ChapterRevisionContent({ subject, classLevel, exam, chapter, editable = false, scope = '', onDirtyChange, showEmpty = false, preparedFile = null, preparedRange }) {
   const identity = useMemo(() => revisionIdentity({ subject, classLevel, exam, chapter }), [subject, classLevel, exam, chapter]);
   const valid = Object.values(identity).every(Boolean);
   const storageKey = 'navta-revision-import-' + revisionKey(identity, scope);
@@ -160,10 +162,10 @@ function ChapterRevisionContent({ subject, classLevel, exam, chapter, editable =
   const [message, setMessage] = useState('');
   const [mode, setMode] = useState('pdf');
   const [source, setSource] = useState('');
-  const [file, setFile] = useState(null);
-  const [range, setRange] = useState({ startPage: '', endPage: '' });
+  const [file, setFile] = useState(preparedFile);
+  const [range, setRange] = useState(preparedRange || { startPage: '', endPage: '' });
   const [output, setOutput] = useState('both');
-  const [sourceDirty, setSourceDirty] = useState(false);
+  const [sourceDirty, setSourceDirty] = useState(Boolean(preparedFile));
   const [reviewOpen, setReviewOpen] = useState(false);
   const [jobId, setJobId] = useState(() => editable ? storedJob(storageKey) : '');
   const [job, setJob] = useState(null);
@@ -173,6 +175,7 @@ function ChapterRevisionContent({ subject, classLevel, exam, chapter, editable =
   const [recoveryUnavailable, setRecoveryUnavailable] = useState(false);
   const [restoredFileName, setRestoredFileName] = useState('');
   const { retrySeconds, beginCooldown } = useImportCooldown();
+  const pdfCheck = usePdfScanCheck(editable && valid ? file : null, { target: 'revision', subject, ...range });
   const mounted = useRef(true);
   const operation = useRef(null);
   const appliedJob = useRef('');
@@ -196,13 +199,13 @@ function ChapterRevisionContent({ subject, classLevel, exam, chapter, editable =
     return () => window.removeEventListener('beforeunload', warn);
   }, [dirty]);
   useEffect(() => {
-    if (!editable || loading || recovery) return;
+    if (!editable || !valid || loading || recovery) return;
     const stored = writeRecovery(recoveryKey, dirty ? {
       draft, source, range, output, mode, sourceDirty,
       fileName: file?.name || restoredFileName, revision: resource?.revision || 0,
     } : null);
     setRecoveryUnavailable(!stored);
-  }, [editable, loading, recovery, dirty, recoveryKey, draft, source, range, output, mode, sourceDirty, file, restoredFileName, resource?.revision]);
+  }, [editable, valid, loading, recovery, dirty, recoveryKey, draft, source, range, output, mode, sourceDirty, file, restoredFileName, resource?.revision]);
   useEffect(() => {
     const controller = new AbortController();
     setLoading(true); setError(''); setMessage('');
@@ -263,6 +266,7 @@ function ChapterRevisionContent({ subject, classLevel, exam, chapter, editable =
 
   async function startImport() {
     if (operation.current || busy || retrySeconds > 0) return;
+    if (mode === 'pdf' && !pdfCheck.approved) { setError(pdfCheck.message); return; }
     const validation = mode === 'pdf' ? revisionPdfError(file) || revisionRangeError(range) : source.length > 30000 ? 'Use up to 30,000 characters of source notes.' : '';
     if (validation) { setError(validation); return; }
     if (contentDirty && (draft.cards.length || draft.flowcharts.length) && !window.confirm('Replace unsaved revision material with a new draft? Your saved version stays unchanged until you save again.')) return;
@@ -362,7 +366,8 @@ function ChapterRevisionContent({ subject, classLevel, exam, chapter, editable =
           </div>
         </> : <label>Source notes (optional)<MathTextField renderText={renderText} className={input} rows={6} maxLength={30000} value={source} onChange={event => { setSource(event.target.value); setSourceDirty(true); }} /><span className="revision-muted">Up to 30,000 characters. Leave empty to draft from the selected chapter.</span></label>}
         <label>Create<select className={input} value={output} onChange={event => { setOutput(event.target.value); setSourceDirty(true); }}><option value="both">Flashcards and flowcharts</option><option value="cards">Flashcards only</option><option value="flowcharts">Flowcharts only</option></select></label>
-        <button type="button" className={button + ' revision-primary'} disabled={busy || retrySeconds > 0 || mode === 'pdf' && !file} onClick={startImport}>{retrySeconds > 0 ? 'Retry in ' + retrySeconds + 's' : mode === 'pdf' ? job?.status === 'failed' ? 'Retry PDF import' : 'Create draft from PDF' : job?.status === 'failed' ? 'Retry chapter draft' : 'Generate chapter draft'}</button>
+        {mode === 'pdf' && <PdfScanCheck file={file} target="revision" subject={subject} check={pdfCheck} metadata={{ ...identity, range }} disabled={busy || contentDirty} />}
+        <button type="button" className={button + ' revision-primary'} disabled={busy || retrySeconds > 0 || mode === 'pdf' && (!file || !pdfCheck.approved)} onClick={startImport}>{retrySeconds > 0 ? 'Retry in ' + retrySeconds + 's' : mode === 'pdf' ? job?.status === 'failed' ? 'Retry PDF import' : 'Create draft from PDF' : job?.status === 'failed' ? 'Retry chapter draft' : 'Generate chapter draft'}</button>
       </fieldset>}
       {(activeJob || job) && <section className="revision-job" aria-label="Import progress" aria-live="polite">
         <strong>{activeJob ? 'Creating your draft…' : job?.status === 'completed' ? job?.documentInfo?.partial ? 'Partial import — review recovered material' : 'Import complete — review before saving' : 'Import needs attention'}</strong>

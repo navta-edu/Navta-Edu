@@ -7,6 +7,9 @@ import { useAuth } from '../context/AuthContext';
 import { COMBINED_SENIOR_CLASS } from '../utils/preparationScope';
 import { importFailure, importRecoveryMessage } from '../utils/navtaImport';
 import useImportCooldown from '../hooks/useImportCooldown';
+import usePdfScanCheck from '../hooks/usePdfScanCheck';
+import PdfScanCheck from './PdfScanCheck';
+import { selectedInstitution } from '../utils/institutionAccess';
 
 const field = "w-full rounded-lg border border-slate-300 bg-transparent p-2 text-sm dark:border-slate-600";
 const button = "rounded-lg border border-slate-300 px-3 py-2 text-sm font-semibold disabled:opacity-50 dark:border-slate-600";
@@ -19,18 +22,25 @@ async function request(path, options = {}) {
   return data;
 }
 
-export default function PYQPdfImport({ metadata, subjectName, chapterName = "", paperId, hasSavedFile = false, onSaved, onBusy }) {
+export default function PYQPdfImport({ metadata, subjectName, chapterName = "", paperId, hasSavedFile = false, onSaved, onBusy, preparedFile = null, preparedRange = null }) {
   const { user } = useAuth();
   const canAddToBank = Boolean(user?.isMainAdmin || user?.permissions?.includes('questions.manage'));
-  const [file, setFile] = useState(null);
-  const [range, setRange] = useState({ startPage: "", endPage: "" });
+  const [file, setFile] = useState(preparedFile);
+  const [retainedScanFile, setRetainedScanFile] = useState(null);
+  const [loadingSaved, setLoadingSaved] = useState(false);
+  const [range, setRange] = useState(preparedRange || { startPage: "", endPage: "" });
+  const scanFile = file || retainedScanFile;
+  const pdfCheck = usePdfScanCheck(scanFile, { target: 'pyq', subject: subjectName, ...range });
   const [classLevel, setClassLevel] = useState("");
-  const storageKey = `navta-pyq-scan-${paperId || "new"}`;
-  const [retainedPaperId, setRetainedPaperId] = useState(() => paperId || sessionStorage.getItem(storageKey + "-paper") || "");
-  const [hasRetainedFile, setHasRetainedFile] = useState(hasSavedFile || Boolean(sessionStorage.getItem(storageKey + "-paper")));
+  const ownerId = String(user?._id || user?.id || '');
+  const institutionId = selectedInstitution();
+  const [preparedSession] = useState(() => preparedFile ? crypto.randomUUID() : '');
+  const storageKey = 'navta-pyq-scan-v2-' + JSON.stringify([ownerId, institutionId, paperId || (preparedSession ? 'prepared-' + preparedSession : 'new')]);
+  const [retainedPaperId, setRetainedPaperId] = useState(() => paperId || (!preparedFile && sessionStorage.getItem(storageKey + "-paper")) || "");
+  const [hasRetainedFile, setHasRetainedFile] = useState(() => hasSavedFile || (!preparedFile && Boolean(sessionStorage.getItem(storageKey + "-paper"))));
   const [addToBank, setAddToBank] = useState(canAddToBank);
   const [bankStatus, setBankStatus] = useState("draft");
-  const [jobId, setJobId] = useState(() => sessionStorage.getItem(storageKey) || "");
+  const [jobId, setJobId] = useState(() => !preparedFile && sessionStorage.getItem(storageKey) || "");
   const [processing, setProcessing] = useState(false);
   const [scanning, setScanning] = useState(Boolean(jobId));
   const [scanTerminal, setScanTerminal] = useState(false);
@@ -43,7 +53,7 @@ export default function PYQPdfImport({ metadata, subjectName, chapterName = "", 
   const [message, setMessage] = useState("");
   const [error, setError] = useState("");
   const inFlight = useRef(false);
-  const busy = processing || scanning || saving;
+  const busy = processing || scanning || saving || loadingSaved;
   const fullPaper = metadata.paperScope === 'full';
   const competitive = /\b(neet|jee)\b/i.test(metadata.examAuthority || metadata.examName || '');
   const questionSubjects = /\bneet\b/i.test(metadata.examAuthority || metadata.examName || '') ? ['Physics', 'Chemistry', 'Biology'] : ['Physics', 'Chemistry', 'Maths'];
@@ -106,12 +116,25 @@ export default function PYQPdfImport({ metadata, subjectName, chapterName = "", 
     return () => { stopped = true; clearTimeout(timer); };
   }, [jobId, scanning, chapterName, metadata.classLevel, classLevel, beginCooldown]);
 
+  async function loadSavedPdf() {
+    if (busy || !retainedPaperId) return;
+    setLoadingSaved(true); setError('');
+    try {
+      const response = await fetch(`/api/content/pyqs/${retainedPaperId}/file`, { headers: getAuthenticatedHeaders() });
+      if (!response.ok) throw new Error('The saved PDF could not be loaded for checking.');
+      const blob = await response.blob();
+      setRetainedScanFile(new File([blob], 'saved-paper.pdf', { type: 'application/pdf' }));
+    } catch (failure) { setError(failure.message); }
+    finally { setLoadingSaved(false); }
+  }
+
   async function scan() {
     if (inFlight.current || retrySeconds > 0) return;
     setError("");
     if (jobId && !scanTerminal) {
       setError("Recheck the existing scan before starting another analysis."); return;
     }
+    if (!scanFile || !pdfCheck.approved) { setError(pdfCheck.message || 'Load and check the PDF before scanning.'); return; }
     if ((!file && !hasRetainedFile) || file && (!/\.pdf$/i.test(file.name) || !file.size || file.size > 10 * 1024 * 1024)) {
       setError("Choose a PDF up to 10 MB."); return;
     }
@@ -135,7 +158,7 @@ export default function PYQPdfImport({ metadata, subjectName, chapterName = "", 
       if (file) {
         if (id && version === null) throw new Error("Wait for the paper to load before replacing its PDF.");
         const uploaded = await uploadPaperPdf(file, metadata, id, version);
-        id = uploaded.id; setRetainedPaperId(id); setVersion(uploaded.version); setHasRetainedFile(true); setFile(null);
+        id = uploaded.id; setRetainedPaperId(id); setVersion(uploaded.version); setHasRetainedFile(true); setRetainedScanFile(file); setFile(null);
         sessionStorage.setItem(storageKey + "-paper", id);
       }
       const data = await request("admin/pyqs/" + id + "/scan", { method: "POST", body: JSON.stringify({ ...range, classLevel }) });
@@ -186,9 +209,12 @@ export default function PYQPdfImport({ metadata, subjectName, chapterName = "", 
   }
 
   return <section aria-label="PYQ PDF question scanner" className="space-y-4 border-t border-slate-200 pt-4 dark:border-slate-700">
-    <p className="text-sm text-slate-500">Upload and scan a PDF up to 10 MB. The whole PDF is kept with this paper for download. Class 11 and 12 Physics, Chemistry, Mathematics and Biology are supported.</p>
+    <p className="text-sm text-slate-500">Upload and scan a PDF up to 10 MB. The whole PDF is kept with this paper for download. School subjects for Classes 6–10 and senior subjects for Classes 11–12 are supported.</p>
+    {preparedSession && <p role="note" className="text-sm">This prepared PDF starts a new paper. Earlier uploads and scan sessions are kept separately; reopen their paper from the catalogue to continue.</p>}
     <fieldset disabled={busy} className="space-y-3">
       <label className="grid gap-1 text-sm font-semibold">PYQ PDF file<input type="file" accept=".pdf,application/pdf" className={field} onChange={event => setFile(event.target.files[0] || null)} /></label>
+      {file && <p className="break-all text-sm">Selected: {file.name}</p>}
+      {hasRetainedFile && !file && !retainedScanFile && <button type="button" className={button} onClick={loadSavedPdf}>Load saved PDF for checking</button>}
       <label className="grid gap-1 text-sm font-semibold">Class hint<select className={field} value={classLevel} onChange={event => setClassLevel(event.target.value)}>
         <option value="">Auto detect</option>{["Class 6","Class 7","Class 8","Class 9","Class 10","Class 11","Class 12"].map(level=><option key={level}>{level}</option>)}
       </select></label>
@@ -197,7 +223,8 @@ export default function PYQPdfImport({ metadata, subjectName, chapterName = "", 
           <label className="grid gap-1 text-sm" key={key}>{label}<input className={field} inputMode="numeric" value={range[key]} placeholder="Optional" onChange={event => setRange({ ...range, [key]: event.target.value })} /></label>
         ))}
       </div>
-      <button type="button" className={button} disabled={(!file && !hasRetainedFile) || Boolean(jobId && !scanTerminal) || retrySeconds > 0} onClick={scan}>{retrySeconds > 0 ? `Retry in ${retrySeconds}s` : hasRetainedFile && !file ? scanTerminal && !questions.length ? "Retry saved PDF scan" : "Scan saved PDF for questions" : "Upload PDF and scan questions"}</button>
+      <PdfScanCheck file={scanFile} target="pyq" subject={subjectName} check={pdfCheck} metadata={{ ...metadata, range }} disabled={busy || questions.length > 0 || dropped.length > 0} />
+      <button type="button" className={button} disabled={!scanFile || !pdfCheck.approved || Boolean(jobId && !scanTerminal) || retrySeconds > 0} onClick={scan}>{retrySeconds > 0 ? `Retry in ${retrySeconds}s` : hasRetainedFile && !file ? scanTerminal && !questions.length ? "Retry saved PDF scan" : "Scan saved PDF for questions" : "Upload PDF and scan questions"}</button>
     </fieldset>
     {message && <p role="status" className="text-sm">{message}</p>}
     {info && <p className="text-sm">Scanned {info.scannedPages ?? info.renderedPages} of {info.totalPages} pages.{info.truncated && " The scan reached its page limit. Scan the remaining range separately."}{info.failedPages?.length > 0 && ` Failed pages · ${info.failedPages.join(", ")}`}</p>}
@@ -218,7 +245,7 @@ export default function PYQPdfImport({ metadata, subjectName, chapterName = "", 
           <PYQQuestionBody number={index + 1} question={question} />
           {(fullPaper || addToBank) && <div className="grid grid-cols-2 gap-2">
             <label className="grid gap-1 text-sm">Question subject<select disabled={!fullPaper} required className={field} value={fullPaper ? question.subject || '' : subjectName === 'Mathematics' ? 'Maths' : subjectName} onChange={event => edit(index, 'subject', event.target.value)}>
-              <option value="">Choose subject</option>{(competitive ? questionSubjects : ['Physics', 'Chemistry', 'Maths', 'Biology']).map(subject => <option key={subject}>{subject}</option>)}
+              <option value="">Choose subject</option>{(competitive ? questionSubjects : ['Science', 'Social Science', 'Maths', 'Physics', 'Chemistry', 'Biology']).map(subject => <option key={subject}>{subject}</option>)}
             </select></label>
             <label className="grid gap-1 text-sm">Question class<select className={field} value={question.classLevel || ''} onChange={event => edit(index, 'classLevel', event.target.value)}>
               <option value="">Choose class</option>{(competitive ? ["Class 11", "Class 12"] : ["Class 6", "Class 7", "Class 8", "Class 9", "Class 10", "Class 11", "Class 12"]).map(level => <option key={level}>{level}</option>)}
