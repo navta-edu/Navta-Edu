@@ -4,6 +4,7 @@ import { Link } from "react-router-dom";
 import { useStudyAuth as useAuth } from "../context/AuthContext";
 import { getAuthenticatedHeaders } from "../utils/portalTest";
 import { contentAPI, curriculumAPI } from "../utils/api";
+import { SCHOOL_CHAPTERS, subjectsForPreparation, classesForPreparation, examsForPreparation, normalizeSchoolSubject } from '../utils/schoolSyllabus';
 import { COMBINED_SENIOR_CLASS, isEntrancePreparation, studentPreparationClass, preparationChapterNames } from "../utils/preparationScope";
 import katex from "katex";
 import "katex/dist/katex.min.css";
@@ -212,6 +213,11 @@ const CHAPTERS = {
     ],
   },
 };
+
+for (const [subjectName, byClass] of Object.entries(SCHOOL_CHAPTERS)) {
+  CHAPTERS[subjectName] = { ...(CHAPTERS[subjectName] || {}), ...byClass };
+  if (!PREPARATION_OPTIONS[subjectName]) PREPARATION_OPTIONS[subjectName] = { Boards: { title:'Boards', description:'NCERT school examination preparation', icon:subjectName === 'Science' ? '🔬' : '🌍' } };
+}
 
 const DIFFICULTY_INFO = {
   Easy: { icon: "🌱", description: "Build your fundamentals" },
@@ -1348,11 +1354,8 @@ export default function NavtaTestPage() {
   const isSeniorClass = /11|12/.test(String(user?.classLevel || ""));
   const allowedStudentSubjects = useMemo(() => {
     if (!hasSavedStudentClass) return null;
-    if (!isSeniorClass) return null;
-    if (savedPreparationTrack === "JEE") return ["Physics", "Chemistry", "Maths", "Mathematics"];
-    if (savedPreparationTrack === "NEET") return ["Physics", "Chemistry", "Biology"];
-    return null;
-  }, [hasSavedStudentClass, isSeniorClass, savedPreparationTrack]);
+    return subjectsForPreparation(user.classLevel, isSeniorClass && ['NEET','JEE'].includes(savedPreparationTrack) ? savedPreparationTrack : 'Boards');
+  }, [hasSavedStudentClass, isSeniorClass, savedPreparationTrack, user?.classLevel]);
 
   // Entrance preparation covers both senior classes; boards use the saved class.
   useEffect(() => {
@@ -1368,7 +1371,7 @@ export default function NavtaTestPage() {
     Promise.all([
       curriculumAPI.getClasses(),
       curriculumAPI.getPreparationMethods(),
-      curriculumAPI.getSubjects()
+      curriculumAPI.getSubjects({ includeDefaults: true })
     ])
       .then(([classResponse, methodResponse, subjectResponse]) => {
         const classRows = Array.isArray(classResponse?.data) ? classResponse.data : Array.isArray(classResponse) ? classResponse : [];
@@ -1399,7 +1402,7 @@ export default function NavtaTestPage() {
       if (name && !names.some((existing) => existing.toLowerCase() === name.toLowerCase())) names.push(name);
     }
     if (allowedStudentSubjects) {
-      return names.filter((name) => allowedStudentSubjects.some((allowed) => allowed.toLowerCase() === name.toLowerCase()));
+      return names.filter((name) => allowedStudentSubjects.includes(normalizeSchoolSubject(name)));
     }
     return names;
   }, [curriculumSubjects, allowedStudentSubjects]);
@@ -1422,6 +1425,10 @@ export default function NavtaTestPage() {
     } else {
       options = PREPARATION_OPTIONS[subject] || {};
     }
+    if (PREPARATION_OPTIONS[normalizeSchoolSubject(subject)]) {
+      const valid = examsForPreparation(subject, hasSavedStudentClass ? user.classLevel : classLevel);
+      options = Object.fromEntries(Object.entries(options).filter(([exam]) => valid.includes(exam)));
+    }
     if (hasSavedStudentClass && isSeniorClass && ["JEE", "NEET"].includes(savedPreparationTrack)) {
       return options[savedPreparationTrack] ? { [savedPreparationTrack]: options[savedPreparationTrack] } : {
         [savedPreparationTrack]: {
@@ -1432,10 +1439,10 @@ export default function NavtaTestPage() {
       };
     }
     return options;
-  }, [selectedCurriculumSubject, curriculumPreparationMethods, subject, hasSavedStudentClass, isSeniorClass, savedPreparationTrack]);
+  }, [selectedCurriculumSubject, curriculumPreparationMethods, subject, hasSavedStudentClass, isSeniorClass, savedPreparationTrack, user?.classLevel, classLevel]);
 
   const availableTestClasses = useMemo(() => {
-    if (isEntrancePreparation(preparation)) return [COMBINED_SENIOR_CLASS];
+    if (isEntrancePreparation(preparation)) return classesForPreparation(subject, preparation).length ? [COMBINED_SENIOR_CLASS] : [];
     const legacyNames = [...CLASSES];
     const allNames = [...new Set([...legacyNames, ...curriculumClasses])];
     const method = curriculumPreparationMethods.find((item) => String(item?.name || "").trim().toLowerCase() === String(preparation || "").trim().toLowerCase());
@@ -1451,16 +1458,17 @@ export default function NavtaTestPage() {
     let addedClasses = [...addedNames];
     if (methodClasses.length) addedClasses = addedClasses.filter((name) => methodClasses.includes(name));
     if (subjectClasses.length) addedClasses = addedClasses.filter((name) => subjectClasses.includes(name));
-    const availableNames = [...new Set([...legacyNames, ...addedClasses])];
+    const configuredClasses = classesForPreparation(subject, preparation);
+    const availableNames = [...new Set([...legacyNames, ...addedClasses])].filter(name => !PREPARATION_OPTIONS[normalizeSchoolSubject(subject)] || configuredClasses.includes(name));
     // Students with a saved class see only that class; the class picker is
     // retained for accounts that have not selected a class yet.
     if (hasSavedStudentClass) {
       const savedClass = String(user.classLevel).trim();
       const match = availableNames.find((name) => String(name).trim().toLowerCase() === savedClass.toLowerCase());
-      return [match || savedClass];
+      return match ? [match] : [];
     }
     return availableNames;
-  }, [curriculumClasses, curriculumPreparationMethods, preparation, selectedCurriculumSubject, hasSavedStudentClass, user?.classLevel]);
+  }, [curriculumClasses, curriculumPreparationMethods, preparation, selectedCurriculumSubject, hasSavedStudentClass, user?.classLevel, subject]);
 
 
   useEffect(() => {
@@ -4266,6 +4274,8 @@ export default function NavtaTestPage() {
                   {item === "Chemistry" && "🧪"}
                   {item === "Maths" && "∑"}
                   {item === "Biology" && "🧬"}
+                  {item === "Science" && "🔬"}
+                  {item === "Social Science" && "🌍"}
                   {!Object.prototype.hasOwnProperty.call(PREPARATION_OPTIONS, item) && "📘"}
                 </div>
 

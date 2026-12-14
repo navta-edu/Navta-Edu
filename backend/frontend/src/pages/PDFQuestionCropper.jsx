@@ -14,10 +14,14 @@ import {
   ZoomOut,
 } from "lucide-react";
 import { useNavigate } from "react-router-dom";
+import usePdfScanCheck from '../hooks/usePdfScanCheck';
+import usePreparedPdf from '../hooks/usePreparedPdf';
+import PdfScanCheck from '../components/PdfScanCheck';
+import { PDF_DEVICE_LIMITS } from '../utils/pdfPreflight';
+import { classesForPreparation, examsForPreparation } from '../utils/schoolSyllabus';
 import {
   SUBJECT_EXAMS,
   DIFFICULTIES,
-  CLASSES,
   CHAPTERS,
 } from "./AdminNavtaTest";
 import {
@@ -122,6 +126,7 @@ export default function PDFQuestionCropper() {
   const [message, setMessage] = useState("");
   const [messageType, setMessageType] = useState("");
   const [savedCount, setSavedCount] = useState(0);
+  const pdfCheck = usePdfScanCheck(pdfFile, { target: 'cropper', subject, startPage: pageNumber, endPage: pageNumber });
   const isWritten = questionType !== "mcq";
   const maxMarks = answerDetails.maxMarks || defaultWrittenMarks[questionType];
 
@@ -135,8 +140,8 @@ export default function PDFQuestionCropper() {
   };
 
   const availableExams = useMemo(
-    () => (subject ? SUBJECT_EXAMS[subject] || [] : []),
-    [subject]
+    () => (subject ? examsForPreparation(subject, classLevel) : []),
+    [subject, classLevel]
   );
 
   const availableChapters = useMemo(
@@ -166,12 +171,7 @@ export default function PDFQuestionCropper() {
   const loadPdfJs = async () => {
     const pdfjsLib = await import("pdfjs-dist");
 
-    if (!pdfjsLib.GlobalWorkerOptions.workerSrc) {
-      const workerModule = await import(
-        "pdfjs-dist/build/pdf.worker.min.mjs?url"
-      );
-      pdfjsLib.GlobalWorkerOptions.workerSrc = workerModule.default;
-    }
+    pdfjsLib.GlobalWorkerOptions.workerSrc = new URL('../../node_modules/pdfjs-dist/build/pdf.worker.min.mjs', import.meta.url).toString();
 
     return pdfjsLib;
   };
@@ -225,10 +225,15 @@ export default function PDFQuestionCropper() {
     };
   }, [pdfFile, pdfLoading, pageNumber, scale, isMobileViewport, fitToWidth]);
 
-  const handlePdfFile = async (event) => {
+  const handlePdfFile = async (event, initialPage = 1) => {
     const file = event.target.files?.[0];
 
     if (!file) return;
+    if (file.size > PDF_DEVICE_LIMITS.maxBytes) {
+      setPdfFile(file); setPdfName(file.name); setPageCount(0); setSelection(null); setCropPreview('');
+      setPdfError('This PDF exceeds the local checker limit. Export a smaller page range before opening it.');
+      return;
+    }
 
     if (
       file.type !== "application/pdf" &&
@@ -267,11 +272,12 @@ export default function PDFQuestionCropper() {
       setPdfFile(file);
       setPdfName(file.name);
       setPageCount(pdf.numPages);
-      setPageNumber(1);
+      setPageNumber(Math.min(pdf.numPages, Math.max(1, Number(initialPage) || 1)));
       setScale(1.35);
       setFitToWidth(true);
       setRemoveFaintWatermark(true);
       setWatermarkStrength(10);
+      return true;
     } catch (error) {
       console.error("PDF load error:", error);
       setPdfFile(null);
@@ -280,10 +286,20 @@ export default function PDFQuestionCropper() {
       setPdfError(
         "Unable to open this PDF. Make sure it is a valid, non-password-protected PDF."
       );
+      return false;
     } finally {
       setPdfLoading(false);
     }
   };
+
+  const preparedMessage = usePreparedPdf('cropper', async (file, metadata) => {
+    if (saving || pdfLoading || cropPreview) throw new Error('Save or clear the current crop before loading another PDF.');
+    for (const [key, setter] of Object.entries({ subject: setSubject, exam: setExam, classLevel: setClassLevel, chapter: setChapter })) {
+      if (typeof metadata[key] === 'string') setter(metadata[key]);
+    }
+    const loaded = await handlePdfFile({ target: { files: [file], value: '' } }, metadata.range?.startPage);
+    if (!loaded) throw new Error('The PDF could not open in the cropper. Its prepared copy is kept; retry loading it.');
+  });
 
   const getPointerPosition = (event) => {
     const overlay = overlayRef.current;
@@ -447,6 +463,7 @@ export default function PDFQuestionCropper() {
 
   const validateQuestion = (keyPoints) => {
     if (!pdfFile) return "Select a PDF first.";
+    if (!pdfCheck.approved) return pdfCheck.message || 'Complete the PDF check before saving a question.';
     if (!cropPreview) return "Crop a question from the PDF first.";
     if (!subject) return "Select a subject.";
     if (!exam) return "Select a preparation mode.";
@@ -554,10 +571,10 @@ export default function PDFQuestionCropper() {
         );
       }
 
-      setSavedCount((previous) => previous + 1);
+      if (!data.duplicateSkipped) setSavedCount((previous) => previous + 1);
       setMessageType("success");
       const duplicateWarning = data.duplicates?.length ? ` ${data.duplicates.length} possible duplicate(s) found in the bank.` : "";
-      setMessage(`${data.message || "Question saved."}${duplicateWarning}`);
+      setMessage(data.duplicateSkipped ? 'An exact copy already exists. The existing question was kept.' : `${data.message || "Question saved."}${duplicateWarning}`);
 
       setSelection(null);
       setCropPreview("");
@@ -657,6 +674,8 @@ export default function PDFQuestionCropper() {
               </label>
             </div>
 
+            <PdfScanCheck file={pdfFile} target="cropper" subject={subject} check={pdfCheck}
+              metadata={{ subject, exam, classLevel, chapter, range: { startPage: pageNumber, endPage: pageNumber } }} disabled={saving || pdfLoading || Boolean(cropPreview)} preparedMessage={preparedMessage} />
             {pdfName && (
               <div className="mt-4 flex items-center gap-3 rounded-2xl bg-slate-50 dark:bg-slate-900 p-3">
                 <FileText className="w-5 h-5 text-primary-500 shrink-0" />
@@ -941,7 +960,7 @@ export default function PDFQuestionCropper() {
                   className={`${fieldClass} disabled:opacity-50`}
                 >
                   <option value="">Select class</option>
-                  {CLASSES.map((item) => (
+                  {classesForPreparation(subject, exam).map((item) => (
                     <option key={item} value={item}>
                       {item}
                     </option>

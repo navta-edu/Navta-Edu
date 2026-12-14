@@ -18,6 +18,10 @@ import QuestionBankEditor from "../components/QuestionBankEditor";
 import MathTextField from "../components/MathTextField";
 import { firstMissingImportRange, importFailure, importRecoveryMessage, partialImportNotice } from "../utils/navtaImport";
 import useImportCooldown from "../hooks/useImportCooldown";
+import usePdfScanCheck from '../hooks/usePdfScanCheck';
+import usePreparedPdf from '../hooks/usePreparedPdf';
+import PdfScanCheck from '../components/PdfScanCheck';
+import { SCHOOL_CHAPTERS, SCHOOL_SUBJECT_EXAMS, classesForPreparation, examsForPreparation } from '../utils/schoolSyllabus';
 import QuestionAttachments, { getQuestionAttachments, questionAttachmentRequest } from "../components/QuestionAttachments";
 
 const questionStatusLabels = {
@@ -43,6 +47,7 @@ export const SUBJECT_EXAMS = {
   Chemistry: ["NEET", "JEE", "Boards"],
   Maths: ["JEE", "Boards"],
   Biology: ["NEET", "Boards"],
+  ...SCHOOL_SUBJECT_EXAMS,
 };
 
 export const DIFFICULTIES = [
@@ -196,6 +201,10 @@ export const CHAPTERS = {
 // =====================================================
 // EMPTY MANUAL QUESTION FORM
 // =====================================================
+
+for (const [subject, byClass] of Object.entries(SCHOOL_CHAPTERS)) {
+  CHAPTERS[subject] = { ...(CHAPTERS[subject] || {}), ...byClass };
+}
 
 const assertionReasonChoices = {
   optionA: "Both the assertion and the reason are true, and the reason correctly explains the assertion.",
@@ -1619,6 +1628,8 @@ export default function AdminNavtaTest() {
     emptyImportHints
   );
 
+  const importPdfCheck = usePdfScanCheck(importFile, { target: 'question-studio', subject: importHints.subject, ...pdfImportRange });
+
   const [
     importLoading,
     setImportLoading
@@ -2280,6 +2291,7 @@ export default function AdminNavtaTest() {
       ...previous,
       classLevel: value,
       chapter: "",
+      exam: examsForPreparation(previous.subject, value).includes(previous.exam) ? previous.exam : '',
     }));
   };
 
@@ -2289,6 +2301,8 @@ export default function AdminNavtaTest() {
     setForm((previous) => ({
       ...previous,
       exam: value,
+      classLevel: classesForPreparation(previous.subject, value).includes(previous.classLevel) ? previous.classLevel : '',
+      chapter: classesForPreparation(previous.subject, value).includes(previous.classLevel) ? previous.chapter : '',
       questionType: "mcq", responseFormat: "mcq",
       optionA: "",
       optionB: "",
@@ -2304,11 +2318,7 @@ export default function AdminNavtaTest() {
   };
 
   const availableExams =
-    form.subject
-      ? SUBJECT_EXAMS[
-          form.subject
-        ] || []
-      : [];
+    form.subject ? examsForPreparation(form.subject, form.classLevel) : [];
 
   const availableChapters =
     form.subject &&
@@ -2468,7 +2478,7 @@ export default function AdminNavtaTest() {
         }
 
         const duplicateWarning = data.duplicates?.length ? ` ${data.duplicates.length} possible duplicate(s) found in the bank.` : "";
-        setMessage(`${workflowStatus === "draft" ? "Question saved as a draft." : "Question published."}${duplicateWarning}`);
+        setMessage(data.duplicateSkipped ? 'An exact copy already exists. The existing question was kept.' : `${workflowStatus === "draft" ? "Question saved as a draft." : "Question published."}${duplicateWarning}`);
 
         setMessageType(
           "success"
@@ -2532,6 +2542,7 @@ export default function AdminNavtaTest() {
             classLevel:
               value,
             chapter: "",
+            exam: examsForPreparation(previous.subject, value).includes(previous.exam) ? previous.exam : '',
           };
         }
 
@@ -2545,11 +2556,7 @@ export default function AdminNavtaTest() {
   };
 
   const availableImportExams =
-    importHints.subject
-      ? SUBJECT_EXAMS[
-          importHints.subject
-        ] || []
-      : [];
+    importHints.subject ? examsForPreparation(importHints.subject, importHints.classLevel) : [];
 
   const availableImportChapters =
     importHints.subject &&
@@ -2751,6 +2758,15 @@ export default function AdminNavtaTest() {
     setActiveImportTab("accepted");
   };
 
+  const preparedPdfMessage = usePreparedPdf('question-studio', (file, metadata) => {
+    if (importInFlightRef.current || importJobId || acceptedQuestions.length || droppedQuestions.length) {
+      throw new Error('Save or clear the current question review before loading another prepared PDF.');
+    }
+    setImportFile(file); setImportJobId(''); setImportRetryable(false); clearImportReview();
+    setPdfImportRange(metadata.range || emptyPdfImportRange);
+    setImportHints({ ...emptyImportHints, ...Object.fromEntries(['subject', 'classLevel', 'exam', 'chapter'].filter(key => typeof metadata[key] === 'string').map(key => [key, metadata[key]])) });
+  });
+
   const chooseImportFile = (event) => {
     if (importInFlightRef.current) return;
     const file = event.target.files?.[0];
@@ -2788,6 +2804,9 @@ export default function AdminNavtaTest() {
   const analyzeImportFile =
     async () => {
       if (importInFlightRef.current || retrySeconds > 0) return;
+      if (!importJobId && isPdfImport && !importPdfCheck.approved) {
+        setImportMessage(importPdfCheck.message); setImportMessageType('error'); return;
+      }
       if (!importFile) {
         setImportMessage(
           "Please choose a PDF, DOCX or TXT file."
@@ -5426,7 +5445,7 @@ export default function AdminNavtaTest() {
                     Auto Detect
                   </option>
 
-                  {CLASSES.map(
+                  {classesForPreparation(importHints.subject, importHints.exam).map(
                     (item) => (
                       <option
                         key={item}
@@ -5479,6 +5498,9 @@ export default function AdminNavtaTest() {
 
             </div>
 
+            <PdfScanCheck file={importFile} target="question-studio" subject={importHints.subject} check={importPdfCheck}
+              metadata={{ ...importHints, range: pdfImportRange }} preparedMessage={preparedPdfMessage}
+              disabled={importBusy || Boolean(importJobId) || acceptedQuestions.length > 0 || droppedQuestions.length > 0} />
             <div className="admin-navta-import-actions">
 
               <button
@@ -5490,6 +5512,7 @@ export default function AdminNavtaTest() {
                 disabled={
                   importBusy ||
                   !importFile || retrySeconds > 0
+                  || (!importJobId && isPdfImport && !importPdfCheck.approved)
                 }
               >
                 {retrySeconds > 0 ? `Retry in ${retrySeconds}s` : importLoading
@@ -5654,12 +5677,7 @@ export default function AdminNavtaTest() {
                             question,
                             index
                           ) => {
-                            const questionExams =
-                              question.subject
-                                ? SUBJECT_EXAMS[
-                                    question.subject
-                                  ] || []
-                                : [];
+                            const questionExams = question.subject ? examsForPreparation(question.subject, question.classLevel) : [];
 
                             const questionChapters =
                               question.subject &&
@@ -5867,7 +5885,7 @@ export default function AdminNavtaTest() {
                                         Select Class
                                       </option>
 
-                                      {CLASSES.map(
+                                      {classesForPreparation(question.subject, question.exam).map(
                                         (
                                           item
                                         ) => (
@@ -6511,12 +6529,7 @@ export default function AdminNavtaTest() {
                     All Preparations
                   </option>
 
-                  {(questionFilters.subject
-                    ? SUBJECT_EXAMS[
-                        questionFilters.subject
-                      ] || []
-                    : []
-                  ).map(
+                  {(questionFilters.subject ? examsForPreparation(questionFilters.subject, questionFilters.classLevel) : []).map(
                     (exam) => (
                       <option
                         key={exam}
@@ -6542,7 +6555,7 @@ export default function AdminNavtaTest() {
                     All Classes
                   </option>
 
-                  {CLASSES.map(
+                  {(questionFilters.subject ? classesForPreparation(questionFilters.subject, questionFilters.exam) : CLASSES).map(
                     (item) => (
                       <option
                         key={item}
@@ -7030,7 +7043,7 @@ export default function AdminNavtaTest() {
                         Select Class
                       </option>
 
-                      {CLASSES.map(
+                      {classesForPreparation(form.subject, form.exam).map(
                         (
                           item
                         ) => (
