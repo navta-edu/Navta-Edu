@@ -115,7 +115,7 @@ router.get(
         displayName: subject.name === 'Maths' ? 'Mathematics' : subject.name,
         legacy: false
       }));
-      const subjects = require('../services/subjectCatalog').group([...staticNames.map((name,index)=>({_id:'navta-subject-'+index,name,legacy:true})),...databaseSubjects]);
+      const subjects = require('../services/subjectCatalog').group([...staticNames.map((name,index)=>({_id:'navta-subject-'+(index+1),name,legacy:true})),...databaseSubjects]);
       return res.status(200).json({ success: true, count: subjects.length, data: subjects, subjects });
     } catch (error) {
       console.error('NAVTA subject list error:', error);
@@ -190,17 +190,24 @@ router.get(
       }
 
       const normalize = (item, index, source) => {
-        const title = typeof item === 'string' ? item : (item?.title || item?.name || item?.chapter || '');
-        if (!String(title).trim()) return null;
+        const storedTitle = typeof item === 'string' ? item : (item?.title || item?.name || item?.chapter || '');
+        if (!String(storedTitle).trim()) return null;
+        const subjectName = require('../services/subjectCatalog').name(item?.subject?.name || item?.subject || databaseSubject?.name || subjectInput || '');
+        const itemClass = item?.classLevel || classLevel || '';
+        const syllabus = chapterConfig.getSyllabusMetadata(subjectName, itemClass);
+        const title = syllabus ? chapterConfig.canonicalChapterName(subjectName, itemClass, storedTitle) || storedTitle : storedTitle;
+        const current = !syllabus || chapterConfig.getChaptersForSubject(subjectName, itemClass).includes(String(title).trim());
+        if (syllabus && !current && req.query.includeLegacy !== 'true') return null;
         return {
           ...(typeof item === 'object' && item ? item : {}),
           _id: item?._id || item?.id || `${source}-${index}-${String(title).toLowerCase().replace(/[^a-z0-9]+/g, '-')}`,
           id: item?._id || item?.id || `${source}-${index}-${String(title).toLowerCase().replace(/[^a-z0-9]+/g, '-')}`,
           title: String(title).trim(),
           name: String(title).trim(),
-          subject: require('../services/subjectCatalog').name(item?.subject?.name || item?.subject || databaseSubject?.name || subjectInput || ''),
-          classLevel: item?.classLevel || classLevel || '',
+          subject: subjectName,
+          classLevel: itemClass,
           examination: item?.examination || examination || '',
+          ...(syllabus ? { isCurrentSyllabus: current, syllabusEdition: current ? syllabus.catalogVersion : 'legacy-or-custom' } : {}),
           source
         };
       };
@@ -213,7 +220,8 @@ router.get(
         if (!seen.has(key)) { seen.add(key); merged.push(item); }
       });
 
-      return res.status(200).json({ success: true, count: merged.length, subject: subjectInput || 'All', classLevel: classLevel || 'All', data: merged, chapters: merged });
+      const syllabus = chapterConfig.getSyllabusMetadata(databaseSubject?.name || subjectInput, classLevel);
+      return res.status(200).json({ success: true, count: merged.length, subject: subjectInput || 'All', classLevel: classLevel || 'All', data: merged, chapters: merged, ...(syllabus ? { syllabus } : {}) });
     } catch (error) {
       console.error('NAVTA chapter list error:', error);
       return res.status(500).json({ success: false, message: 'Unable to load NAVTA chapters.', data: [], chapters: [] });
@@ -250,19 +258,8 @@ router.get(
         success:
           true,
 
-        data: {
-          Physics:
-            chapterConfig.Physics,
-
-          Chemistry:
-            chapterConfig.Chemistry,
-
-          Maths:
-            chapterConfig.Maths,
-
-          Biology:
-            chapterConfig.Biology
-        }
+        data: chapterConfig,
+        schoolSyllabus: require('../config/ncertSchoolSyllabus.json')
       });
     } catch (error) {
       console.error(
