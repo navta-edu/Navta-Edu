@@ -33,6 +33,7 @@ const questionProjection = {
 };
 
 async function selectStandardQuestions(filter, count) {
+  filter = { ...filter, duplicateOf: null };
   const [singles, groups] = await Promise.all([
     NavtaQuestion.aggregate([
       { $match: { ...filter, "caseStudy.id": { $in: [null, ""] } } },

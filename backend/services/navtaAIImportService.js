@@ -1,4 +1,6 @@
 const path = require("path");
+const chapterCatalog = require("../config/navtaChapters");
+const { SUBJECTS, CLASS_LEVELS, normalizeSubject: normalizeSchoolSubject, normalizeClass, isPreparationSubject } = require("./schoolSubjects");
 
 const {
   renderPdfPages,
@@ -21,12 +23,7 @@ const {
 // VALID VALUES
 // =====================================================
 
-const VALID_SUBJECTS = new Set([
-  "Physics",
-  "Chemistry",
-  "Maths",
-  "Biology",
-]);
+const VALID_SUBJECTS = new Set(SUBJECTS);
 
 const VALID_EXAMS = new Set([
   "NEET",
@@ -34,7 +31,7 @@ const VALID_EXAMS = new Set([
   "Boards",
 ]);
 
-const VALID_CLASSES = new Set(["Class 6","Class 7","Class 8","Class 9","Class 10","Class 11","Class 12"]);
+const VALID_CLASSES = new Set(CLASS_LEVELS);
 
 const VALID_DIFFICULTIES = new Set([
   "Easy",
@@ -52,155 +49,7 @@ const VALID_QUESTION_TYPES = new Set([
 // NAVTA CHAPTER WHITELIST
 // =====================================================
 
-const ALLOWED_CHAPTERS = {
-  Physics: {
-    "Class 11": [
-      "Units and Measurements",
-      "Motion in a Straight Line",
-      "Motion in a Plane",
-      "Laws of Motion",
-      "Work, Energy and Power",
-      "System of Particles and Rotational Motion",
-      "Gravitation",
-      "Mechanical Properties of Solids",
-      "Mechanical Properties of Fluids",
-      "Thermal Properties of Matter",
-      "Thermodynamics",
-      "Kinetic Theory",
-      "Oscillations",
-      "Waves",
-    ],
-
-    "Class 12": [
-      "Electric Charges and Fields",
-      "Electrostatic Potential and Capacitance",
-      "Current Electricity",
-      "Moving Charges and Magnetism",
-      "Magnetism and Matter",
-      "Electromagnetic Induction",
-      "Alternating Current",
-      "Electromagnetic Waves",
-      "Ray Optics and Optical Instruments",
-      "Wave Optics",
-      "Dual Nature of Radiation and Matter",
-      "Atoms",
-      "Nuclei",
-      "Semiconductor Electronics",
-    ],
-  },
-
-  Chemistry: {
-    "Class 11": [
-      "Some Basic Concepts of Chemistry",
-      "Structure of Atom",
-      "Classification of Elements and Periodicity in Properties",
-      "Chemical Bonding and Molecular Structure",
-      "Thermodynamics",
-      "Equilibrium",
-      "Redox Reactions",
-      "Organic Chemistry: Some Basic Principles and Techniques",
-      "Hydrocarbons",
-    ],
-
-    "Class 12": [
-      "Solutions",
-      "Electrochemistry",
-      "Chemical Kinetics",
-      "The d- and f-Block Elements",
-      "Coordination Compounds",
-      "Haloalkanes and Haloarenes",
-      "Alcohols, Phenols and Ethers",
-      "Aldehydes, Ketones and Carboxylic Acids",
-      "Amines",
-      "Biomolecules",
-    ],
-  },
-
-  Maths: {
-    "Class 11": [
-      "Sets",
-      "Relations and Functions",
-      "Trigonometric Functions",
-      "Complex Numbers and Quadratic Equations",
-      "Linear Inequalities",
-      "Permutations and Combinations",
-      "Binomial Theorem",
-      "Sequences and Series",
-      "Straight Lines",
-      "Conic Sections",
-      "Introduction to Three Dimensional Geometry",
-      "Limits and Derivatives",
-      "Statistics",
-      "Probability",
-    ],
-
-    "Class 12": [
-      "Relations and Functions",
-      "Inverse Trigonometric Functions",
-      "Matrices",
-      "Determinants",
-      "Continuity and Differentiability",
-      "Applications of Derivatives",
-      "Integrals",
-      "Applications of Integrals",
-      "Differential Equations",
-      "Vector Algebra",
-      "Three Dimensional Geometry",
-      "Linear Programming",
-      "Probability",
-    ],
-  },
-
-  Biology: {
-    "Class 11": [
-      "The Living World",
-      "Biological Classification",
-      "Plant Kingdom",
-      "Animal Kingdom",
-      "Morphology of Flowering Plants",
-      "Anatomy of Flowering Plants",
-      "Structural Organisation in Animals",
-      "Cell: The Unit of Life",
-      "Biomolecules",
-      "Cell Cycle and Cell Division",
-      "Photosynthesis in Higher Plants",
-      "Respiration in Plants",
-      "Plant Growth and Development",
-      "Breathing and Exchange of Gases",
-      "Body Fluids and Circulation",
-      "Excretory Products and their Elimination",
-      "Locomotion and Movement",
-      "Neural Control and Coordination",
-      "Chemical Coordination and Integration",
-    ],
-
-    "Class 12": [
-      "Sexual Reproduction in Flowering Plants",
-      "Human Reproduction",
-      "Reproductive Health",
-      "Principles of Inheritance and Variation",
-      "Molecular Basis of Inheritance",
-      "Evolution",
-      "Human Health and Disease",
-      "Microbes in Human Welfare",
-      "Biotechnology: Principles and Processes",
-      "Biotechnology and its Applications",
-      "Organisms and Populations",
-      "Ecosystem",
-      "Biodiversity and Conservation",
-    ],
-  },
-};
-
-const getAllowedChapters = (
-  subject,
-  classLevel
-) => {
-  return (
-    ALLOWED_CHAPTERS?.[subject]?.[classLevel] ||
-    []
-  );
-};
+const getAllowedChapters = (subject, classLevel) => chapterCatalog.getChaptersForSubject(subject, classLevel);
 
 // =====================================================
 // SETTINGS
@@ -640,46 +489,7 @@ const resolveBestVisualCropBox = (
 // NORMALIZE SUBJECT
 // =====================================================
 
-const normalizeSubject = (
-  value
-) => {
-  const text =
-    cleanString(
-      value
-    ).toLowerCase();
-
-  if (
-    text === "physics"
-  ) {
-    return "Physics";
-  }
-
-  if (
-    text === "chemistry"
-  ) {
-    return "Chemistry";
-  }
-
-  if (
-    [
-      "math",
-      "maths",
-      "mathematics",
-    ].includes(
-      text
-    )
-  ) {
-    return "Maths";
-  }
-
-  if (
-    text === "biology"
-  ) {
-    return "Biology";
-  }
-
-  return "";
-};
+const normalizeSubject = normalizeSchoolSubject;
 
 // =====================================================
 // NORMALIZE EXAM
@@ -727,35 +537,7 @@ const normalizeExam = (
 // NORMALIZE CLASS
 // =====================================================
 
-const normalizeClassLevel = (
-  value
-) => {
-  const text =
-    cleanString(
-      value
-    ).toLowerCase();
-
-  if (
-    text.includes(
-      "11"
-    ) ||
-    text === "xi"
-  ) {
-    return "Class 11";
-  }
-
-  if (
-    text.includes(
-      "12"
-    ) ||
-    text === "xii"
-  ) {
-    return "Class 12";
-  }
-
-  return "";
-};
-
+const normalizeClassLevel = normalizeClass;
 
 // =====================================================
 // ESSENTIAL VISUAL LANGUAGE DETECTOR
@@ -1276,6 +1058,11 @@ const validateDetectedQuestion = (
     );
   }
 
+  if (VALID_SUBJECTS.has(question.subject) && VALID_EXAMS.has(question.exam) && VALID_CLASSES.has(question.classLevel) &&
+      !isPreparationSubject(question.subject, question.classLevel, question.exam)) {
+    reasons.push("Subject, class and preparation do not form a supported combination.");
+  }
+
   if (
     !question.chapter
   ) {
@@ -1283,6 +1070,7 @@ const validateDetectedQuestion = (
       "Chapter could not be identified."
     );
   } else {
+    question.chapter = chapterCatalog.canonicalChapterName(question.subject, question.classLevel, question.chapter) || question.chapter;
     const validChapters =
       getAllowedChapters(
         question.subject,

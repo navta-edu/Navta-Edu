@@ -99,6 +99,7 @@ function subAdminPermission(method, url, user) {
   if(platform&&method==='GET'&&/^\/api\/navta-test\/(subjects|chapters)(?:\/|$)/.test(path))return user.permissions?.includes('questions.manage')?'questions.manage':'tests.manage';
   if(platform&&/^\/api\/admin\/quizzes(?:\/|$)/.test(path))return 'tests.manage';
   if (/^\/api\/question-separator(?:\/|$)/.test(path)) return 'questions.manage';
+  if (/^\/api\/question-duplicates(?:\/|$)/.test(path)) return 'questions.manage';
   if (/^\/api\/navta-test\//.test(path) || /^\/api\/teacher\/(question|bank)/.test(path)) return 'questions.manage';
   if(method==='GET'&&/^\/api\/student\/results\/[a-f0-9]{24}\/?$/.test(path))return 'reports.view';
   if (/student-metrics/.test(path)) return 'reports.view';

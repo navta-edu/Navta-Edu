@@ -1,5 +1,7 @@
 const { createHash } = require("node:crypto");
 const NavtaQuestion = require("../models/NavtaQuestion");
+const access = require('./institutionAccess');
+const { duplicateFingerprint, protectedGroup, scopeOf } = require('./questionDuplicateKey');
 
 const workflowStatuses = ["draft", "review", "published", "archived"];
 
@@ -28,7 +30,8 @@ function buildQuestionBankFilter(query = {}) {
     if (typeof query.bookImport !== "string" || !/^[0-9a-f]{24}$/i.test(query.bookImport)) {
       throw Object.assign(new Error("Invalid Tocho book ID."), { statusCode: 400 });
     }
-    filter["sourceDocument.bookImport"] = query.bookImport;
+    const bookId = new (require('mongoose').Types.ObjectId)(query.bookImport);
+    filter.$and = [{ $or: [{ 'sourceDocument.bookImport': bookId }, { 'duplicateSources.bookImport': bookId }] }];
   }
   for (const key of ["subject", "exam", "classLevel", "chapter", "difficulty", "questionType", "answerMode"]) {
     if (typeof query[key] === "string" && query[key].trim()) {
@@ -100,6 +103,7 @@ async function findQuestionDuplicates(question, { excludeId } = {}) {
   if (!fingerprint && !question.imageContentHash && !imageUrl) return [];
 
   const filter = {
+    institution: scopeOf(question, access.current()),
     subject: question.subject,
     exam: question.exam,
     classLevel: question.classLevel,
@@ -114,7 +118,7 @@ async function findQuestionDuplicates(question, { excludeId } = {}) {
 
   const duplicates = [];
   const candidates = NavtaQuestion.find(filter)
-    .select("question options answerMode caseStudy matchColumns questionImage.url chapter subject exam classLevel workflowStatus isActive +imageContentHash")
+    .select("question options answerMode caseStudy caseParts matchColumns questionImage questionImages chapter subject exam classLevel questionType responseFormat correctAnswer correctAnswers numericAnswer maxMarks modelAnswer keyPoints evaluationInstructions explanation hasVisual visualType workflowStatus isActive +imageContentHash")
     .lean()
     .cursor();
   for await (const candidate of candidates) {
@@ -122,6 +126,7 @@ async function findQuestionDuplicates(question, { excludeId } = {}) {
     const imageMatches = (question.imageContentHash && question.imageContentHash === candidate.imageContentHash)
       || (imageUrl && imageUrl === candidate.questionImage?.url);
     if (textMatches || imageMatches) {
+      const exact = !protectedGroup(question) && Boolean(duplicateFingerprint(question)) && duplicateFingerprint(question) === duplicateFingerprint(candidate);
       duplicates.push({
         _id: candidate._id,
         question: candidate.question,
@@ -130,6 +135,8 @@ async function findQuestionDuplicates(question, { excludeId } = {}) {
         classLevel: candidate.classLevel,
         chapter: candidate.chapter,
         workflowStatus: getWorkflowStatus(candidate),
+        match: exact ? 'exact' : 'review',
+        autoRemovable: exact,
       });
       if (duplicates.length === 8) break;
     }
