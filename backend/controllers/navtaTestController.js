@@ -1,5 +1,7 @@
 const NavtaQuestion = require("../models/NavtaQuestion");
 const NavtaAIImportJob = require("../models/NavtaAIImportJob");
+const { saveUniqueQuestion, saveUniqueQuestions, duplicateFingerprint, findExact } = require('../services/questionDeduplication');
+const { normalizeSubject: canonicalSubject, normalizeClass: canonicalClass, isPreparationSubject } = require('../services/schoolSubjects');
 const { publicQuotaMetadata } = require("../services/navtaAITransport");
 const Result = require("../models/Result");
 const Student = require("../models/Student");
@@ -80,141 +82,12 @@ const allowedExams = {
   Chemistry: ["NEET", "JEE", "Boards"],
   Maths: ["JEE", "Boards"],
   Biology: ["NEET", "Boards"],
+  Science: ["Boards"],
+  'Social Science': ["Boards"],
 };
 
 
-const allowedChapters = {
-  Physics: {
-    "Class 11": [
-      "Units and Measurements",
-      "Motion in a Straight Line",
-      "Motion in a Plane",
-      "Laws of Motion",
-      "Work, Energy and Power",
-      "System of Particles and Rotational Motion",
-      "Gravitation",
-      "Mechanical Properties of Solids",
-      "Mechanical Properties of Fluids",
-      "Thermal Properties of Matter",
-      "Thermodynamics",
-      "Kinetic Theory",
-      "Oscillations",
-      "Waves",
-    ],
-    "Class 12": [
-      "Electric Charges and Fields",
-      "Electrostatic Potential and Capacitance",
-      "Current Electricity",
-      "Moving Charges and Magnetism",
-      "Magnetism and Matter",
-      "Electromagnetic Induction",
-      "Alternating Current",
-      "Electromagnetic Waves",
-      "Ray Optics and Optical Instruments",
-      "Wave Optics",
-      "Dual Nature of Radiation and Matter",
-      "Atoms",
-      "Nuclei",
-      "Semiconductor Electronics",
-    ],
-  },
-  Chemistry: {
-    "Class 11": [
-      "Some Basic Concepts of Chemistry",
-      "Structure of Atom",
-      "Classification of Elements and Periodicity in Properties",
-      "Chemical Bonding and Molecular Structure",
-      "Thermodynamics",
-      "Equilibrium",
-      "Redox Reactions",
-      "Organic Chemistry: Some Basic Principles and Techniques",
-      "Hydrocarbons",
-    ],
-    "Class 12": [
-      "Solutions",
-      "Electrochemistry",
-      "Chemical Kinetics",
-      "The d- and f-Block Elements",
-      "Coordination Compounds",
-      "Haloalkanes and Haloarenes",
-      "Alcohols, Phenols and Ethers",
-      "Aldehydes, Ketones and Carboxylic Acids",
-      "Amines",
-      "Biomolecules",
-    ],
-  },
-  Maths: {
-    "Class 11": [
-      "Sets",
-      "Relations and Functions",
-      "Trigonometric Functions",
-      "Complex Numbers and Quadratic Equations",
-      "Linear Inequalities",
-      "Permutations and Combinations",
-      "Binomial Theorem",
-      "Sequences and Series",
-      "Straight Lines",
-      "Conic Sections",
-      "Introduction to Three Dimensional Geometry",
-      "Limits and Derivatives",
-      "Statistics",
-      "Probability",
-    ],
-    "Class 12": [
-      "Relations and Functions",
-      "Inverse Trigonometric Functions",
-      "Matrices",
-      "Determinants",
-      "Continuity and Differentiability",
-      "Applications of Derivatives",
-      "Integrals",
-      "Applications of Integrals",
-      "Differential Equations",
-      "Vector Algebra",
-      "Three Dimensional Geometry",
-      "Linear Programming",
-      "Probability",
-    ],
-  },
-  Biology: {
-    "Class 11": [
-      "The Living World",
-      "Biological Classification",
-      "Plant Kingdom",
-      "Animal Kingdom",
-      "Morphology of Flowering Plants",
-      "Anatomy of Flowering Plants",
-      "Structural Organisation in Animals",
-      "Cell: The Unit of Life",
-      "Biomolecules",
-      "Cell Cycle and Cell Division",
-      "Photosynthesis in Higher Plants",
-      "Respiration in Plants",
-      "Plant Growth and Development",
-      "Breathing and Exchange of Gases",
-      "Body Fluids and Circulation",
-      "Excretory Products and their Elimination",
-      "Locomotion and Movement",
-      "Neural Control and Coordination",
-      "Chemical Coordination and Integration",
-    ],
-    "Class 12": [
-      "Sexual Reproduction in Flowering Plants",
-      "Human Reproduction",
-      "Reproductive Health",
-      "Principles of Inheritance and Variation",
-      "Molecular Basis of Inheritance",
-      "Evolution",
-      "Human Health and Disease",
-      "Microbes in Human Welfare",
-      "Biotechnology: Principles and Processes",
-      "Biotechnology and its Applications",
-      "Organisms and Populations",
-      "Ecosystem",
-      "Biodiversity and Conservation",
-    ],
-  },
-};
+const allowedChapters = require('../config/navtaChapters');
 
 const validDifficulties = ["Easy", "Medium", "Hard"];
 
@@ -1045,42 +918,9 @@ function sameNormalizedOptions(
   );
 }
 
-function areLikelySameQuestion(
-  a = {},
-  b = {}
-) {
-  const exactA =
-    buildQuestionFingerprint(
-      a
-    );
-
-  const exactB =
-    buildQuestionFingerprint(
-      b
-    );
-
-  if (
-    exactA &&
-    exactA ===
-      exactB
-  ) {
-    return true;
-  }
-
-  const similarity =
-    questionTextSimilarity(
-      a?.question,
-      b?.question
-    );
-
-  return (
-    similarity >=
-      0.96 &&
-    sameNormalizedOptions(
-      a,
-      b
-    )
-  );
+function areLikelySameQuestion(a = {}, b = {}) {
+  const left = duplicateFingerprint(a);
+  return Boolean(left) && left === duplicateFingerprint(b);
 }
 
 // ============================================
@@ -1369,6 +1209,8 @@ exports.cropAIQuestionImage = async (
         ) ||
         cropped.height,
     };
+
+    question.imageContentHash = hashQuestionImage(cropped.buffer);
 
     // Preserve the first automatic AI image so the admin can reset later.
     const existingOriginalAIImage =
@@ -1921,10 +1763,9 @@ exports.createPDFCropQuestion = async (
         req.user?.id;
     }
 
-    const newQuestion =
-      await NavtaQuestion.create(
-        payload
-      );
+    const unique = await saveUniqueQuestion(payload);
+    const newQuestion = unique.question;
+    if (!unique.created) await discardUploadedAttachments([uploaded?.public_id]);
 
     console.log(
       "NAVTA PDF CROP QUESTION CREATED:",
@@ -1948,20 +1789,21 @@ exports.createPDFCropQuestion = async (
       }
     );
 
-    await recordAdminActivity(req.user, "Created", "NAVTA TEST question", newQuestion._id);
+    await recordAdminActivity(req.user, unique.created ? "Created" : "Reused existing", "NAVTA TEST question", newQuestion._id);
     const savedQuestion = newQuestion.toObject();
     delete savedQuestion.imageContentHash;
 
-    return res.status(201).json({
+    return res.status(unique.created ? 201 : 200).json({
       success: true,
 
       message:
-        workflow.workflowStatus === "draft" ? "Cropped PDF question saved as a draft." : "Cropped PDF question published.",
+        !unique.created ? "This exact question already exists; its existing copy was kept." : workflow.workflowStatus === "draft" ? "Cropped PDF question saved as a draft." : "Cropped PDF question published.",
+      duplicateSkipped: !unique.created,
 
       question: savedQuestion,
       duplicates,
 
-      questionImage,
+      questionImage: unique.created ? questionImage : newQuestion.questionImage,
     });
   } catch (error) {
     console.error(
@@ -2013,13 +1855,13 @@ exports.createStructuredQuestions = async (req, res) => {
 
   const groupId = questions[0].caseStudy?.id;
   try {
-    const duplicates = await Promise.all(questions.map((item) => findQuestionDuplicates(item)));
-    const saved = await NavtaQuestion.insertMany(questions);
+    const unique = await saveUniqueQuestions(questions);
+    const saved = unique.questions;
     await recordAdminActivity(req.user, "Created", groupId ? "NAVTA TEST case study" : "NAVTA TEST question", saved[0]._id);
     return res.status(201).json({
       success: true,
       questionIds: saved.map((item) => item._id),
-      duplicateCount: duplicates.filter((matches) => matches.length > 0).length,
+      duplicateCount: unique.reused.length,
     });
   } catch (error) {
     if (groupId) {
@@ -2303,17 +2145,17 @@ exports.createQuestion = async (req, res) => {
       payload.questionImage = payload.questionImages[0];
     }
     const duplicates = await findQuestionDuplicates(payload);
-    const newQuestion =
-      await NavtaQuestion.create(
-        payload
-      );
+    const unique = await saveUniqueQuestion(payload);
+    const newQuestion = unique.question;
 
     persisted = true;
-    await recordAdminActivity(req.user, "Created", "NAVTA TEST question", newQuestion._id);
-    return res.status(201).json({
+    if (!unique.created) await discardUploadedAttachments(uploadedIds);
+    await recordAdminActivity(req.user, unique.created ? "Created" : "Reused existing", "NAVTA TEST question", newQuestion._id);
+    return res.status(unique.created ? 201 : 200).json({
       success: true,
       message:
-        "Question added successfully.",
+        unique.created ? "Question added successfully." : "This exact question already exists; its existing copy was kept.",
+      duplicateSkipped: !unique.created,
       question: newQuestion,
       duplicates,
     });
@@ -2340,6 +2182,7 @@ exports.createQuestion = async (req, res) => {
 exports.getQuestions = async (req, res) => {
   try {
     const filter = buildQuestionBankFilter(req.query);
+    if (req.query.workflowStatus !== 'archived') filter.duplicateOf = null;
     const paginated = req.query.page !== undefined || req.query.pageSize !== undefined;
     const query = NavtaQuestion.find(filter).sort({ createdAt: -1, _id: -1 }).lean();
     const total = paginated ? await NavtaQuestion.countDocuments(filter) : undefined;
@@ -3060,28 +2903,6 @@ exports.confirmAIImport = async (req, res) => {
 
     const duplicateQuestions = [];
 
-    // Load only the fields needed for duplicate detection.
-    // This protects against re-uploading the same PDF later.
-    const existingQuestionDocs =
-      await NavtaQuestion.find(
-        {},
-        {
-          question: 1,
-          options: 1,
-          subject: 1,
-          exam: 1,
-          classLevel: 1,
-        }
-      )
-        .lean();
-
-    const existingQuestions =
-      Array.isArray(
-        existingQuestionDocs
-      )
-        ? existingQuestionDocs
-        : [];
-
     // ========================================
     // VALIDATE EVERY APPROVED QUESTION
     // ========================================
@@ -3203,9 +3024,9 @@ exports.confirmAIImport = async (req, res) => {
         subject &&
         exam &&
         allowedExams[subject] &&
-        !allowedExams[
+        (!isPreparationSubject(subject, classLevel, exam) || !allowedExams[
           subject
-        ].includes(exam)
+        ].includes(exam))
       ) {
         reasons.push(
           `${exam} is not available for ${subject}.`
@@ -3861,14 +3682,7 @@ exports.confirmAIImport = async (req, res) => {
             )
         );
 
-      const duplicateAlreadySaved =
-        existingQuestions.find(
-          (existing) =>
-            areLikelySameQuestion(
-              existing,
-              payload
-            )
-        );
+      const duplicateAlreadySaved = await findExact(payload);
 
       if (
         duplicateInThisImport ||
@@ -3951,14 +3765,9 @@ exports.confirmAIImport = async (req, res) => {
     // SAVE APPROVED QUESTIONS
     // ========================================
 
-    const savedQuestions =
-      await NavtaQuestion.insertMany(
-        questionsToSave,
-        {
-          ordered:
-            true,
-        }
-      );
+    const savedUnique = await saveUniqueQuestions(questionsToSave);
+    const savedQuestions = savedUnique.created;
+    for (const question of savedUnique.reused) duplicateQuestions.push({ question: question.question, reason: 'An exact copy was saved concurrently; existing question kept.' });
 
     await recordAdminActivity(req.user, "Imported", "NAVTA TEST questions");
 
@@ -4129,6 +3938,7 @@ exports.generateTest = async (req, res) => {
         resolvedQuestionType,
 
       isActive: true,
+      duplicateOf: null,
     };
 
     const { questions, available } = await selectStandardQuestions(matchFilter, questionCount);
@@ -4362,6 +4172,7 @@ exports.generateBossBattle = async (req, res) => {
           },
 
           isActive: true,
+          duplicateOf: null,
         })
           .select(
             "_id difficulty"
@@ -4447,6 +4258,7 @@ exports.generateBossBattle = async (req, res) => {
         },
 
         isActive: true,
+        duplicateOf: null,
       }).lean();
 
     // ========================================
@@ -5237,6 +5049,7 @@ exports.generateRevengeBattle = async (req, res) => {
             ...BATTLE_QUESTION_FILTER,
 
             isActive: true,
+            duplicateOf: null,
           })
             .select(
               "_id chapter difficulty correctAnswer"
@@ -5449,6 +5262,7 @@ exports.generateRevengeBattle = async (req, res) => {
         },
 
         isActive: true,
+        duplicateOf: null,
       }).lean();
 
     if (
@@ -6861,3 +6675,19 @@ incorrect
       });
     }
   };
+
+// Canonical school aliases are shared with the curriculum and import catalog.
+for (const name of ['createQuestion', 'createStructuredQuestions', 'createPDFCropQuestion', 'importQuestionsWithAI', 'confirmAIImport', 'getQuestions', 'generateTest', 'generateBossBattle', 'generateRevengeBattle']) {
+  const handler = exports[name];
+  exports[name] = async function scopedQuestionInput(req, res, ...rest) {
+    for (const input of [req.body, req.query]) if (input && typeof input === 'object') {
+      if (input.subject) input.subject = canonicalSubject(input.subject) || input.subject;
+      if (input.classLevel) input.classLevel = canonicalClass(input.classLevel) || input.classLevel;
+    }
+    if (req.body?.subject && canonicalClass(req.body.classLevel) && req.body.exam && !isPreparationSubject(req.body.subject, req.body.classLevel, req.body.exam)) {
+      return res.status(400).json({ success: false, message: 'Choose a subject and preparation available for this class.' });
+    }
+    if (Array.isArray(req.body?.questions)) req.body.questions = req.body.questions.map(question => ({ ...question, subject: canonicalSubject(question.subject) || question.subject, classLevel: canonicalClass(question.classLevel) || question.classLevel }));
+    return handler(req, res, ...rest);
+  };
+}

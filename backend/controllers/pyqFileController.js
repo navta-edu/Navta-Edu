@@ -23,7 +23,7 @@ async function uploadPaper(req, res) {
     if (existing && Number(req.body.version) !== (existing.__v || 0)) throw fail('The paper changed. Reopen it before uploading the PDF.', 409);
     if (existing?.privateFile?.size && existing.questionCount) throw fail('This PDF already has scanned questions. Upload a new paper to keep the original source unchanged.', 409);
     if (req.file.buffer.length + Buffer.byteLength(JSON.stringify(existing?.questions || []), 'utf8') > 14 * 1024 * 1024) throw fail('This PDF and the saved questions are too large together. Upload a smaller PDF as a separate paper.');
-    const fields = await buildPYQFields(req.body, existing?.toObject() || null, { allowMissingPdf: true });
+    const fields = await buildPYQFields(req.body, existing?.toObject() || null, { allowMissingPdf: true, allowCreateSubject: true });
     if (!fields.classLevel || fields.paperKind === 'unclassified') throw fail('Choose a paper class and classify the PDF as an actual PYQ, SQP or practice paper.');
     const name = String(req.file.originalname).replace(/[\\/\u0000-\u001f\u007f]/g, '_').slice(0, 160);
     const values = { ...fields, pdfUrl: '', privateFile: { name, size: req.file.buffer.length, data: req.file.buffer } };

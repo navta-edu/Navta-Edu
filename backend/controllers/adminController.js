@@ -588,7 +588,7 @@ async function savePYQ(req, res, updating) {
       if (!paper) return res.status(404).json({ success: false, message: 'PYQ not found.' });
     }
 
-    const fields = await buildPYQFields(req.body, paper?.toObject() || null);
+    const fields = await buildPYQFields(req.body, paper?.toObject() || null, { allowCreateSubject: true });
     if (paper) {
       paper.set(fields);
       paper.increment();

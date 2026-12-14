@@ -1,3 +1,4 @@
+const { normalizeSubject, normalizeClass } = require("../services/schoolSubjects");
 const mongoose = require('mongoose');
 
 const Subject = require('../models/Subject');
@@ -38,76 +39,8 @@ const escapeRegex = (value = '') => {
 };
 
 
-const normalizeSubjectName = (
-  value = ''
-) => {
-  const raw =
-    cleanString(value);
-
-  const lower =
-    raw.toLowerCase();
-
-  if (lower === 'physics') {
-    return 'Physics';
-  }
-
-  if (lower === 'chemistry') {
-    return 'Chemistry';
-  }
-
-  if (
-    lower === 'maths' ||
-    lower === 'math' ||
-    lower === 'mathematics'
-  ) {
-    return 'Maths';
-  }
-
-  if (
-    lower === 'biology' ||
-    lower === 'bio'
-  ) {
-    return 'Biology';
-  }
-
-  return raw;
-};
-
-
-const normalizeClassName = (
-  value = ''
-) => {
-  const raw =
-    cleanString(value);
-
-  if (!raw) {
-    return '';
-  }
-
-  const compact =
-    raw
-      .toLowerCase()
-      .replace(/\s+/g, '');
-
-  if (
-    compact === '11' ||
-    compact === 'class11' ||
-    compact === 'xi'
-  ) {
-    return 'Class 11';
-  }
-
-  if (
-    compact === '12' ||
-    compact === 'class12' ||
-    compact === 'xii'
-  ) {
-    return 'Class 12';
-  }
-
-  return raw;
-};
-
+const normalizeSubjectName = (value = "") => normalizeSubject(value) || cleanString(value);
+const normalizeClassName = (value = "") => normalizeClass(value) || cleanString(value);
 
 const normalizePreparationName = (
   value = ''
@@ -1359,7 +1292,7 @@ exports.createNote =
 exports.createPYQ =
   async (req, res) => {
     try {
-      const fields = await buildPYQFields(req.body);
+      const fields = await buildPYQFields(req.body, null, { allowCreateSubject: true });
       const pyq = await PYQ.create({ ...fields, uploadedBy: req.user._id || req.user.id });
 
       await recordAdminActivity(req.user, 'Created', 'PYQ', pyq._id);
@@ -1923,7 +1856,7 @@ exports.getNavtaQuestions = async (req, res) => {
       active
     } = req.query;
 
-    const query = {};
+    const query = { duplicateOf: null, workflowStatus: { $ne: 'archived' } };
 
     if (subject) {
       query.subject =
@@ -2240,16 +2173,15 @@ exports.createNavtaQuestion = async (req, res) => {
       }
     );
 
-    const navtaQuestion =
-      await NavtaQuestion.create(
-        payload
-      );
+    const unique = await require('../services/questionDeduplication').saveUniqueQuestion(payload);
+    const navtaQuestion = unique.question;
 
-    return res.status(201).json({
+    return res.status(unique.created ? 201 : 200).json({
       success: true,
 
       message:
-        'NAVTA TEST question created successfully.',
+        unique.created ? 'NAVTA TEST question created successfully.' : 'This exact question already exists; its existing copy was kept.',
+      duplicateSkipped: !unique.created,
 
       question:
         navtaQuestion,
@@ -2380,6 +2312,10 @@ exports.updateNavtaQuestion = async (req, res) => {
         );
     }
 
+    await question.validate();
+    if (await require('../services/questionDeduplication').findExact(question, { excludeId: question._id })) {
+      return res.status(409).json({ success: false, message: 'These changes would copy an existing question. The current question was kept.' });
+    }
     const savedQuestion =
       await question.save();
 
@@ -2686,7 +2622,7 @@ exports.getQuestionBank = async (req, res) => {
       search
     } = req.query;
 
-    const chapterFilter = {};
+    const chapterFilter = { duplicateOf: null, workflowStatus: { $ne: 'archived' } };
 
     /*
      * Your NavtaQuestion schema has used both "active"
@@ -2750,7 +2686,7 @@ exports.getQuestionBank = async (req, res) => {
         a.localeCompare(b)
     );
 
-    const conditions = [];
+    const conditions = [{ duplicateOf: null, workflowStatus: { $ne: 'archived' } }];
 
     if (
       NavtaQuestion.schema.path(
