@@ -1,5 +1,6 @@
 import StructuredQuestionCreator from '../components/StructuredQuestions';
 import { useLocation, useNavigate } from 'react-router-dom';
+import { getAuthenticatedHeaders } from '../utils/portalTest';
 import { Database, PenLine, ListTree, FileUp, SlidersHorizontal } from 'lucide-react';
 import { QUESTION_FORMATS } from '../utils/questionFormats';
 import React, {
@@ -286,30 +287,8 @@ function parsePdfImportPage(value) {
 // ADMIN AUTH HELPERS
 // =====================================================
 
-function getAdminAuthToken() {
-  if (typeof window === "undefined") {
-    return "";
-  }
-
-  return (
-    window.localStorage.getItem("token") ||
-    window.localStorage.getItem("authToken") ||
-    window.localStorage.getItem("accessToken") ||
-    ""
-  );
-}
-
 function buildAdminHeaders(extraHeaders = {}) {
-  const token = getAdminAuthToken();
-
-  return {
-    ...extraHeaders,
-    ...(token
-      ? {
-          Authorization: `Bearer ${token}`,
-        }
-      : {}),
-  };
+  return getAuthenticatedHeaders(extraHeaders);
 }
 
 // =====================================================

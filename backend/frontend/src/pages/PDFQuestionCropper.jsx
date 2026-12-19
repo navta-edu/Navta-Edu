@@ -14,6 +14,7 @@ import {
   ZoomOut,
 } from "lucide-react";
 import { useNavigate } from "react-router-dom";
+import { getAuthenticatedHeaders } from '../utils/portalTest';
 import usePdfScanCheck from '../hooks/usePdfScanCheck';
 import usePreparedPdf from '../hooks/usePreparedPdf';
 import PdfScanCheck from '../components/PdfScanCheck';
@@ -29,24 +30,8 @@ import {
   removeLightGrayWatermark,
 } from "../utils/pdfQuestionCrop";
 
-function getAdminAuthToken() {
-  if (typeof window === "undefined") return "";
-
-  return (
-    window.localStorage.getItem("token") ||
-    window.localStorage.getItem("authToken") ||
-    window.localStorage.getItem("accessToken") ||
-    ""
-  );
-}
-
 function buildAdminHeaders(extraHeaders = {}) {
-  const token = getAdminAuthToken();
-
-  return {
-    ...extraHeaders,
-    ...(token ? { Authorization: `Bearer ${token}` } : {}),
-  };
+  return getAuthenticatedHeaders(extraHeaders);
 }
 
 const fieldClass =
