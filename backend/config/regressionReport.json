@@ -1,20 +1,20 @@
 {
-  "release": "Common PDF preparation, NCERT school syllabus and recoverable question deduplication",
-  "executedAt": "2026-12-14T16:25:14.923Z",
-  "passed": 405,
+  "release": "PDF preparation, NCERT school syllabus and duplicate cleanup with institution-scoped Question Studio",
+  "executedAt": "2026-12-19T15:47:52.948Z",
+  "passed": 408,
   "failed": 0,
   "environment": "Local frontend and backend tests with a disposable loopback MongoDB replica set; no production data changes or paid AI calls",
   "suites": [
     {
-      "name": "Complete backend regression suite",
+      "name": "Complete backend regression suite (unchanged backend from PR33)",
       "passed": 342
     },
     {
-      "name": "Complete frontend regression suite",
-      "passed": 63
+      "name": "Complete frontend regression suite including selected-institution headers",
+      "passed": 66
     }
   ],
-  "build": "Vite production build passed; both PDF worker assets emitted",
+  "build": "Vite production build passed after the Question Studio and PDF cropper scope fix",
   "browserChecks": [
     "Eight-page source checked with subject-specific guidance; three PDF parts prepared and ZIP downloaded",
     "Prepared part transferred to Question Studio with local pages 1-3 and correct filename",
@@ -73,7 +73,7 @@
     "frontend/src/components/AdminCatalog.jsx": "3747a6d0691ccf6b05e4d2508d3422d9f74c53aba45cdcbc9d2ac14b4d682721",
     "frontend/src/components/QuestionBankEditor.jsx": "20e48bcf4298852cc0b590dcdfb8ca36a651e980c24f47458dd123562ab75a5b",
     "frontend/src/pages/AdminDashboard.jsx": "6596373d78d45bea189c7cfe4b0b4a7cb51e843d3aaa672ae31cdcb730c02e90",
-    "frontend/src/pages/AdminNavtaTest.jsx": "37511432e5dd9633be40b5fb7aeacd3b343b6044081221773b6c7f86b0a4ec94",
+    "frontend/src/pages/AdminNavtaTest.jsx": "c5955c620400a08d8652f3ee521a576eff53484e710f248e7e44005914932b04",
     "frontend/src/pages/Home.jsx": "27f457db87f5b995220071b06193a396fce0d5823ec3c803c86e5de72c365f96",
     "frontend/src/pages/NavtaTestPage.jsx": "1662073e4dd4b40a28384cfae18ec58d45b91fd038d71ac3d7bf0bc990455aec",
     "frontend/src/pages/NotesPage.jsx": "5e5432cf846a315b857ea936732655e43f814cd37b3795471d2c14691190761c",
@@ -156,7 +156,7 @@
     "frontend/src/components/AdvancedQuestionAuthoring.jsx": "40948d50c6f2060e3a0f9a247604a6f70076a10cac4135a0106975327a6166c0",
     "frontend/src/components/InstitutePYQs.jsx": "a9f2131d52207f0dcb801fa2d115a6cc9676d2828cdce8ea3c9db6ed7713cdb1",
     "frontend/src/components/MathTextField.jsx": "51a9816dd66cd59da9a31e8dbdac9115f5835b56d11ccf039d063c1e089e6728",
-    "frontend/src/pages/PDFQuestionCropper.jsx": "06049228f6a22371848436778ddc5c88894b11c0f3837d7ce365a16f3e3ab210",
+    "frontend/src/pages/PDFQuestionCropper.jsx": "d8a8908e3bb8167858fa32a3759b46fec767d4e622fcfc4593f7da05331a1ec5",
     "frontend/src/pages/PYQPage.jsx": "7bbecbc25efc06b4dd52d4e2bbae3abfe46b163618469c5a4d8cbab3299d1aca",
     "frontend/src/utils/pdfQuestionCrop.js": "d13fb2eb943c1a074ca97d472ba6764eb1617776fc5b42b23780e749261d894a",
     "frontend/src/utils/preparationScope.js": "72add9f4e4f3a6ae064878e383dc81642bc18704a2e96f75972ae09f7176fcdc",
@@ -247,7 +247,8 @@
     "services/tochoBooks.js": "77ee77b8a7d02b8bdc1efe5628a09552297e7310aba66522c9b47d1dd0ba20db",
     "tests/questionDeduplication.integration.test.js": "11991f7c530a17e01436b5936e601fbe6f1b0a42824183063d65daf28a58e57d",
     "tests/questionDeduplication.test.js": "f4635f0a70d5acc36d15d11779c5dee0b08627df54f0ef59ba7bc34a459c8cc2",
-    "tests/schoolSyllabus.test.js": "e2baf94e8c5ced8e84ec3d92a9bfd7c47c7c731227bb39da1593f94c8c9ee588"
+    "tests/schoolSyllabus.test.js": "e2baf94e8c5ced8e84ec3d92a9bfd7c47c7c731227bb39da1593f94c8c9ee588",
+    "frontend/tests/questionStudioScope.test.js": "fe0b4242d6fb7205ff980ee1110c48424f546db63672b82c23820efca812be08"
   },
   "dashboardEntryValidation": {
     "verifiedAt": "2026-12-05T12:58:18.795Z",
@@ -443,7 +444,7 @@
     "existingLint": "No new lint errors; AdminNavtaTest retains the same 14 baseline errors and 3 warnings"
   },
   "pendingBrowserChecks": [
-    "Production verification after explicit deployment approval"
+    "Live institution-scoped question creation and duplicate preview after follow-up deployment"
   ],
   "revisionPdfRelease": {
     "passed": 122,
@@ -457,7 +458,7 @@
     "existingLint": "No introduced lint errors; AdminNavtaTest retains the same 14 baseline errors and 3 warnings"
   },
   "pdfPreparationRelease": {
-    "deployed": false,
+    "deployed": true,
     "sourceBaseline": "776177fc6537053fa3b5422b7ca44e1ca1ede1c9",
     "schoolChapters": 216,
     "officialBooks": 24,
@@ -475,6 +476,15 @@
     },
     "duplicatePolicy": "New exact copies reuse a canonical question; existing copies require scoped preview and recoverable archive. No production cleanup run.",
     "accuracy": "Sample readability checks cannot guarantee AI accuracy or increase provider quota.",
-    "lint": "New checker/page/hook lint has no errors. Existing legacy page lint diagnostics remain outside this change."
+    "lint": "New checker/page/hook lint has no errors. Existing legacy page lint diagnostics remain outside this change.",
+    "productionCommit": "0f6986e163ee3c39dd2d3bfaad6f137ea2c51f26"
+  },
+  "questionStudioScopeFix": {
+    "deployed": false,
+    "frontendPassed": 66,
+    "newScopeTests": 3,
+    "baseline": "0f6986e163ee3c39dd2d3bfaad6f137ea2c51f26",
+    "behavior": "Question Studio and cropper use centralized authentication headers for the current selected institution, including manual questions, bank operations and AI imports.",
+    "validation": "A to B to shared-library selection, legacy token fallbacks, JSON metadata, browser multipart boundaries and portal preview priority"
   }
 }
