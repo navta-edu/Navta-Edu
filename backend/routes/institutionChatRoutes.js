@@ -5,6 +5,7 @@ const Conversation=require('../models/InstitutionConversation');
 const Message=require('../models/InstitutionMessage');
 const Report=require('../models/InstitutionChatReport');
 const features=require('../services/institutionFeatures');
+const { visibleThreads }=require('../services/chatNotifications');
 const {hasPermission}=require('../services/institutionAccess');
 const fail=(statusCode,message)=>Object.assign(new Error(message),{statusCode});
 const wrap=fn=>async(req,res)=>{try{await fn(req,res);}catch(error){res.status(error.statusCode||(error.name==='CastError'||error.name==='ValidationError'?400:error.code===11000?409:500)).json({message:error.statusCode?error.message:'Chat request could not be completed. Please refresh and retry.'});}};
@@ -12,12 +13,6 @@ const clean=(value,max)=>typeof value==='string'?value.trim().slice(0,max):'';
 const moderator=req=>hasPermission(req.user,'chat.moderate');
 const faculty=req=>['teacher','external_teacher'].includes(req.user.role);
 const enabled=req=>features.hasFeature(req,'chat')&&(faculty(req)||req.user.role==='student');
-function visibleThreads(req){
-  const clauses=[{kind:'direct',participants:req.user.id}];
-  if(faculty(req))clauses.push({kind:'class'});
-  else clauses.push({kind:'class',classLevel:req.user.classLevel,$or:[{section:''},{section:req.user.section||''}]});
-  return {$or:clauses};
-}
 async function thread(req){
   if(!enabled(req))throw fail(403,'Your administrator has not enabled institute chat.');
   const conversation=await Conversation.findOne({_id:req.params.id,...visibleThreads(req)});
@@ -80,6 +75,7 @@ router.get('/:id/messages',wrap(async(req,res)=>{
   if(req.query.before){if(!mongoose.isValidObjectId(req.query.before))throw fail(400,'Invalid message cursor.');filter._id={$lt:req.query.before};}
   const messages=await Message.find(filter).sort({_id:-1}).limit(51).populate('sender','name role').lean();
   const hasMore=messages.length>50;messages.length=Math.min(messages.length,50);
+  if(conversation.kind==='direct')await conversation.populate('participants','name role');
   res.json({conversation,messages:messages.reverse().map(message=>({...message,body:message.redacted?'Message hidden by a moderator':message.body})),hasMore});
 }));
 router.post('/:id/messages',wrap(async(req,res)=>{
