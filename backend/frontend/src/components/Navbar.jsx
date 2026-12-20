@@ -56,7 +56,7 @@ export default function Navbar() {
           </div>
 
           {/* Actions & Profile */}
-          <div className="flex items-center gap-2 md:gap-4">
+          <div className="flex items-center gap-2 max-[359px]:gap-1 lg:gap-4">
             {user && !portalTest && !user.mustChangePassword && (
               <NotificationBell key={[user.id || user._id, user.role, user.isMainAdmin].join(':')} user={user} onOpen={() => {
                 setDropdownOpen(false);
@@ -66,7 +66,7 @@ export default function Navbar() {
             <ThemeToggle />
 
             {user ? (
-              <div className="hidden md:flex items-center gap-4">
+              <div className="hidden md:flex items-center gap-2 lg:gap-4">
                 {/* Gamification Items for Students */}
                 {user.role === 'student' && (
                   <div className="flex items-center gap-3">

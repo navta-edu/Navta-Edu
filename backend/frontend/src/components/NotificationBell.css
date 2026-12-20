@@ -35,6 +35,7 @@
   color: var(--nb-accent);
 }
 .nb-bell span {
+  text-align: center;
   position: absolute;
   top: -6px;
   right: -6px;
@@ -46,6 +47,9 @@
   color: white;
   font: 700 11px/16px system-ui, sans-serif;
 }
+.nb-chats { text-decoration: none; }
+.nb-chats span { background: #1d63d6; }
+.nb-reminder .nb-icon { flex-shrink: 0; }
 .nb-panel, .nb-reminder {
   inset: 72px max(12px, calc((100vw - 1280px) / 2 + 32px)) auto auto;
   margin: 0;

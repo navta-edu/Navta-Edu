@@ -2,9 +2,11 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import {
   ArrowLeft, ArrowUpRight, Bell, BellRing, Check, CheckCheck, ChevronLeft, ChevronRight,
-  ClipboardList, Mail, Megaphone, MessageCircle, RefreshCw, Search, Send, Sparkles, X,
+  ClipboardList, Mail, Megaphone, MessageCircle, MessagesSquare, RefreshCw, Search, Send, Sparkles, X,
 } from 'lucide-react';
 import api from '../utils/api';
+import { chatHome, chatTarget, useChatFeed } from '../utils/chatNotifications';
+import { dashboardPath } from '../utils/dashboardPath';
 import './NotificationBell.css';
 
 const categories = {
@@ -30,7 +32,7 @@ function localPath(value) {
 
 // Only the currently visible page polls. Switching pages aborts the previous
 // request, so a late response cannot replace a newer read status or search.
-function usePage(url, poll = false, updateCount) {
+function usePage(url, poll = false, updateCount, refresh = 0) {
   const [result, setResult] = useState({});
   const [revision, setRevision] = useState(0);
   const request = useMemo(() => ({ url }), [url]);
@@ -51,14 +53,14 @@ function usePage(url, poll = false, updateCount) {
       } finally { loading = false; }
     }
     void load();
-    const timer = poll ? setInterval(load, 30000) : null;
+    const timer = poll ? setInterval(load, typeof poll === 'number' ? poll : 30000) : null;
     document.addEventListener('visibilitychange', load);
     return () => {
       controller.abort();
       clearInterval(timer);
       document.removeEventListener('visibilitychange', load);
     };
-  }, [url, poll, revision, request, updateCount]);
+  }, [url, poll, revision, request, updateCount, refresh]);
   return {
     ...(result.request === request ? result : {}),
     reload() { setRevision(value => value + 1); },
@@ -109,7 +111,7 @@ function Detail({ item, close }) {
     {item.summary && item.summary !== item.title && !item.body?.replace(/\s+/g, ' ').startsWith(item.summary.replace(/…$/, '')) && <p className="nb-intro">{item.summary}</p>}
     {item.body && <p>{item.body}</p>}
     {path && <Link to={path} className="nb-primary" onClick={close}>
-      {item.kind === 'chat' ? 'Open chat' : item.kind === 'test' ? 'View tests' : 'Open in NAVTA'}<ArrowUpRight size={16} />
+      {['chat', 'message'].includes(item.kind) ? 'Open chat' : item.kind === 'test' ? 'View tests' : 'Open in NAVTA'}<ArrowUpRight size={16} />
     </Link>}
   </article>;
 }
@@ -228,6 +230,36 @@ function Reminder({ count, item, open, dismiss }) {
   </aside>;
 }
 
+function ChatShortcut({ home, count, latest, onOpen, showAlert }) {
+  const target = chatTarget(home, latest);
+  const [dismissed, setDismissed] = useState('');
+  const timestamp = latest?.createdAt;
+  const alert = showAlert && count > 0 && timestamp && timestamp > dismissed;
+  useEffect(() => {
+    if (!alert) return;
+    const timer = setTimeout(() => setDismissed(timestamp), 8000);
+    return () => clearTimeout(timer);
+  }, [alert, timestamp]);
+  function visit() {
+    if (timestamp) setDismissed(timestamp);
+    onOpen();
+  }
+  return <>
+    <Link className="nb-bell nb-chats" to={target} onClick={visit} title="Chats"
+      aria-label={'Chats' + (count ? ', ' + count + ' unread ' + (count === 1 ? 'message' : 'messages') : '')}>
+      <MessagesSquare size={20} aria-hidden="true" />
+      {count > 0 && <span aria-hidden="true">{count > 99 ? '99+' : count}</span>}
+    </Link>
+    {alert && <aside className="nb-reminder" aria-label="Chat notification">
+      <div className="nb-tools">
+        <strong role="status"><MessageCircle size={17} aria-hidden="true" />{latest.title}</strong>
+        <button type="button" className="nb-icon" aria-label="Dismiss chat notification" onClick={() => setDismissed(timestamp)}><X size={18} /></button>
+      </div>
+      <Link className="nb-text" to={target} onClick={visit}>Open chat <ChevronRight size={16} /></Link>
+    </aside>}
+  </>;
+}
+
 export default function NotificationBell({ user, onOpen }) {
   const main = user.role === 'admin' && user.isMainAdmin;
   const location = useLocation();
@@ -247,10 +279,19 @@ export default function NotificationBell({ user, onOpen }) {
   const inbox = screen === 'inbox';
   const sent = screen === 'sent';
   const [count, setCount] = useState(0);
-  const summary = usePage(!screen && !pending ? '/notifications/summary' : '', true, setCount);
+  const home = chatHome(user);
+  const { revision, setCounts, active } = useChatFeed();
+  const summary = usePage(!screen && !pending ? '/notifications/summary' : '', home ? 10000 : true, setCount, revision);
+  useEffect(() => {
+    if (summary.data?.unreadChats) setCounts?.(summary.data.unreadChats);
+  }, [summary.data, setCounts]);
   const list = usePage((inbox || sent) && !pending
     ? '/notifications' + (sent ? '/sent' : '') + '?page=' + page + (inbox && unreadOnly ? '&unread=true' : '') : '', true, setCount);
   const reminder = !seenReminder && user.role === 'admin' && !main && count > 0 && summary.data?.latestUnread;
+  const latestChat = summary.data?.latestUnreadChat;
+  const chatOnHome = home && latestChat && (location.pathname === dashboardPath(user) || location.pathname === '/')
+    && (!active || !latestChat.path?.endsWith('=' + active));
+  const showReminder = reminder && !(chatOnHome && reminder._id === latestChat._id);
 
   useEffect(() => {
     dialog.current?.close();
@@ -307,12 +348,15 @@ export default function NotificationBell({ user, onOpen }) {
   }
 
   return <>
+    {home && <ChatShortcut home={home} count={summary.data?.chatUnreadCount || 0} latest={latestChat}
+      showAlert={!screen && !showReminder && chatOnHome}
+      onOpen={() => { setSeenReminder(true); onOpen(); }} />}
     <button ref={bell} className="nb-bell" type="button" aria-haspopup="dialog" aria-expanded={Boolean(screen)}
       aria-label={'Notifications' + (count ? ', ' + count + ' unread' : '')} title="Notifications" onClick={open}>
       <Bell size={20} aria-hidden="true" />
       {count > 0 && <span aria-hidden="true">{count > 99 ? '99+' : count}</span>}
     </button>
-    {reminder && <Reminder item={reminder} count={count} open={open} dismiss={() => setSeenReminder(true)} />}
+    {showReminder && <Reminder item={reminder} count={count} open={open} dismiss={() => setSeenReminder(true)} />}
     <dialog className="nb-panel" ref={dialog} aria-labelledby="nb-title" onClose={() => setScreen('')}
       onCancel={event => { event.preventDefault(); close(); }}
       onClick={event => { if (event.currentTarget === event.target) close(); }}>
