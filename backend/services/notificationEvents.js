@@ -3,6 +3,7 @@ const Institution = require('../models/Institution');
 const access = require('./institutionAccess');
 const { effectiveFeatures } = require('./institutionFeatures');
 const notifications = require('./notifications');
+const { chatPath } = require('./chatNotifications');
 
 const actor = req => String(req.user._id || req.user.id);
 const title = value => value.trim().slice(0, 120).replace(/[\uD800-\uDBFF]$/, '');
@@ -35,7 +36,7 @@ function chatDetails(req, conversation, message, team) {
     kind: direct ? 'message' : 'chat',
     title: direct ? title('Message from ' + sender) : title('New message in ' + conversation.title),
     summary: direct ? 'Open ' + place + ' to read your message.' : sender + ' sent a message in ' + place + '.',
-    path: team ? '/admin/team-chat' : '/institution?tool=chat'
+    conversation: conversation._id, path: chatPath(team, conversation._id)
   };
 }
 

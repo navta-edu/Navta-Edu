@@ -56,7 +56,7 @@ function audienceQuery(audience, recipientIds) {
 // Only internal event handlers and the Main Admin route may call this. Never
 // pass through a request body. The unique key covers concurrent send/retry races.
 async function publishNotification({ key, kind, title, body, summary, path = '', audience = 'selected',
-  recipientIds, institution = null }) {
+  recipientIds, institution = null, conversation }) {
   const manual = kind === 'announcement' && key.startsWith('announce:');
   const values = { key, kind, title: plain(title), body: plain(body) || plain(summary) || plain(title),
     summary: preview(summary || body || title), path, audienceLabel: audienceNames[audience],
@@ -92,6 +92,7 @@ async function publishNotification({ key, kind, title, body, summary, path = '',
       for (let offset = 0; offset < people.length; offset += 1000) {
         const deliveries = people.slice(offset, offset + 1000).map(person => ({
           notification: notice._id, recipient: person._id, role: person.role, institution,
+          conversation: kind === 'chat' || kind === 'message' ? conversation : null,
           createdAt: notice.createdAt, readAt: null,
         }));
         await Receipt.insertMany(deliveries, { session });

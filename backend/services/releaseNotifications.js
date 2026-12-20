@@ -21,12 +21,12 @@ const previousRelease = {
 // Replace this note for a release with a custom explanation. If it hasn't
 // changed, subsequent deployments summarize only the features that changed.
 const releaseNote = {
-  title: 'Your notification bell is live',
-  summary: 'Check the bell beside the theme switch for updates and announcements. Admins and subadmins receive a summary whenever NAVTA changes.',
+  title: 'Open unread chats from your home page',
+  summary: 'The Chats icon beside the bell shows your unread message count. Select it to open the latest unread conversation.',
   body: [
-    'Open a notification to mark it as read, or use Mark as read from your inbox. The number on the bell shows what you still have to read.',
-    'Subadmins get a reminder when they visit with unread notifications. Dismissing the reminder keeps those notifications unread.',
-    'The Main Admin can choose who gets an announcement and see who has read it, including the time it was opened or marked as read.'
+    'Use Chats to open Team Chat, or open a specific message from the bell. Each conversation shows its own unread count.',
+    'Opening a conversation clears alerts for the messages loaded there. Other conversations and announcements stay unread.',
+    'Students and teachers with Institute Chat access can use the same shortcut for their institute.'
   ].join('\n\n')
 };
 
