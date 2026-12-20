@@ -64,7 +64,7 @@ function StudentResult({test,onClose}){
 }
 export default function InstitutionWorkspace(){
   const location=useLocation();
-  useEffect(()=>{const requested=new URLSearchParams(location.search).get('tool');if(requested)setTab(requested);},[location.search]);
+  useEffect(()=>{const requested=new URLSearchParams(location.search).get('tool');if(requested)setTab(requested);},[location.search,location.key]);
   const {user}=useAuth(),teacher=['teacher','external_teacher'].includes(user.role),student=user.role==='student';
   const allowed=permission=>staffCan(user,permission);
   const enabled=feature=>hasFeature(user,feature);
