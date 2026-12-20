@@ -2,6 +2,7 @@ const router = require('express').Router();
 const User = require('../models/User');
 const { Notification, Receipt } = require('../models/Notification');
 const { activeAccounts, fail, inbox, isId, manualInput, publishNotification } = require('../services/notifications');
+const { notificationSummary, readChat } = require('../services/chatNotifications');
 const { system } = require('../services/institutionAccess');
 const { protect, mainOnly } = require('../middleware/auth');
 
@@ -47,11 +48,7 @@ router.use(async (req, res, next) => {
 });
 
 router.get('/summary', wrap(async (req, res) => {
-  const [unreadCount, latest] = await Promise.all([
-    count(req.user),
-    Receipt.findOne(unread(req.user)).sort(sort).populate('notification', noticeFields).lean(),
-  ]);
-  res.json({ unreadCount, latestUnread: latest?.notification ? asItem(latest) : null });
+  res.json(await notificationSummary(req, noticeFields));
 }));
 
 router.get('/', wrap(async (req, res) => {
@@ -69,6 +66,11 @@ router.patch('/read-all', wrap(async (req, res) => {
   const now = new Date();
   await Receipt.updateMany({ ...unread(req.user), createdAt: { $lte: now } }, { $set: { readAt: now } });
   res.json({ unreadCount: await count(req.user) });
+}));
+
+router.patch('/chat/:id/read', wrap(async (req, res) => {
+  const markedCount = await readChat(req);
+  res.json({ markedCount, unreadCount: await count(req.user) });
 }));
 
 router.patch('/:id/read', wrap(async (req, res) => {

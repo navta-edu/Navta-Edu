@@ -1,9 +1,11 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import { MessageCircle, Plus, Send, Settings2, UsersRound } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import api from '../utils/api';
 import EmojiSymbolPicker from '../components/EmojiSymbolPicker';
 import { CHAT_MESSAGE_LIMIT, chatId, conversationTitle, insertChatText, mergeChatMessages } from '../utils/teamChat';
+import { useChatCounts, useChatRead } from '../utils/chatNotifications';
 import '../teamChat.css';
 
 const errorMessage = error => error.response?.data?.message || 'Unable to complete the chat request. Please retry.';
@@ -132,6 +134,15 @@ export default function TeamChatPage() {
   const { user, portalTest } = useAuth();
   const userId = chatId(user);
   const enabled = user?.role === 'admin' && user.isActive !== false && !user.portalTestOwner && !portalTest;
+  if (!enabled) return <section className="team-chat"><h1>Team Chat</h1><p>Sign in with an active admin or NAVTA team account to use team chat.</p></section>;
+  return <TeamConversations key={userId} userId={userId} />;
+}
+
+function TeamConversations({ userId }) {
+  const [params, setParams] = useSearchParams();
+  const requested = params.get('conversation');
+  const linkedId = /^[a-f\d]{24}$/i.test(requested) ? requested.toLowerCase() : '';
+  const counts = useChatCounts();
   const [conversations, setConversations] = useState([]);
   const [listPage, setListPage] = useState(1);
   const [listPages, setListPages] = useState(0);
@@ -163,11 +174,11 @@ export default function TeamChatPage() {
   const olderRequest = useRef(0);
   const loadedLatest = useRef(false);
   const composerSelection = useRef({ start: 0, end: 0 });
+  useChatRead(activeId === linkedId && !threadUnavailable && !messageLoading && !messageError ? activeId : '', messages);
 
   useEffect(() => { mounted.current = true; return () => { mounted.current = false; }; }, []);
 
   useEffect(() => {
-    if (!enabled) return;
     let cancelled = false;
     let inFlight = false;
     const controller = new AbortController();
@@ -193,19 +204,20 @@ export default function TeamChatPage() {
     const timer = setInterval(visibleRefresh, 15000);
     document.addEventListener('visibilitychange', visibleRefresh);
     return () => { cancelled = true; controller.abort(); clearInterval(timer); document.removeEventListener('visibilitychange', visibleRefresh); };
-  }, [enabled, userId, listPage, listRevision]);
+  }, [listPage, listRevision]);
 
   useEffect(() => {
-    if (!enabled || !activeId) return;
+    if (!activeId) return;
     let cancelled = false;
     let inFlight = false;
+    let unavailable = false;
     const controller = new AbortController();
     async function refresh() {
-      if (inFlight) return;
+      if (inFlight || unavailable || activeRef.current !== activeId) return;
       inFlight = true;
       try {
         const { data } = await api.get(`/team-chat/${activeId}/messages`, { signal: controller.signal });
-        if (cancelled) return;
+        if (cancelled || activeRef.current !== activeId || chatId(data.conversation) !== activeId) return;
         setActive(data.conversation);
         setMessages(current => mergeChatMessages(current, data.messages || []));
         if (!loadedLatest.current) setHasOlder(Boolean(data.hasMore));
@@ -213,13 +225,20 @@ export default function TeamChatPage() {
         setThreadUnavailable(false);
         setMessageError('');
       } catch (failure) {
-        if (!cancelled) {
+        if (!cancelled && activeRef.current === activeId) {
           setMessageError(errorMessage(failure));
-          if ([403, 404].includes(failure.response?.status)) { setThreadUnavailable(true); setMessages([]); setHasOlder(false); }
+          if ([403, 404].includes(failure.response?.status)) {
+            unavailable = true;
+            olderRequest.current += 1;
+            setThreadUnavailable(true);
+            setMessages([]);
+            setHasOlder(false);
+            setOlderLoading(false);
+          }
         }
       } finally {
         inFlight = false;
-        if (!cancelled) setMessageLoading(false);
+        if (!cancelled && activeRef.current === activeId) setMessageLoading(false);
       }
     }
     const visibleRefresh = () => { if (!document.hidden) refresh(); };
@@ -227,7 +246,7 @@ export default function TeamChatPage() {
     const timer = setInterval(visibleRefresh, 5000);
     document.addEventListener('visibilitychange', visibleRefresh);
     return () => { cancelled = true; controller.abort(); clearInterval(timer); document.removeEventListener('visibilitychange', visibleRefresh); };
-  }, [enabled, userId, activeId, messageRevision]);
+  }, [activeId, messageRevision]);
 
   useLayoutEffect(() => {
     const node = scroller.current;
@@ -238,10 +257,10 @@ export default function TeamChatPage() {
     } else if (nearBottom.current) node.scrollTop = node.scrollHeight;
   }, [messages]);
 
-  const chooseConversation = useCallback(conversation => {
+  const openConversation = useCallback(conversation => {
     const id = chatId(conversation);
     requestAnimationFrame(() => {
-      if (window.matchMedia('(max-width: 900px)').matches) pane.current?.scrollIntoView({ block: 'start' });
+      if (id && window.matchMedia?.('(max-width: 900px)').matches) pane.current?.scrollIntoView?.({ block: 'start' });
     });
     if (activeRef.current === id) { setActive(conversation); return; }
     olderRequest.current += 1;
@@ -251,7 +270,7 @@ export default function TeamChatPage() {
     scrollAnchor.current = null;
     setActive(conversation);
     setMessages([]);
-    setMessageLoading(true);
+    setMessageLoading(Boolean(id));
     setMessageError('');
     setHasOlder(false);
     setOlderLoading(false);
@@ -260,6 +279,24 @@ export default function TeamChatPage() {
     setSendError('');
     setNotice('');
   }, []);
+
+  // The messages endpoint checks membership and returns the full conversation,
+  // even when the linked thread isn't on the current page.
+  useLayoutEffect(() => {
+    if (linkedId === activeRef.current) return;
+    setDialogMode(null);
+    openConversation(linkedId ? conversations.find(item => item._id === linkedId) || { _id: linkedId } : null);
+  }, [linkedId, conversations, openConversation]);
+
+  function chooseConversation(conversation) {
+    if (chatId(conversation) === linkedId) {
+      openConversation(conversation);
+      return;
+    }
+    const next = new URLSearchParams(params);
+    next.set('conversation', chatId(conversation));
+    setParams(next, { replace: true });
+  }
 
   function updateBody(value) {
     setBody(value);
@@ -327,8 +364,6 @@ export default function TeamChatPage() {
     }
   }
 
-  if (!enabled) return <section className="team-chat"><h1>Team Chat</h1><p>Sign in with an active admin or NAVTA team account to use team chat.</p></section>;
-
   return <div className="team-chat">
     <header className="admin-page-heading">
       <div><p className="admin-eyebrow">NAVTA TEAM</p><h1><MessageCircle size={24} aria-hidden="true" />Team Chat</h1>
@@ -343,7 +378,9 @@ export default function TeamChatPage() {
         {listLoading && !conversations.length ? <p role="status">Loading conversations…</p> : <ul>
           {conversations.map(conversation => <li key={conversation._id}><button type="button" className={`team-chat-thread${activeId === chatId(conversation) ? ' is-active' : ''}`}
             aria-pressed={activeId === chatId(conversation)} onClick={() => chooseConversation(conversation)}>
-            <strong>{conversation.kind === 'group' && <UsersRound size={14} aria-hidden="true" />}{conversationTitle(conversation, userId)}</strong>
+            <strong>{conversation.kind === 'group' && <UsersRound size={14} aria-hidden="true" />}{conversationTitle(conversation, userId)}
+              {counts[conversation._id] > 0 && <b className="ml-auto shrink-0 rounded-full bg-blue-600 px-2 py-0.5 text-xs text-white">{counts[conversation._id]} <span className="sr-only">unread</span></b>}
+            </strong>
             <span>{conversation.lastMessagePreview || (conversation.kind === 'group' ? `${conversation.participants?.length || 0} members` : 'Start the conversation')}</span>
             {conversation.lastMessageAt && <small>{messageTime(conversation.lastMessageAt)}</small>}
           </button></li>)}
@@ -352,9 +389,10 @@ export default function TeamChatPage() {
         {listPages > 1 && <nav className="team-chat-actions" aria-label="Conversation pages"><button type="button" className="team-chat-secondary" disabled={listLoading || listPage <= 1} onClick={() => { setListLoading(true); setListPage(value => value - 1); }}>Previous chats</button>
           <span>{listPage} / {listPages}</span><button type="button" className="team-chat-secondary" disabled={listLoading || listPage >= listPages} onClick={() => { setListLoading(true); setListPage(value => value + 1); }}>More chats</button></nav>}
       </aside>
-      <section className="team-chat-pane" ref={pane} aria-label="Current conversation">
+      <section className="team-chat-pane scroll-mt-24" ref={pane} aria-label="Current conversation">
+        {requested !== null && !linkedId && <p role="alert" className="team-chat-error">This chat link is invalid. Choose a conversation from the list.</p>}
         {active ? <>
-          <header className="team-chat-conversation-header"><div><h2>{conversationTitle(active, userId)}</h2>
+          <header className="team-chat-conversation-header"><div><h2>{active.kind ? conversationTitle(active, userId) : 'Conversation'}</h2>
             <p className="team-chat-muted">{active.participants?.map(person => `${person.name}${person.available === false ? ' (unavailable)' : ''}`).join(', ')}</p></div>
             {active.kind === 'group' && chatId(active.createdBy) === userId && <button type="button" className="team-chat-secondary" onClick={() => setDialogMode('edit')}><Settings2 size={16} aria-hidden="true" />Group settings</button>}
           </header>
@@ -369,7 +407,7 @@ export default function TeamChatPage() {
                 <div><strong>{message.sender?.name || 'Team member'}</strong><time dateTime={message.createdAt}>{messageTime(message.createdAt)}</time></div>
                 <p>{message.body}</p>
               </li>)}
-              {!messages.length && !threadUnavailable && <li className="team-chat-empty">No messages yet. Start the discussion.</li>}
+              {!messages.length && !messageError && <li className="team-chat-empty">No messages yet. Start the discussion.</li>}
             </ol>}
           </div>
           <form className="team-chat-composer" onSubmit={send}>

@@ -1,17 +1,17 @@
 {
-  "release": "Notification bell, targeted announcements, read receipts and automatic admin release notes",
-  "executedAt": "2026-12-20T10:10:50.762Z",
-  "passed": 414,
+  "release": "Home chat shortcut, unread messages and direct conversation links",
+  "executedAt": "2026-12-20T10:33:04.806Z",
+  "passed": 418,
   "failed": 0,
   "environment": "Local frontend and backend tests with a disposable loopback MongoDB replica set; no production data changes or paid AI calls",
   "suites": [
     {
       "name": "Complete backend regression suite on disposable replica set",
-      "passed": 344
+      "passed": 345
     },
     {
       "name": "Complete frontend regression suite",
-      "passed": 70
+      "passed": 73
     }
   ],
   "build": "Vite production build passed",
@@ -28,8 +28,8 @@
   ],
   "sourceHashes": {
     "controllers/adminController.js": "a6386232f5c40072248f720d15df467d3cc283383ca96075a98df797bf33de10",
-    "frontend/src/App.jsx": "01507249572610ae95251bba6523e759c19cfa790c77c47643fc7d701464bacd",
-    "frontend/src/components/Navbar.jsx": "dafe951e02a1b167419e78d14666541b6d7bde4c99ddfb7765b5106193758ca8",
+    "frontend/src/App.jsx": "4a3e3c5ae9260b30860184587da54f3860f38655f9e872060005c7729241f39e",
+    "frontend/src/components/Navbar.jsx": "ade530a0e23fd6f512667b9acd57bc5d9ce9cbabca9f7cf20c31bb9145abd338",
     "frontend/src/components/Sidebar.jsx": "6025d2b168c4f1e863b5d5c7bdde667c5bafa228b4981e81cf36f54874cfc155",
     "frontend/src/context/AuthContext.jsx": "0bdcccd1dbd0da27252bdef88839c6bf56477175c2e590e26e21355a85a1dfd8",
     "frontend/src/pages/Login.jsx": "4a12b37099014d7534cee0a713a46c425e85bb26114dd9dff643f8cbbfdf35d5",
@@ -44,7 +44,7 @@
     "frontend/src/components/MemberDetailDrawer.jsx": "5217f160ec2390d2866af50899f9b4cc5d0203bef24df1be956169e028148e0f",
     "frontend/src/components/PaperDrafts.jsx": "a0a56097a2228a84c40b8eff80ca90c8fc640d94457be217bc72b58f3e11389b",
     "frontend/src/pages/GuardianPortal.jsx": "c352154955304f8c544b1ca57301fc64b4e9582832998134b03472be971c55fb",
-    "frontend/src/pages/InstitutionWorkspace.jsx": "d998973eae28fbdcc73066aebba231d5dc072e2524b1ac3eabd0ff66f42129c0",
+    "frontend/src/pages/InstitutionWorkspace.jsx": "c6aff82afb229dfb5efd8fb4ac976d7343a2cb8469262701b5823bcfe3379035",
     "frontend/src/pages/QualityDesk.jsx": "8c54d545c8c3f0000803d398895ab635442bd4c03540dee78d726ea35bab2683",
     "frontend/src/utils/adminNavigation.js": "71e7daded16bf7985ba425fa1d47fac3c3715fb9a3320889cf24ec229164039b",
     "frontend/src/utils/institutionAccess.js": "4e5a4b032839440ebd82e1928018d2fa505f767e8720e3bc3d1fe607a78b6c46",
@@ -176,7 +176,7 @@
     "frontend/src/components/PYQDownload.jsx": "9860a8ccaf68617a5b50adcbcaac9c03432615e87eb218e5062daba0a9375b60",
     "frontend/src/components/PresenceTracker.jsx": "a8189545223e55f3417f3cc8882c70ae5af3fd306bb5ef885ac811bae0dd9406",
     "frontend/src/pages/ActiveUsersPage.jsx": "6180e575b6f775d3b3a9bdf5764d18f8844c1f2f0bbc6f15060b4ef638923bec",
-    "frontend/src/pages/TeamChatPage.jsx": "933e408e0dba3507e7032e81ab91c9851ff892d1311711181ed01a39562a361f",
+    "frontend/src/pages/TeamChatPage.jsx": "9415e19d737ed2b9db8178d060eef119a60ab4efa848216cbed98bc5a2078e20",
     "frontend/src/teamChat.css": "a121e675b0eaa508864cb4eb7a84da1138060829f6bd7ab4cc0250c8719e7865",
     "frontend/src/utils/presenceActivity.js": "fa763829f8e202088209004b14371a379996c37bc922aeceae5f87eace2e6190",
     "frontend/src/utils/pyqBrowsing.js": "55b90e4dddfd7cb6b4834e37e67e06d4f749d50f8b7ed1d5c65cf15b442e3b75",
@@ -249,18 +249,21 @@
     "tests/questionDeduplication.test.js": "f4635f0a70d5acc36d15d11779c5dee0b08627df54f0ef59ba7bc34a459c8cc2",
     "tests/schoolSyllabus.test.js": "e2baf94e8c5ced8e84ec3d92a9bfd7c47c7c731227bb39da1593f94c8c9ee588",
     "frontend/tests/questionStudioScope.test.js": "fe0b4242d6fb7205ff980ee1110c48424f546db63672b82c23820efca812be08",
-    "frontend/src/components/NotificationBell.css": "a64d780c11b6d4f9384945ff1a458ce6c6faa380686afc0537f16a88fe93dd4e",
-    "frontend/src/components/NotificationBell.jsx": "6b876463f8935a5b76559dfa9f91eeebf01eb434b3852f097581a356ae95d281",
-    "frontend/tests/notifications.test.js": "108cf577da259a05dcbcb371b4f74c44754d13ad64d7e26439c7b2d85adeb69a",
-    "models/Notification.js": "067324d62daf655a88140a7bb987359bfdf1e1a58891109a267a47dd67249695",
-    "routes/institutionChatRoutes.js": "e775df907e77723ef8be987c9dd88b5537e69000b99399fe3f00e4d660ce3e7d",
-    "routes/notificationRoutes.js": "b2fc74efda549a982dcb74e86a8b23170c0f0cb39d50938f68566a47071b17dd",
-    "services/notificationEvents.js": "7b2a58bf620243e786da590774ec9a53f8d7d52724b3cfd45236bdd962809b18",
-    "services/notifications.js": "433e2a4d021da31e185ffb0fcb587ceb71fc906447eef00ac84eb4cf58abffad",
-    "services/releaseNotifications.js": "5d182d1343c6c487291ff99fd878f9abe12c73fd89a960c94fc97dfe270ea985",
-    "tests/notificationEvents.integration.test.js": "09706ef9d2c47bbd56e09e23591282b3a1c42bcf694e4d9c7a0d88efb4915ba3",
+    "frontend/src/components/NotificationBell.css": "a017771d3bba7bbae08e9bc23c418c63aa8a2af945f33fc800d31eeee442b4f3",
+    "frontend/src/components/NotificationBell.jsx": "4a93a42c0b7c924fbf064efe544f9bb6776858e59dd2150e71452fe527e0f0d2",
+    "frontend/tests/notifications.test.js": "764154f4c8ee255bf74f639e74e8d4a56fe87cafa09fe10c52a964529913bf4d",
+    "models/Notification.js": "8ea389201cb764eb49508dbe5301160dd60c5c7343d76690dcf9289650a3c8ab",
+    "routes/institutionChatRoutes.js": "4e147dd5e677ade26c2c2162dfd06f1c308f6e31fc718f51d9b9e355ab216b55",
+    "routes/notificationRoutes.js": "1ebaee4306a231b7f3e3fc46c44ac041261bdf0cbd1d31806d1c9665511c9b26",
+    "services/notificationEvents.js": "ff77aa311b09c4394951d6cd3f7581c215933777c7ed90a5a654d9de5f57ad97",
+    "services/notifications.js": "022bcb11337f3f63e622dba20d0fe9a246320edc640e62530a7a6a251fc90e0e",
+    "services/releaseNotifications.js": "81ef68a47cefe59034df7ae64d9f227d1d8f9238c0777914bb4f1699bcb89d9c",
+    "tests/notificationEvents.integration.test.js": "e785342463053265788484c47773ef7c373cd2e85fb15448a5639901c2e4a1c8",
     "tests/notifications.integration.test.js": "63f05014de98dd885193ab7d47bea4535b2ecc6a5c532ea76b272c09b3189a4e",
-    "tests/releaseNotifications.test.js": "f47fb3021940c89442561f8b0e21a20a555e3c5452ff80d287891b16517a3f2d"
+    "tests/releaseNotifications.test.js": "f47fb3021940c89442561f8b0e21a20a555e3c5452ff80d287891b16517a3f2d",
+    "frontend/src/components/InstitutionChat.jsx": "a6ee3c78791dadf085b2a6a738a294851c03cf71dadf79f7e6d185027163eae4",
+    "frontend/src/utils/chatNotifications.js": "f7d6dd99d71919cbc574932df465dd0c1f48144d5c4212940c539f5f6faafd08",
+    "services/chatNotifications.js": "c350409e8ff85437a0225abacf46eae7640c833079e16440bcff4b1d766474aa"
   },
   "dashboardEntryValidation": {
     "verifiedAt": "2026-12-05T12:58:18.795Z",
@@ -457,7 +460,7 @@
   },
   "pendingBrowserChecks": [
     "Live institution-scoped question creation and duplicate preview after follow-up deployment",
-    "Confirm both notifications and recipient counts in production after deployment"
+    "Check home chat shortcut and staff release note after deployment"
   ],
   "revisionPdfRelease": {
     "passed": 122,
@@ -512,6 +515,21 @@
       "Mark as read and Mark all as read",
       "Student inbox excluded all three staff notices",
       "Main Admin verified one named receipt with timestamp"
+    ],
+    "deployed": true,
+    "productionCommit": "5cdcd18684d710c1453a27e8028275cbd62c6f63"
+  },
+  "chatShortcut": {
+    "backendPassed": 345,
+    "frontendPassed": 73,
+    "baseline": "5cdcd18684d710c1453a27e8028275cbd62c6f63",
+    "localChecks": [
+      "Home chat notification and badge at 360 px",
+      "Direct staff chat opened with two group messages still unread",
+      "Group opened through bell with both unrelated notifications still unread",
+      "Student faculty chat opened with class message still unread",
+      "Class message read cleared final badge",
+      "Header at 320 and 768 px"
     ]
   }
 }

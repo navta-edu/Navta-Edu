@@ -27,6 +27,7 @@ import {
 // =====================================================
 
 import Navbar from './components/Navbar';
+import { ChatProvider } from './utils/chatNotifications';
 import Sidebar from './components/Sidebar';
 import Footer from './components/Footer';
 import { PortalTestBanner } from './components/PortalTestControls';
@@ -277,9 +278,8 @@ function DashboardLayout() {
   // ===================================================
 
   return (
-    <div
-      className={"min-h-screen flex flex-col bg-transparent " + (user.role === 'admin' ? 'navta-admin-shell' : '')}
-    >
+    <ChatProvider key={[user.id || user._id, user.role, user.institution?._id || user.institution].join(':')}>
+    <div className={"min-h-screen flex flex-col bg-transparent " + (user.role === 'admin' ? 'navta-admin-shell' : '')}>
       <Navbar />
       <div className="flex-1 flex flex-col md:flex-row w-full max-w-[1600px] mx-auto bg-transparent">
         <Sidebar />
@@ -304,6 +304,7 @@ function DashboardLayout() {
 
       <Footer />
     </div>
+    </ChatProvider>
   );
 }
 

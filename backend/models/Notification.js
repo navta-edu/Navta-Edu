@@ -24,6 +24,8 @@ const receipt = new Schema({
   recipient: { type: id, ref: 'User', required: true },
   role: { type: String, required: true },
   institution: { type: id, default: null },
+  // Omitted on legacy rows, null for non-chat notifications.
+  conversation: id,
   createdAt: { type: Date, required: true },
   readAt: { type: Date, default: null },
 });
