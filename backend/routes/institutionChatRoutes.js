@@ -97,6 +97,7 @@ router.post('/:id/messages',wrap(async(req,res)=>{
   let message;
   try{message=await Message.create({conversation:conversation._id,sender:req.user.id,body,clientId});}catch(error){if(error.code!==11000)throw error;message=await Message.findOne({conversation:conversation._id,sender:req.user.id,clientId});}
   await Conversation.updateOne({_id:conversation._id},{$max:{lastMessageAt:message.createdAt}});
+  await require('../services/notificationEvents').institutionChat(req, conversation, message);
   res.status(201).json({id:message.id});
 }));
 router.post('/:id/reports',wrap(async(req,res)=>{

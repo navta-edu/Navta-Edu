@@ -1442,6 +1442,7 @@ exports.createTest =
             40
         });
 
+      await require('../services/notificationEvents').quiz(req, test);
       await recordAdminActivity(req.user, 'Created', 'Quiz', test._id);
       return res
         .status(201)

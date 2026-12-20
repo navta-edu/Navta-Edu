@@ -38,7 +38,7 @@ const questionSeparatorRoutes = require(
 // CONNECT DATABASE
 // ============================================
 
-connectDB();
+const databaseReady = connectDB();
 
 // ============================================
 // EXPRESS APP
@@ -235,6 +235,7 @@ app.use('/api/guardian',require('./routes/guardianRoutes').portal);
 app.use('/api/quality',require('./routes/qualityRoutes'));
 app.use('/api/presence', require('./routes/presenceRoutes'));
 app.use('/api/team-chat', require('./routes/teamChatRoutes'));
+app.use('/api/notifications', require('./routes/notificationRoutes'));
 app.use("/api/institutions", require("./routes/institutionRoutes"));
 app.use("/api/chapter-revision", require("./routes/chapterRevisionRoutes"));
 app.use('/api/question-duplicates', require('./routes/questionDuplicateRoutes'));
@@ -464,6 +465,9 @@ const server =
   app.listen(
     PORT,
     () => {
+      // Announce a deployment only once the application and its database are ready.
+      databaseReady.then(() => require('./services/releaseNotifications').ensureReleaseNotifications())
+        .catch(error => console.error('Release notifications will retry on admin visit:', error.name));
       console.log("");
       console.log(
         "================================"

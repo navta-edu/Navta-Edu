@@ -157,7 +157,9 @@ router.get('/performance', requireStaff('reports.view'), wrap(async (req,res) =>
 router.post('/announcements', requireStaff('announcements.manage'), wrap(async (req,res) => {
   const title=text(req.body.title,180),message=text(req.body.message,5000);
   if (!title || !message) throw fail(400,'Enter an announcement title and message.');
-  const announcement=await Announcement.create({title,message,classLevel:req.body.classLevel?await require('../services/institutionDirectory').validateClass(req.body.classLevel):'',section:require('../services/institutionDirectory').sectionName(req.body.section||''),createdBy:req.user.id});res.status(201).json({announcement});
+  const announcement=await Announcement.create({title,message,classLevel:req.body.classLevel?await require('../services/institutionDirectory').validateClass(req.body.classLevel):'',section:require('../services/institutionDirectory').sectionName(req.body.section||''),createdBy:req.user.id});
+  await require('../services/notificationEvents').institutionAnnouncement(req, announcement);
+  res.status(201).json({announcement});
 }));
 router.delete('/announcements/:id', requireStaff('announcements.manage'), wrap(async (req,res) => {
   const filter={_id:objectId(req.params.id)};if(req.user.role!=='admin')filter.createdBy=req.user.id;
@@ -187,6 +189,7 @@ router.post('/tests', requireStaff('tests.manage'), wrap(async (req,res) => {
   // Keep every case-study group complete, including groups spanning bank pages.
   for(const question of selected){const group=question.caseStudy?.id;if(!group)continue;const groupIds=await NavtaQuestion.find({...buildQuestionBankFilter({workflowStatus:'published'}),'caseStudy.id':group}).distinct('_id');if(groupIds.some(id=>!questionIds.includes(String(id))))throw fail(400,'Select all questions belonging to each case study.');}
   const assessment=await Assessment.create({title,description:text(req.body.description,3000),classLevel,section:text(req.body.section,30),duration,opensAt,closesAt,createdBy:req.user.id,questions:selected,totalMarks:require('../services/navtaScoring').roundMarks(selected.reduce((sum,q)=>sum+q.marks,0))});
+  await require('../services/notificationEvents').assignedTest(req, assessment);
   res.status(201).json({id:assessment.id,message:'Test published for the selected institution class.'});
 }));
 router.patch('/tests/:id/archive', requireStaff('tests.manage'), wrap(async (req,res) => {

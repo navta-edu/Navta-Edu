@@ -189,6 +189,7 @@ test('message retries are idempotent and cannot reuse an identifier for another 
 });
 
 test('new sends recheck atomic membership/version and expose a populated sender', async t => {
+  const publish = t.mock.method(require('../services/notifications'), 'publishNotification', async () => {});
   threadFor(t);
   identities(t);
   t.mock.method(Message, 'findOne', () => chain(null));
@@ -208,6 +209,11 @@ test('new sends recheck atomic membership/version and expose a populated sender'
   const res = await run('/:id/messages', 'post', request({ body: { body: '<script>visible plain text</script> 🙂 ∑', clientId: 'send-0001' } }));
   assert.equal(res.statusCode, 201);
   assert.equal(res.body.message.sender.name, 'Owner');
+  assert.equal(publish.mock.callCount(), 1);
+  const notice = publish.mock.calls[0].arguments[0];
+  assert.equal(notice.kind, 'chat');
+  assert.deepEqual(notice.recipientIds, [peer]);
+  assert.doesNotMatch(JSON.stringify(notice), /visible plain text/);
   assert.equal(res.body.message.body, '<script>visible plain text</script> 🙂 ∑');
 });
 
@@ -226,6 +232,8 @@ test('direct sends reject an inactive recipient and stale group sends cannot wri
 });
 
 test('conversation previews preserve complete emoji code points within the stored limit', async t => {
+  const publish = t.mock.method(require('../services/notifications'), 'publishNotification', async () => { throw Error('Storage unavailable'); });
+  const logged = t.mock.method(console, 'error', () => {});
   threadFor(t);
   identities(t);
   t.mock.method(Message, 'findOne', () => chain(null));
@@ -241,6 +249,8 @@ test('conversation previews preserve complete emoji code points within the store
   assert.ok(preview.length <= 200);
   assert.equal(Array.from(preview).length, 100);
   assert.equal(preview, 'a' + '😀'.repeat(99));
+  assert.equal(publish.mock.callCount(), 1);
+  assert.equal(logged.mock.callCount(), 1, 'Failure to notify must not undo a sent message');
 });
 
 test('message validation rejects empty, oversized and malformed retry payloads before writes', async t => {

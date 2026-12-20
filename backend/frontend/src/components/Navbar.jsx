@@ -1,12 +1,13 @@
-import React, { useEffect, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import {dashboardPath} from '../utils/dashboardPath';
 import ThemeToggle from './ThemeToggle';
-import { GraduationCap, LogOut, User, Settings, LayoutDashboard, Menu, X, Flame, Coins } from 'lucide-react';
+import NotificationBell from './NotificationBell';
+import { LogOut, User, Settings, LayoutDashboard, Menu, X, Flame, Coins } from 'lucide-react';
 
 export default function Navbar() {
-  const { user, profile, streak, logout } = useAuth();
+  const { user, profile, streak, logout, portalTest } = useAuth();
   const navigate = useNavigate();
   const location = useLocation();
   const [dropdownOpen, setDropdownOpen] = useState(false);
@@ -55,11 +56,17 @@ export default function Navbar() {
           </div>
 
           {/* Actions & Profile */}
-          <div className="hidden md:flex items-center gap-4">
+          <div className="flex items-center gap-2 md:gap-4">
+            {user && !portalTest && !user.mustChangePassword && (
+              <NotificationBell key={[user.id || user._id, user.role, user.isMainAdmin].join(':')} user={user} onOpen={() => {
+                setDropdownOpen(false);
+                setMobileMenuOpen(false);
+              }} />
+            )}
             <ThemeToggle />
 
             {user ? (
-              <div className="flex items-center gap-4">
+              <div className="hidden md:flex items-center gap-4">
                 {/* Gamification Items for Students */}
                 {user.role === 'student' && (
                   <div className="flex items-center gap-3">
@@ -130,7 +137,7 @@ export default function Navbar() {
                 </div>
               </div>
             ) : (
-              <div className="flex items-center gap-2">
+              <div className="hidden md:flex items-center gap-2">
                 <Link to="/login" className="px-4 py-2 text-sm font-medium text-slate-600 hover:text-slate-900 dark:text-slate-300 dark:hover:text-white">
                   Log in
                 </Link>
@@ -139,15 +146,10 @@ export default function Navbar() {
                 </Link>
               </div>
             )}
-          </div>
-
-          {/* Mobile Menu Button */}
-          <div className="flex md:hidden items-center gap-2">
-            <ThemeToggle />
             <button
               aria-label={mobileMenuOpen?'Close navigation menu':'Open navigation menu'} aria-expanded={mobileMenuOpen} aria-controls="mobile-navigation"
               onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
-              className="p-2 rounded-xl bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-600 dark:text-slate-300"
+              className="md:hidden p-2 rounded-xl bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-600 dark:text-slate-300"
             >
               {mobileMenuOpen ? <X className="w-6 h-6" /> : <Menu className="w-6 h-6" />}
             </button>
