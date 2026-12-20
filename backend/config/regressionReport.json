@@ -1,20 +1,20 @@
 {
-  "release": "PDF preparation, NCERT school syllabus and duplicate cleanup with institution-scoped Question Studio",
-  "executedAt": "2026-12-19T15:47:52.948Z",
-  "passed": 408,
+  "release": "Notification bell, targeted announcements, read receipts and automatic admin release notes",
+  "executedAt": "2026-12-20T10:10:50.762Z",
+  "passed": 414,
   "failed": 0,
   "environment": "Local frontend and backend tests with a disposable loopback MongoDB replica set; no production data changes or paid AI calls",
   "suites": [
     {
-      "name": "Complete backend regression suite (unchanged backend from PR33)",
-      "passed": 342
+      "name": "Complete backend regression suite on disposable replica set",
+      "passed": 344
     },
     {
-      "name": "Complete frontend regression suite including selected-institution headers",
-      "passed": 66
+      "name": "Complete frontend regression suite",
+      "passed": 70
     }
   ],
-  "build": "Vite production build passed after the Question Studio and PDF cropper scope fix",
+  "build": "Vite production build passed",
   "browserChecks": [
     "Eight-page source checked with subject-specific guidance; three PDF parts prepared and ZIP downloaded",
     "Prepared part transferred to Question Studio with local pages 1-3 and correct filename",
@@ -29,14 +29,14 @@
   "sourceHashes": {
     "controllers/adminController.js": "a6386232f5c40072248f720d15df467d3cc283383ca96075a98df797bf33de10",
     "frontend/src/App.jsx": "01507249572610ae95251bba6523e759c19cfa790c77c47643fc7d701464bacd",
-    "frontend/src/components/Navbar.jsx": "297e2f1b61ea9b5d16cc07e38f8be1ee5cd885d7aa06b60b63720ad0a185ffcc",
+    "frontend/src/components/Navbar.jsx": "dafe951e02a1b167419e78d14666541b6d7bde4c99ddfb7765b5106193758ca8",
     "frontend/src/components/Sidebar.jsx": "6025d2b168c4f1e863b5d5c7bdde667c5bafa228b4981e81cf36f54874cfc155",
     "frontend/src/context/AuthContext.jsx": "0bdcccd1dbd0da27252bdef88839c6bf56477175c2e590e26e21355a85a1dfd8",
     "frontend/src/pages/Login.jsx": "4a12b37099014d7534cee0a713a46c425e85bb26114dd9dff643f8cbbfdf35d5",
     "frontend/src/pages/QuestionPaperBuilder.jsx": "41f84e006a45d5294e5d8a8c94587348ba62223396ea050c49f09bd3cf843fea",
-    "middleware/auth.js": "cface8377833ab672d3abe447b8e32a7a37e247d9d56a6b4eed13b5cde6e9ef0",
+    "middleware/auth.js": "85fc6357925dfcb6897453007d2196e84026f5c679afdb256275c6fe99c62b7e",
     "models/User.js": "4b0564efadff1e73e035cf1a9a48373cd2babc2743f89ad7bca8ed82ad976969",
-    "server.js": "1a79fadef59e3103a6b43359cad26349db9d44933276b0cc8adb6825aa0f20f9",
+    "server.js": "a5c2a136229e37937313ee3c6a022fa89cf07fa0871db34ba1480117d4a065bd",
     "config/institutionFeatures.json": "74ef7eb68d198c5ff133ba3b069db0609a6b619efc3d0c3d638bee20ca11a40f",
     "frontend/src/adminWorkspace.css": "f77d5d27ef1303be7c788e09bc49b36e08e8ec5689471dabdddda335b5cec63a",
     "frontend/src/components/InstitutionMembers.jsx": "191065100457464e99285a2766fd93ac6b5b536eda2c2a78292d667e1590dce5",
@@ -60,7 +60,7 @@
     "routes/paperDraftRoutes.js": "365ef81b9e198d57c6b7763bdd4a92b03f9b9c68689a7c224210aea65ca1490a",
     "routes/qualityRoutes.js": "c7dcf213bc9c86b318fc7299c18df2e3e845af4f6234d26ec6d203bd9b22f2d8",
     "services/importQuality.js": "b728768932dd83dcbce2f2c28a0d9a2fc22daed319fe12205b998cacd11b030d",
-    "services/institutionAccess.js": "c216d37aba6bd2b3c0eb7899725ce7f44a75da6eec06481aae317e71fad53295",
+    "services/institutionAccess.js": "31f676bee6ee5c5cdbccd87f802c6cae7783fa482ab4a5cd1ad0d8fa23067e58",
     "services/institutionFeatures.js": "b1f0ecb47b64afce4b038e18ab83f932202a5595e156450073f7f5c3f2c3b0a7",
     "services/learningOperations.js": "e67d07d189fd1a34513c82eb9bdc3f65566e6aab57d8f0becfce50eff918ceaf",
     "tests/learningRelease.test.js": "6dde52889e138f18a99eb2c119e2e6694c67cabc97f0d492d7341f99ac50e8a8",
@@ -69,7 +69,7 @@
     "controllers/navtaQuestionBankController.js": "ba43ac6aae11600d913330924f3694b6f0012cb94703f396d2bfb4a3c9897612",
     "controllers/navtaTestController.js": "6be1e8845e4f84a4fe930c1505e4d4a189b37831d5487a9465a34fb9547b4bc0",
     "controllers/panicModeController.js": "6d68c0afff4e72a8cc498447c9ed66e98fed472bbcd57449b99b44de558e24fc",
-    "controllers/teacherController.js": "f4f721e41ce56918d616683d0d52c0f128bf2be6e4c5af81c059d9052eb389b0",
+    "controllers/teacherController.js": "c740ea33fd45b24d77956673eed54630a1e6ff1922ecdd6f9ec1a1ea9928cd85",
     "frontend/src/components/AdminCatalog.jsx": "3747a6d0691ccf6b05e4d2508d3422d9f74c53aba45cdcbc9d2ac14b4d682721",
     "frontend/src/components/QuestionBankEditor.jsx": "20e48bcf4298852cc0b590dcdfb8ca36a651e980c24f47458dd123562ab75a5b",
     "frontend/src/pages/AdminDashboard.jsx": "6596373d78d45bea189c7cfe4b0b4a7cb51e843d3aaa672ae31cdcb730c02e90",
@@ -98,7 +98,7 @@
     "frontend/src/components/StructuredQuestions.jsx": "039e4e3270bd7e437e1b8bfb94e64bb32516f03c8cb5e29399fae8d8c8933939",
     "frontend/src/utils/paperLayout.js": "d2d01eefceade3d4424c5e874b9ee11f98aed6b92690e82232f33ed75d72377b",
     "frontend/src/utils/questionFormats.js": "7481eb30e599e092804f482400a8a043250ffa504cee935964944728f7a8c9ea",
-    "routes/institutionRoutes.js": "48ab6cdaca2d35b67c736713d057907dda1173f442acab42d0f3652c043f5894",
+    "routes/institutionRoutes.js": "fdb3f2143b88b7fad9656d0c57fb1782c48bdea0ee89708b7b79e751f4f1bca7",
     "services/institutionAssessment.js": "0695d7eba9f7485ff4700aeba5d775560bada50d424d99b4dc8050ad95168d36",
     "services/institutionDirectory.js": "cbf06dcafa7c3e9e90f8a5959e6dda1ccb50c8bde1215b6792dffffd5830b6d4",
     "services/navtaResponseFormats.js": "80c79112a202f77d1b2508e142aec0247b1a42ae7d42fa2de87195f1d2c6e403",
@@ -192,14 +192,14 @@
     "models/UserPresence.js": "c4b34a3d83f53fabd42f09b1c54615fd37eb7c84d67de00e5d6682faf29670b1",
     "routes/adminRoutes.js": "eceb2577a84660e7c3628b33adb08f4e8f2501487c252aca7920d387e92e38e1",
     "routes/presenceRoutes.js": "a69b837616da8300e414d19aa0b4c6f46b901c2f1987d0ff38e3383a0c2b8459",
-    "routes/teamChatRoutes.js": "30cd68ef29bf5eeba1e0b28f4345ad0c92ee12ffc0938210c1a234fdcd531f86",
+    "routes/teamChatRoutes.js": "dc231dae8ada98f49100e00d40830a1899256d4658fdd42936f74bc1bc7a1e9a",
     "services/pyqQuestionBank.js": "497945ff22f36dd3fa717b7d56eba3b0d35b46eee21f013e6ffc11f91840198d",
     "services/sitePresence.js": "6a772f56d9ad48107dce3ac49e6b850fbaedfdea64860e72c1bc6f403d3f1f2a",
     "tests/presence.test.js": "2f12d4f862bff1b4dd4a536c0e53ff21912e69bb3f6dc3d4d770fc5bae8ad09a",
     "tests/pyqBrowsing.test.js": "749599e46746f390a98dea34cb594eac5157bfaa8ff812135d6ef5aaf7231c1e",
     "tests/pyqFileImport.integration.test.js": "e2ea60487d26dcdb77e9fb71618150f19e25e3f54889d06b99c9ad12fa574e08",
     "tests/teamChat.integration.test.js": "dd4470ece89643ec7efe26808e2a92349e640300ba1c5a79de1e58ba003656eb",
-    "tests/teamChat.test.js": "8a348952c15b0a56dd5c1cae7e0ca4a5ad7be7eb280d7969e5ee93f65a0b6d8e",
+    "tests/teamChat.test.js": "2a74de11dfab6ee575326287880f783667248c37e49bc1d7d79691cd896df523",
     "frontend/src/components/PYQQuestions.jsx": "686202b5bf552983b65bcfc71369775cd8a96f4f893e7c7b77fb1304ab4613d2",
     "frontend/src/hooks/useImportCooldown.js": "fe2598b50172358d7d1b2ff540e132c3dc06b3184f2817f4f95e9bee2661cdc2",
     "frontend/src/utils/mathDisplay.js": "d6d2c11808b91c16335999dfa9cd8fecc09e3ad13649e87bec707ca94f5715b2",
@@ -248,7 +248,19 @@
     "tests/questionDeduplication.integration.test.js": "11991f7c530a17e01436b5936e601fbe6f1b0a42824183063d65daf28a58e57d",
     "tests/questionDeduplication.test.js": "f4635f0a70d5acc36d15d11779c5dee0b08627df54f0ef59ba7bc34a459c8cc2",
     "tests/schoolSyllabus.test.js": "e2baf94e8c5ced8e84ec3d92a9bfd7c47c7c731227bb39da1593f94c8c9ee588",
-    "frontend/tests/questionStudioScope.test.js": "fe0b4242d6fb7205ff980ee1110c48424f546db63672b82c23820efca812be08"
+    "frontend/tests/questionStudioScope.test.js": "fe0b4242d6fb7205ff980ee1110c48424f546db63672b82c23820efca812be08",
+    "frontend/src/components/NotificationBell.css": "a64d780c11b6d4f9384945ff1a458ce6c6faa380686afc0537f16a88fe93dd4e",
+    "frontend/src/components/NotificationBell.jsx": "6b876463f8935a5b76559dfa9f91eeebf01eb434b3852f097581a356ae95d281",
+    "frontend/tests/notifications.test.js": "108cf577da259a05dcbcb371b4f74c44754d13ad64d7e26439c7b2d85adeb69a",
+    "models/Notification.js": "067324d62daf655a88140a7bb987359bfdf1e1a58891109a267a47dd67249695",
+    "routes/institutionChatRoutes.js": "e775df907e77723ef8be987c9dd88b5537e69000b99399fe3f00e4d660ce3e7d",
+    "routes/notificationRoutes.js": "b2fc74efda549a982dcb74e86a8b23170c0f0cb39d50938f68566a47071b17dd",
+    "services/notificationEvents.js": "7b2a58bf620243e786da590774ec9a53f8d7d52724b3cfd45236bdd962809b18",
+    "services/notifications.js": "433e2a4d021da31e185ffb0fcb587ceb71fc906447eef00ac84eb4cf58abffad",
+    "services/releaseNotifications.js": "5d182d1343c6c487291ff99fd878f9abe12c73fd89a960c94fc97dfe270ea985",
+    "tests/notificationEvents.integration.test.js": "09706ef9d2c47bbd56e09e23591282b3a1c42bcf694e4d9c7a0d88efb4915ba3",
+    "tests/notifications.integration.test.js": "63f05014de98dd885193ab7d47bea4535b2ecc6a5c532ea76b272c09b3189a4e",
+    "tests/releaseNotifications.test.js": "f47fb3021940c89442561f8b0e21a20a555e3c5452ff80d287891b16517a3f2d"
   },
   "dashboardEntryValidation": {
     "verifiedAt": "2026-12-05T12:58:18.795Z",
@@ -444,7 +456,8 @@
     "existingLint": "No new lint errors; AdminNavtaTest retains the same 14 baseline errors and 3 warnings"
   },
   "pendingBrowserChecks": [
-    "Live institution-scoped question creation and duplicate preview after follow-up deployment"
+    "Live institution-scoped question creation and duplicate preview after follow-up deployment",
+    "Confirm both notifications and recipient counts in production after deployment"
   ],
   "revisionPdfRelease": {
     "passed": 122,
@@ -480,11 +493,25 @@
     "productionCommit": "0f6986e163ee3c39dd2d3bfaad6f137ea2c51f26"
   },
   "questionStudioScopeFix": {
-    "deployed": false,
+    "deployed": true,
     "frontendPassed": 66,
     "newScopeTests": 3,
     "baseline": "0f6986e163ee3c39dd2d3bfaad6f137ea2c51f26",
     "behavior": "Question Studio and cropper use centralized authentication headers for the current selected institution, including manual questions, bank operations and AI imports.",
-    "validation": "A to B to shared-library selection, legacy token fallbacks, JSON metadata, browser multipart boundaries and portal preview priority"
+    "validation": "A to B to shared-library selection, legacy token fallbacks, JSON metadata, browser multipart boundaries and portal preview priority",
+    "productionCommit": "b718659037eac1e4104b68c4d23c38864611c3cc"
+  },
+  "notificationBell": {
+    "backendPassed": 344,
+    "frontendPassed": 70,
+    "baseline": "b718659037eac1e4104b68c4d23c38864611c3cc",
+    "localChecks": [
+      "Two staff releases at startup",
+      "Main Admin sent an individual announcement",
+      "Subadmin reminder and read-on-open",
+      "Mark as read and Mark all as read",
+      "Student inbox excluded all three staff notices",
+      "Main Admin verified one named receipt with timestamp"
+    ]
   }
 }
