@@ -217,6 +217,7 @@ router.post('/:id/messages', wrap(async (req, res) => {
     if (!message || message.body !== body) throw fail(409, 'This message retry identifier was already used. Retry with a new message.');
   }
   const saved = asObject(message);
+  if (created) await require('../services/notificationEvents').teamChat(req, conversation, saved);
   res.status(created ? 201 : 200).json({ success: true, message: (await messageData([saved]))[0] });
 }));
 
