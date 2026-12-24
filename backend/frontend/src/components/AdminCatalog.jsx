@@ -8,6 +8,7 @@ import PYQPdfImport from './PYQPdfImport';
 import PYQQuestions from './PYQQuestions';
 import PYQDownload from './PYQDownload';
 import { uploadPaperPdf } from '../utils/pyqFiles';
+import { pyqLoadError } from '../utils/pyqBrowsing';
 import { COMBINED_SENIOR_CLASS } from '../utils/preparationScope';
 import usePreparedPdf from '../hooks/usePreparedPdf';
 import { PreparedPdfStatus } from './PdfScanCheck';
@@ -66,20 +67,23 @@ export default function AdminCatalog({ kind, subjects = [] }) {
     const controller = new AbortController();
     setLoading(true);
     setListError('');
+    setPaging(null);
     listItems({ status, page, limit: 20 }, controller.signal)
       .then((response) => {
         if (controller.signal.aborted) return;
+        if (!Array.isArray(response?.data)) throw new Error('Invalid catalogue response');
         setRecords(response.data);
         setPaging(response.pagination);
       })
-      .catch(() => {
-        if (!controller.signal.aborted) setListError('Unable to load the catalogue.');
+      .catch((failure) => {
+        if (controller.signal.aborted) return;
+        setListError(isPaper ? pyqLoadError(failure) : 'Unable to load the catalogue.');
       })
       .finally(() => {
         if (!controller.signal.aborted) setLoading(false);
       });
     return () => controller.abort();
-  }, [listItems, page, revision, status]);
+  }, [isPaper, listItems, page, revision, status]);
 
   useEffect(() => {
     if (!subjectId) return;
