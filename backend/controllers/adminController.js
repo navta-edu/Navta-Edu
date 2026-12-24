@@ -540,29 +540,35 @@ exports.deletePYQ = async (req, res) => {
   }
 };
 
-async function listCatalog(req, res, Model, populate = []) {
+async function listCatalog(req, res, Model, { fields, populate = [] } = {}) {
   try {
     const filter = {};
     if (req.query.status === 'active') filter.archivedAt = null;
     if (req.query.status === 'archived') filter.archivedAt = { $ne: null };
 
     const paging = pagination(req.query, await Model.countDocuments(filter));
-    const data = await Model.find(filter)
+    const data = await Model.find(filter, fields)
       .populate(populate)
       .sort({ createdAt: -1, _id: -1 })
       .skip((paging.page - 1) * paging.limit)
       .limit(paging.limit)
       .lean();
     return res.json({ success: true, data, pagination: paging });
-  } catch {
+  } catch (err) {
+    console.error('Catalogue read failed', { model: Model.modelName, name: err.name, code: err.code });
     return res.status(500).json({ success: false, message: 'Unable to load the catalogue.' });
   }
 }
 
-exports.getPYQs = (req, res) => listCatalog(req, res, PYQ, [
-  { path: 'subject', select: 'name' },
-  { path: 'chapter', select: 'title' }
-]);
+exports.getPYQs = (req, res) => listCatalog(req, res, PYQ, {
+  fields: 'title paperKind examName examAuthority year classLevel paperScope subject chapter section institution ' +
+    'pdfUrl privateFile.name privateFile.size questionCount archivedAt createdAt __v',
+  // A legacy text label in place of an ObjectId must not block the other papers.
+  populate: [
+    { path: 'subject', select: 'name', skipInvalidIds: true },
+    { path: 'chapter', select: 'title', skipInvalidIds: true }
+  ]
+});
 
 exports.getRewards = (req, res) => listCatalog(req, res, Reward);
 
