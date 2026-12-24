@@ -29,7 +29,12 @@ function pyqFilter(req){
 router.get('/pyqs',wrap(async(req,res)=>{
   if(!canReadPYQ(req))throw fail(403,'Institute PYQs are not enabled for your account.');
   const page=Math.max(1,parseInt(req.query.page,10)||1),filter={...pyqFilter(req),archivedAt:null};
-  const [papers,total]=await Promise.all([PYQ.find(filter).select('title subject examName examAuthority paperKind paperScope year classLevel section pdfUrl privateFile.name privateFile.size uploadedBy').populate('subject','name').sort({createdAt:-1,_id:-1}).skip((page-1)*25).limit(25).lean(),PYQ.countDocuments(filter)]);
+  const [papers,total]=await Promise.all([
+    PYQ.find(filter).select('title subject examName examAuthority paperKind paperScope year classLevel section pdfUrl privateFile.name privateFile.size uploadedBy')
+      .populate({path:'subject',select:'name',skipInvalidIds:true})
+      .sort({createdAt:-1,_id:-1}).skip((page-1)*25).limit(25).lean(),
+    PYQ.countDocuments(filter)
+  ]);
   res.json({papers,page,pages:Math.ceil(total/25),total});
 }));
 const upload=multer({storage:multer.memoryStorage(),limits:{fileSize:10*1024*1024,files:1,fields:10}}).single('file');
