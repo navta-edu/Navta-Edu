@@ -346,6 +346,43 @@ test('retained PYQ PDF uploads, scan provenance and Question Bank copies with re
       assert.equal(paperOnly.data.bankImported, 0);
       assert.equal(await access.system(() => Question.countDocuments({ 'sourceDocument.paperImport': paper.id })), 0);
     });
+
+    await t.test('admin catalogue keeps mixed legacy and uploaded papers readable across pages and statuses', async () => {
+      const base = { institution: A._id, uploadedBy: main._id, year: 2025, examName: 'Boards', classLevel: 'Class 12' };
+      const date = day => new Date(Date.UTC(2099, 0, day));
+      // Raw fixtures reproduce historical text labels that the current schema rejects on write.
+      await PYQ.collection.insertMany([
+        { ...base, createdAt: date(4), title: 'Foreign', institution: B._id },
+        { ...base, createdAt: date(3), title: 'Legacy', subject: 'Physics', chapter: 'Current Electricity' },
+        { ...base, createdAt: date(2), title: 'Archived', archivedAt: date(3), paperScope: 'full' },
+        { ...base, createdAt: date(1), title: 'Uploaded', subject: physics._id, chapter: chapter._id,
+          privateFile: { name: 'paper.pdf', size: bytes.length, data: bytes }, questions: [objective()], questionCount: 1 }
+      ]);
+      async function catalogue(status, page, actor = contentOnly) {
+        const response = await request(actor, `/admin/pyqs?status=${status}&page=${page}&limit=2`, { scope: A.id });
+        assert.equal(response.status, 200, JSON.stringify(response.data));
+        assert.equal(response.data.pagination.page, page);
+        return response.data;
+      }
+      const all = await catalogue('all', 1);
+      assert.deepEqual(all.data.map(p => p.title), ['Legacy', 'Archived']);
+      assert.equal(all.data[0].subject, null);
+      assert.equal(all.data[0].chapter, null);
+      const next = await catalogue('all', 2);
+      const active = await catalogue('active', 1, main);
+      assert.deepEqual(active.data.map(p => p.title), ['Legacy', 'Uploaded']);
+      const uploaded = active.data[1];
+      assert.equal(next.data[0]._id, uploaded._id);
+      assert.equal(uploaded.subject.name, 'Physics');
+      assert.equal(uploaded.chapter.title, 'Current Electricity');
+      assert.deepEqual(uploaded.privateFile, { name: 'paper.pdf', size: bytes.length });
+      assert.equal(uploaded.questionCount, 1);
+      assert.equal(uploaded.questions, undefined);
+      const archived = await catalogue('archived', 1);
+      assert.equal(archived.data[0].title, 'Archived');
+      assert.equal(all.pagination.total, active.pagination.total + archived.pagination.total);
+      assert.equal((await request(senior, '/admin/pyqs')).status, 403);
+    });
   } finally {
     if (server) await new Promise(resolve => server.close(resolve));
     if (mongoose.connection.readyState) {

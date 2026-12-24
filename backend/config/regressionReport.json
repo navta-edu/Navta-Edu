@@ -1,13 +1,13 @@
 {
-  "release": "Home chat shortcut, unread messages and direct conversation links",
-  "executedAt": "2026-12-20T10:33:04.806Z",
-  "passed": 418,
+  "release": "PYQ catalogue loading, filters and retry",
+  "executedAt": "2026-12-24T11:56:26.007Z",
+  "passed": 430,
   "failed": 0,
   "environment": "Local frontend and backend tests with a disposable loopback MongoDB replica set; no production data changes or paid AI calls",
   "suites": [
     {
       "name": "Complete backend regression suite on disposable replica set",
-      "passed": 345
+      "passed": 357
     },
     {
       "name": "Complete frontend regression suite",
@@ -27,7 +27,7 @@
     "PDF checker at 375 px has no horizontal overflow"
   ],
   "sourceHashes": {
-    "controllers/adminController.js": "a6386232f5c40072248f720d15df467d3cc283383ca96075a98df797bf33de10",
+    "controllers/adminController.js": "728581aa35ec9f52a037d8ae79acc1d88769064f4a217c68f26533e91bbd2ee8",
     "frontend/src/App.jsx": "4a3e3c5ae9260b30860184587da54f3860f38655f9e872060005c7729241f39e",
     "frontend/src/components/Navbar.jsx": "ade530a0e23fd6f512667b9acd57bc5d9ce9cbabca9f7cf20c31bb9145abd338",
     "frontend/src/components/Sidebar.jsx": "6025d2b168c4f1e863b5d5c7bdde667c5bafa228b4981e81cf36f54874cfc155",
@@ -70,7 +70,7 @@
     "controllers/navtaTestController.js": "6be1e8845e4f84a4fe930c1505e4d4a189b37831d5487a9465a34fb9547b4bc0",
     "controllers/panicModeController.js": "6d68c0afff4e72a8cc498447c9ed66e98fed472bbcd57449b99b44de558e24fc",
     "controllers/teacherController.js": "c740ea33fd45b24d77956673eed54630a1e6ff1922ecdd6f9ec1a1ea9928cd85",
-    "frontend/src/components/AdminCatalog.jsx": "3747a6d0691ccf6b05e4d2508d3422d9f74c53aba45cdcbc9d2ac14b4d682721",
+    "frontend/src/components/AdminCatalog.jsx": "8df3b932e9df4a46ff38669dfb04ce73f35cc6fd359bb336ad13b2e05cd86781",
     "frontend/src/components/QuestionBankEditor.jsx": "20e48bcf4298852cc0b590dcdfb8ca36a651e980c24f47458dd123562ab75a5b",
     "frontend/src/pages/AdminDashboard.jsx": "6596373d78d45bea189c7cfe4b0b4a7cb51e843d3aaa672ae31cdcb730c02e90",
     "frontend/src/pages/AdminNavtaTest.jsx": "c5955c620400a08d8652f3ee521a576eff53484e710f248e7e44005914932b04",
@@ -80,7 +80,7 @@
     "frontend/src/pages/Onboarding.jsx": "d89cd83d2ebdc02cf30b44841c9fd26f215889ead7a08d637949043150d33cef",
     "frontend/src/pages/Signup.jsx": "1126c57e750e66fddfb2cd9bc11a50fa388f035ec2e1b905975d0d14e2bf92bf",
     "models/NavtaQuestion.js": "dfe6ef0a2ca186a36f0ddfab1a9f9c54af0f3fa33eb31a15a7de62523db0a6aa",
-    "models/PYQ.js": "302362fcb22c4b2d9c84dadad06ee1ec8236664d9bcce98e7b78c5ff2587e068",
+    "models/PYQ.js": "a60938a1593abdfc2887d8e53d12367f207640c3b9a88816da29b361750fcedc",
     "models/PanicFixAttempt.js": "8885b36399a8bbbf492a891eaba84518b86ca38c6a385d0970d74d0acd4e94f1",
     "models/PanicSession.js": "08e3f79abe81f6d0145945569301a54a8b8bf4cae35db031ed71ad0791d24e17",
     "models/Result.js": "37a24096c79e3c4383c75ab948ad5a03202ec9237380fd2597f86160b4ac426e",
@@ -107,7 +107,7 @@
     "services/tochoScan.js": "22938e5a123936074e2bdc2410590e836461b3ef89872af54616899b5393c101",
     "tests/paperFormats.test.js": "ef24c710f9400066ad1841b8b6822b95883a484759ff7b3fc80c60ec3f1103e1",
     "controllers/authController.js": "cad273165acd30c3d041098f29886589d4b6510f49984c639579bca396522d66",
-    "controllers/contentController.js": "9e0a5550a6b2f77dc795089c82707b5a69fa23c32654ca4c7b718374d5510616",
+    "controllers/contentController.js": "cdc85d7e3ac4de6056649ccb6b42441ee5064c334f4f77f88f61db9e7d1c640f",
     "controllers/studentController.js": "40eb06d49112f7e34f26b2888378f911f83a1e6df803105bb902344f739117d5",
     "frontend/package-lock.json": "46eae8caa7907f1de767e373f543a1a12235f244a86f7e7b3822671d3d3ea41b",
     "frontend/package.json": "36e3442c7422d3e43457fcab4478bb7225c602b128ffdea98c60809b7ad39cec",
@@ -162,7 +162,7 @@
     "frontend/src/utils/preparationScope.js": "72add9f4e4f3a6ae064878e383dc81642bc18704a2e96f75972ae09f7176fcdc",
     "frontend/tests/mathTextField.test.js": "f6221424f6a1b7a05b5dd96b5efcef96eab0d4b87f70d4229e9ae5f2c71afa36",
     "routes/contentRoutes.js": "cfafa8028693516a54d0979002f2e6467c7b59db01114459d73c793d99049a39",
-    "routes/institutionAuthoringRoutes.js": "8d16ed63fdbbc269fe67d9b81551e2bf0565830912c17324ec51147c3e274eaa",
+    "routes/institutionAuthoringRoutes.js": "960dbec14011b159cfe487750da7cd47689762c1efde7bb4eec032f9b17d7207",
     "services/navtaPdfVisualService.js": "e32f0afb1d05c441ee601a9a721c9b055471e0fc079239713f4f89148866d4c4",
     "services/navtaPdfWatermark.js": "1694ce70999b347f57984bdd9e74412e07d64c54e13b90550d766c523b0db43f",
     "services/preparationScope.js": "7bc65fd0c156343f8137557df2682fd6ababfcad6155be066f80f6032de9cc6c",
@@ -179,11 +179,11 @@
     "frontend/src/pages/TeamChatPage.jsx": "9415e19d737ed2b9db8178d060eef119a60ab4efa848216cbed98bc5a2078e20",
     "frontend/src/teamChat.css": "a121e675b0eaa508864cb4eb7a84da1138060829f6bd7ab4cc0250c8719e7865",
     "frontend/src/utils/presenceActivity.js": "fa763829f8e202088209004b14371a379996c37bc922aeceae5f87eace2e6190",
-    "frontend/src/utils/pyqBrowsing.js": "55b90e4dddfd7cb6b4834e37e67e06d4f749d50f8b7ed1d5c65cf15b442e3b75",
+    "frontend/src/utils/pyqBrowsing.js": "0f4595fc3dd6afbbff3d7b33beda090fccf156ab7687817d84b7e115132ce5fe",
     "frontend/src/utils/pyqFiles.js": "66cb409f2aeebafe09a73af7f74c81ab84f2f1098e4a7370d3ac778d8a619cf8",
     "frontend/src/utils/teamChat.js": "189074f4f9ad9f01f99de4da3b76173135179a9f8ac954bddd56233affe655d4",
     "frontend/tests/presenceActivity.test.js": "326e7e04f521bac554f6f04a97b302269fc05912ea38bf59f731aadef29632e4",
-    "frontend/tests/pyqBrowsing.test.js": "12330569fb1f28cda07c1b394375f5c5052e143addc7d5318e5224c145d3cb9e",
+    "frontend/tests/pyqBrowsing.test.js": "aefb2f7ac08f4159203888e58140f2e5d222186c1b6887bc2af0aaa3f34a7f52",
     "frontend/tests/teamChat.test.js": "84a8917e55cb342e12e5e2f38e908ade1a960d865d7530c67946d14b09c50bcd",
     "models/NavtaAIImportJob.js": "6157bd95339964d3400ab714a3e9cc42b275e8472c198b32f2da1bc2d4dbdd03",
     "models/PresenceCapacity.js": "adc2ca0f96679974c510c7d41ee09ce395a30c324ac9515e2322606d6d8e7908",
@@ -197,7 +197,7 @@
     "services/sitePresence.js": "6a772f56d9ad48107dce3ac49e6b850fbaedfdea64860e72c1bc6f403d3f1f2a",
     "tests/presence.test.js": "2f12d4f862bff1b4dd4a536c0e53ff21912e69bb3f6dc3d4d770fc5bae8ad09a",
     "tests/pyqBrowsing.test.js": "749599e46746f390a98dea34cb594eac5157bfaa8ff812135d6ef5aaf7231c1e",
-    "tests/pyqFileImport.integration.test.js": "e2ea60487d26dcdb77e9fb71618150f19e25e3f54889d06b99c9ad12fa574e08",
+    "tests/pyqFileImport.integration.test.js": "07049168dad05619af7abe5c64674a5bb09d4f7a3e1085dafc7199ff80b40a21",
     "tests/teamChat.integration.test.js": "dd4470ece89643ec7efe26808e2a92349e640300ba1c5a79de1e58ba003656eb",
     "tests/teamChat.test.js": "2a74de11dfab6ee575326287880f783667248c37e49bc1d7d79691cd896df523",
     "frontend/src/components/PYQQuestions.jsx": "686202b5bf552983b65bcfc71369775cd8a96f4f893e7c7b77fb1304ab4613d2",
@@ -460,7 +460,8 @@
   },
   "pendingBrowserChecks": [
     "Live institution-scoped question creation and duplicate preview after follow-up deployment",
-    "Check home chat shortcut and staff release note after deployment"
+    "Check home chat shortcut and staff release note after deployment",
+    "Check the live PYQ catalogue after deployment with an authorized admin account."
   ],
   "revisionPdfRelease": {
     "passed": 122,
@@ -530,6 +531,14 @@
       "Student faculty chat opened with class message still unread",
       "Class message read cleared final badge",
       "Header at 320 and 768 px"
+    ]
+  },
+  "pyqCatalogue": {
+    "baseline": "109ac51918c4f1aef2cc21031c9b14e2dd216f4b",
+    "localChecks": [
+      "With a limited MongoDB sort buffer, all three filters returned the expected papers for seven large attachments and one legacy paper.",
+      "Main admin and delegated content access, pagination, file metadata and institution scope verified through the API.",
+      "At 390 px, Retry recovered after a simulated server error and All, Active and Archived showed the expected sample papers."
     ]
   }
 }

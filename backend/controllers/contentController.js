@@ -613,7 +613,10 @@ exports.getPYQs = async (req, res) => {
       if (!['full', 'subject'].includes(paperScope)) return res.status(400).json({ success: false, message: 'Invalid paper type.' });
       query.paperScope = paperScope === 'subject' ? { $ne: 'full' } : 'full';
     }
-    let pyqs = await PYQ.find(query).populate('subject', 'name').populate('chapter', 'title chapterNumber classLevel').sort({ year: -1, createdAt: -1 });
+    let pyqs = await PYQ.find(query)
+      .populate({ path: 'subject', select: 'name', skipInvalidIds: true })
+      .populate({ path: 'chapter', select: 'title chapterNumber classLevel', skipInvalidIds: true })
+      .sort({ year: -1, createdAt: -1 });
     if (classLevel && !exam) pyqs = pyqs.filter(paper => normalizePYQClass(paper.classLevel || paper.chapter?.classLevel) === classLevel);
 
     return res.status(200).json({

@@ -83,4 +83,9 @@ const PYQSchema = new mongoose.Schema({
 
 PYQSchema.plugin(require('../services/institutionAccess').tenantPlugin, { shared: true });
 
+// Read catalogue pages in index order. A blocking sort can buffer the entire
+// stored PDF per row even when the response only includes file metadata.
+PYQSchema.index({ createdAt: -1, _id: -1 });
+PYQSchema.index({ year: -1, createdAt: -1 });
+
 module.exports = mongoose.model('PYQ', PYQSchema);

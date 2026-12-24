@@ -38,6 +38,10 @@ test('failed requests produce an error and settle rather than masquerading as no
   await request.completion;
   assert.deepEqual(result, ['Your account cannot access these papers. Contact your administrator.', 'settled']);
   assert.match(pyqLoadError({ response: { status: 401 } }), /Sign in again/);
+  assert.match(pyqLoadError({ code: 'ECONNABORTED' }), /too long/);
+  assert.match(pyqLoadError({ code: 'ETIMEDOUT' }), /too long/);
+  assert.match(pyqLoadError({ code: 'ERR_NETWORK' }), /connection/);
+  assert.match(pyqLoadError({ response: { status: 500, data: { message: 'internal error' } } }), /^The server could not load/);
   assert.match(pyqLoadError(new Error('network')), /Please try again/);
 });
 

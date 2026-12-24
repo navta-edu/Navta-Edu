@@ -26,6 +26,9 @@ export function paperYears(configured, papers) {
 export function pyqLoadError(error) {
   if (error?.response?.status === 401) return 'Your session has expired. Sign in again to load papers.';
   if (error?.response?.status === 403) return 'Your account cannot access these papers. Contact your administrator.';
+  if (error?.code === 'ECONNABORTED' || error?.code === 'ETIMEDOUT') return 'Loading papers took too long. Please try again.';
+  if (error?.code === 'ERR_NETWORK') return 'Could not reach the server. Check your connection and try again.';
+  if (error?.response?.status >= 500) return 'The server could not load the papers. Please try again.';
   return 'Papers could not be loaded. Please try again.';
 }
 
