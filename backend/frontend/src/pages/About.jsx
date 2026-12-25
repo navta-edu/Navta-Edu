@@ -1,6 +1,7 @@
 
 import React from 'react';
 import Card from '../components/Card';
+import site from '../../../config/publicPages.json';
 import {
   ShieldCheck,
   Target,
@@ -13,20 +14,18 @@ import {
 
 const teamMembers = [
   {
-    name: 'Hardik Sahu',
+    ...site.team[0],
     role: 'Developer',
     description:
       'Responsible for developing and building the Navta platform, creating a modern and accessible learning experience.',
-    linkedin: 'https://www.linkedin.com/in/hardik-sahu-9797h1608p/',
     icon: Code2,
     initials: 'HS',
   },
   {
-    name: 'Harshit Vashisht',
+    ...site.team[1],
     role: 'Head of Management',
     description:
       'Responsible for management, coordination, and helping drive the vision and growth of Navta.',
-    linkedin: 'https://www.linkedin.com/in/harshit-vashisht-rjvns/',
     icon: Users,
     initials: 'HV',
   },
@@ -69,7 +68,7 @@ export default function About() {
   ];
 
   return (
-    <main className="relative mx-auto max-w-7xl bg-grid-pattern px-4 py-16 sm:px-6 lg:px-8">
+    <article className="relative mx-auto max-w-7xl bg-grid-pattern px-4 py-16 sm:px-6 lg:px-8">
       {/* Background decoration */}
       <div
         aria-hidden="true"
@@ -83,16 +82,15 @@ export default function About() {
         </p>
 
         <h1 className="text-4xl font-extrabold tracking-tight text-slate-900 dark:text-white sm:text-5xl">
-          Empowering Education Through{' '}
+          About{' '}
           <span className="bg-gradient-to-r from-primary-500 to-indigo-600 bg-clip-text text-transparent dark:from-primary-400 dark:to-indigo-400">
-            Technology
+            NAVTA
           </span>
         </h1>
 
         <p className="mt-4 text-lg leading-relaxed text-slate-500 dark:text-slate-400">
-          Navta is a modern full-stack virtual library and assessment portal
-          designed to bridge the gap between structured curriculum and active
-          student engagement.
+          NAVTA brings chapter notes, exam practice, revision and classroom tools
+          together for students and teachers in India.
         </p>
       </section>
 
@@ -253,6 +251,6 @@ export default function About() {
           })}
         </div>
       </section>
-    </main>
+    </article>
   );
 }

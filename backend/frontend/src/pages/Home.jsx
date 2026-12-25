@@ -21,22 +21,16 @@ import {
 
 import Button from '../components/Button';
 import { useAuth } from '../context/AuthContext';
+import { dashboardPath as dashboardFor } from '../utils/dashboardPath';
+import site from '../../../config/publicPages.json';
 
 export default function Home() {
   const { user } = useAuth();
 
-  const dashboardPath = user
-    ? user.role === 'student'
-      ? '/dashboard'
-      : user.role === 'teacher'
-        ? '/teacher'
-        : user.role === 'external_teacher'
-          ? '/external-teacher'
-          : '/admin'
-    : '/signup';
+  const dashboardPath = user ? dashboardFor(user) : '/signup';
 
   const stats = [
-    { value: 'Class 11–12', label: 'School learning' },
+    { value: 'Classes 6–12', label: 'School learning' },
     { value: 'NEET · JEE', label: 'Exam practice' },
     { value: 'Boards', label: 'Written-answer practice' },
     { value: 'One workspace', label: 'Notes, tests and progress' }
@@ -192,9 +186,7 @@ export default function Home() {
               </h1>
 
               <p className="mt-6 max-w-2xl text-base leading-7 text-slate-600 sm:text-lg dark:text-slate-300">
-                One intelligent workspace for Class 11 and 12 students preparing for
-                NEET, JEE and Boards — with notes, PYQs, adaptive practice, NAVTA TEST,
-                AI-assisted written-answer feedback and performance analytics.
+                {site.pages[0].description}
               </p>
 
               <div className="mt-8 flex flex-col gap-3 sm:flex-row">
@@ -293,9 +285,9 @@ export default function Home() {
                       Student Intelligence
                     </p>
 
-                    <h3 className="mt-1 text-lg font-extrabold text-slate-950 dark:text-white">
+                    <h2 className="mt-1 text-lg font-extrabold text-slate-950 dark:text-white">
                       Your learning command centre
-                    </h3>
+                    </h2>
                   </div>
 
                   <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-sky-500/10 dark:bg-sky-500/15">
@@ -752,6 +744,22 @@ export default function Home() {
 
         </div>
 
+      </section>
+
+      <section className="mx-auto mt-20 max-w-4xl px-4 sm:px-6 lg:px-8">
+        <h2 className="mb-5 text-2xl font-extrabold tracking-tight text-slate-950 sm:text-3xl dark:text-white">
+          {site.pages[0].heading}
+        </h2>
+        <div className="divide-y divide-slate-200 border-y border-slate-200 dark:divide-slate-700 dark:border-slate-700">
+          {site.pages[0].sections.map(([title, text]) => (
+            <details key={title}>
+              <summary className="cursor-pointer py-4 text-lg font-semibold text-slate-900 marker:text-blue-500 dark:text-white">
+                {title}
+              </summary>
+              <p className="pb-5 leading-7 text-slate-600 dark:text-slate-300">{text}</p>
+            </details>
+          ))}
+        </div>
       </section>
 
       {/* =====================================================
