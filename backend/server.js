@@ -48,6 +48,7 @@ const app = express();
 app.disable('x-powered-by');
 app.set('trust proxy',process.env.NAVTA_TRUST_PROXY||'loopback');
 app.use(require('./middleware/security').headers);
+app.use(require('./services/publicGuideMcp').createPublicMcpRouter(require('./config/publicPages.json')));
 app.use('/api/auth',express.json({limit:'16kb'}));
 app.use((req, res, next) => require('./services/institutionAccess').storage.run({ institution: null }, next));
 
@@ -334,27 +335,7 @@ const frontendPath = path.join(
   "dist"
 );
 
-app.use(
-  express.static(
-    frontendPath
-  )
-);
-
-// ============================================
-// REACT ROUTER FALLBACK
-// ============================================
-
-app.get(
-  /.*/,
-  (req, res) => {
-    return res.sendFile(
-      path.join(
-        frontendPath,
-        "index.html"
-      )
-    );
-  }
-);
+app.use(require('./services/publicPages').createPublicPagesRouter(frontendPath));
 
 // ============================================
 // GLOBAL ERROR HANDLER
