@@ -30,6 +30,7 @@ import Navbar from './components/Navbar';
 import { ChatProvider } from './utils/chatNotifications';
 import Sidebar from './components/Sidebar';
 import Footer from './components/Footer';
+import PublicInformation, { PageMetadata } from './pages/PublicInformation';
 import { PortalTestBanner } from './components/PortalTestControls';
 import PresenceTracker from './components/PresenceTracker';
 
@@ -394,6 +395,7 @@ export default function App() {
     <AuthProvider>
       <Router>
 
+        <PageMetadata />
         <PresenceTracker />
 
         <Suspense fallback={<RouteLoader />}>
@@ -429,6 +431,9 @@ export default function App() {
                 }
               />
 
+              <Route path="/contact" element={<PublicInformation />} />
+              <Route path="/terms" element={<PublicInformation />} />
+              <Route path="/privacy" element={<PublicInformation />} />
               <Route path="/forgot-password" element={<AccountAction />} />
               <Route path="/account-action" element={<AccountAction />} />
               <Route
