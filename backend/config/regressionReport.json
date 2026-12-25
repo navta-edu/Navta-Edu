@@ -1,13 +1,13 @@
 {
-  "release": "PYQ catalogue loading, filters and retry",
-  "executedAt": "2026-12-24T11:56:26.007Z",
-  "passed": 430,
+  "release": "Public pages, search discovery and read-only NAVTA guide",
+  "executedAt": "2026-12-25T03:56:52.152Z",
+  "passed": 439,
   "failed": 0,
   "environment": "Local frontend and backend tests with a disposable loopback MongoDB replica set; no production data changes or paid AI calls",
   "suites": [
     {
       "name": "Complete backend regression suite on disposable replica set",
-      "passed": 357
+      "passed": 366
     },
     {
       "name": "Complete frontend regression suite",
@@ -24,11 +24,12 @@
     "Manual cropper opens the selected rotated source page 3 of 8",
     "Study Notes receives the checked PDF as an attachment without AI",
     "Duplicate cleanup page completes a scoped preview",
-    "PDF checker at 375 px has no horizontal overflow"
+    "PDF checker at 375 px has no horizontal overflow",
+    "Local production preview opened Home, the exam guide, Contact, About, Privacy, Terms and password recovery without submitting a form."
   ],
   "sourceHashes": {
     "controllers/adminController.js": "728581aa35ec9f52a037d8ae79acc1d88769064f4a217c68f26533e91bbd2ee8",
-    "frontend/src/App.jsx": "4a3e3c5ae9260b30860184587da54f3860f38655f9e872060005c7729241f39e",
+    "frontend/src/App.jsx": "2e4d53ef4015356f7621b8be13fe9be1ca48169671ee4009ba583daad90fb9f8",
     "frontend/src/components/Navbar.jsx": "ade530a0e23fd6f512667b9acd57bc5d9ce9cbabca9f7cf20c31bb9145abd338",
     "frontend/src/components/Sidebar.jsx": "6025d2b168c4f1e863b5d5c7bdde667c5bafa228b4981e81cf36f54874cfc155",
     "frontend/src/context/AuthContext.jsx": "0bdcccd1dbd0da27252bdef88839c6bf56477175c2e590e26e21355a85a1dfd8",
@@ -36,7 +37,7 @@
     "frontend/src/pages/QuestionPaperBuilder.jsx": "41f84e006a45d5294e5d8a8c94587348ba62223396ea050c49f09bd3cf843fea",
     "middleware/auth.js": "85fc6357925dfcb6897453007d2196e84026f5c679afdb256275c6fe99c62b7e",
     "models/User.js": "4b0564efadff1e73e035cf1a9a48373cd2babc2743f89ad7bca8ed82ad976969",
-    "server.js": "a5c2a136229e37937313ee3c6a022fa89cf07fa0871db34ba1480117d4a065bd",
+    "server.js": "8a2d8f6f3d983ea6d90d19f4ce5dc523b5af69c5726bbd0a289471f26dd2c1dc",
     "config/institutionFeatures.json": "74ef7eb68d198c5ff133ba3b069db0609a6b619efc3d0c3d638bee20ca11a40f",
     "frontend/src/adminWorkspace.css": "f77d5d27ef1303be7c788e09bc49b36e08e8ec5689471dabdddda335b5cec63a",
     "frontend/src/components/InstitutionMembers.jsx": "191065100457464e99285a2766fd93ac6b5b536eda2c2a78292d667e1590dce5",
@@ -74,7 +75,7 @@
     "frontend/src/components/QuestionBankEditor.jsx": "20e48bcf4298852cc0b590dcdfb8ca36a651e980c24f47458dd123562ab75a5b",
     "frontend/src/pages/AdminDashboard.jsx": "6596373d78d45bea189c7cfe4b0b4a7cb51e843d3aaa672ae31cdcb730c02e90",
     "frontend/src/pages/AdminNavtaTest.jsx": "c5955c620400a08d8652f3ee521a576eff53484e710f248e7e44005914932b04",
-    "frontend/src/pages/Home.jsx": "27f457db87f5b995220071b06193a396fce0d5823ec3c803c86e5de72c365f96",
+    "frontend/src/pages/Home.jsx": "10b30b31a88153cef3a80df92912d4b89236a33e227c05ddb0577840d606c9ea",
     "frontend/src/pages/NavtaTestPage.jsx": "1662073e4dd4b40a28384cfae18ec58d45b91fd038d71ac3d7bf0bc990455aec",
     "frontend/src/pages/NotesPage.jsx": "5e5432cf846a315b857ea936732655e43f814cd37b3795471d2c14691190761c",
     "frontend/src/pages/Onboarding.jsx": "d89cd83d2ebdc02cf30b44841c9fd26f215889ead7a08d637949043150d33cef",
@@ -263,7 +264,16 @@
     "tests/releaseNotifications.test.js": "f47fb3021940c89442561f8b0e21a20a555e3c5452ff80d287891b16517a3f2d",
     "frontend/src/components/InstitutionChat.jsx": "a6ee3c78791dadf085b2a6a738a294851c03cf71dadf79f7e6d185027163eae4",
     "frontend/src/utils/chatNotifications.js": "f7d6dd99d71919cbc574932df465dd0c1f48144d5c4212940c539f5f6faafd08",
-    "services/chatNotifications.js": "c350409e8ff85437a0225abacf46eae7640c833079e16440bcff4b1d766474aa"
+    "services/chatNotifications.js": "c350409e8ff85437a0225abacf46eae7640c833079e16440bcff4b1d766474aa",
+    "config/publicPages.json": "df85c2d6c78d5d2e0ea0b354ea705d0802a4d3419829aa561d87cd784cc64146",
+    "config/publicSchema.mjs": "58ad400fad618c58f50f740cb6aee181c55798f2bcdf88262987fc9a04d8dbd8",
+    "frontend/src/components/Footer.jsx": "c28219504db8fd4a3faef0d2eeaef2632bb208fdf2f2f460d1fb5534ebbefbea",
+    "frontend/src/pages/About.jsx": "1e66ef08478f74834aeb08fa6e68907699e9ee41bdeb7ebafd6b1523429758e0",
+    "frontend/src/pages/PublicInformation.jsx": "bbf6a52ee27232e05e00febc0ab344d398ad473a9f1b0d391e18c9ae56743275",
+    "services/publicGuideMcp.js": "bb26641d0a5d441fef7db9586d3beffc71ce4ab67947dc8fe4a930d57887b837",
+    "services/publicPages.js": "95198bc6593936e4dd70825b1e05e1322197dc85637e85879aad3df64dfdad11",
+    "tests/publicGuideMcp.test.js": "0f5dd8d47c6c3a33fa5950ac6962d4ccf0e55f774d52f3e683abedfc1d706536",
+    "tests/publicPages.test.js": "efa66a67ffc28d3f2bead507c48b9add256248d1691a06e18ab53e600e0370ac"
   },
   "dashboardEntryValidation": {
     "verifiedAt": "2026-12-05T12:58:18.795Z",
@@ -461,7 +471,8 @@
   "pendingBrowserChecks": [
     "Live institution-scoped question creation and duplicate preview after follow-up deployment",
     "Check home chat shortcut and staff release note after deployment",
-    "Check the live PYQ catalogue after deployment with an authorized admin account."
+    "Check the live PYQ catalogue after deployment with an authorized admin account.",
+    "Verify public endpoints and rerun the Hostinger AI readiness scan after deployment."
   ],
   "revisionPdfRelease": {
     "passed": 122,
@@ -539,6 +550,14 @@
       "With a limited MongoDB sort buffer, all three filters returned the expected papers for seven large attachments and one legacy paper.",
       "Main admin and delegated content access, pagination, file metadata and institution scope verified through the API.",
       "At 390 px, Retry recovered after a simulated server error and All, Active and Archived showed the expected sample papers."
+    ]
+  },
+  "aiReadiness": {
+    "baseline": "3ba26e7740ffa998b7d8c3a7daa11cfe0e3eeb67",
+    "localChecks": [
+      "The production build served HTML and Markdown for all five public pages, a public-only sitemap, robots.txt and llms.txt. Missing paths returned 404.",
+      "Direct app links kept the React shell with noindex. The guide returned only the public directory.",
+      "Both WebMCP registration interfaces were exercised with simulated browser APIs. The preview browser lacks native WebMCP support."
     ]
   }
 }

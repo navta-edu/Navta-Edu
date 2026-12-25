@@ -1,0 +1,78 @@
+{
+  "origin": "https://www.navta.in",
+  "organization": "NAVTA",
+  "lastModified": "2026-12-25",
+  "profiles": ["https://github.com/navta-edu"],
+  "team": [
+    { "name": "Hardik Sahu", "linkedin": "https://www.linkedin.com/in/hardik-sahu-9797h1608p/" },
+    { "name": "Harshit Vashisht", "linkedin": "https://www.linkedin.com/in/harshit-vashisht-rjvns/" }
+  ],
+  "email": "",
+  "pages": [
+    {
+      "path": "/",
+      "title": "NAVTA | Classes 6–12, Boards, NEET and JEE practice",
+      "label": "Home",
+      "heading": "Study and practise with NAVTA",
+      "description": "Study NCERT chapters for Classes 6–10, practise board questions for Classes 11 and 12, and prepare for NEET and JEE with past papers, tests and revision tools.",
+      "sections": [
+        ["Start with a chapter", "Choose a class, subject and chapter in Study Notes. For Classes 6–10, explore NCERT topics in Maths, Science and Social Science. Use flashcards to check what you remember and flowcharts to review a process in order."],
+        ["Choose your exam", "Board preparation keeps Class 11 and Class 12 separate. NEET covers Physics, Chemistry and Biology across both years. JEE combines Physics, Chemistry and Maths from both years."],
+        ["Practise with exam papers", "In PYQ Papers, select a year and choose an actual previous-year paper, a sample paper or practice material. For NEET and JEE, you can study one subject at a time or attempt a full paper when available."],
+        ["Check your answers", "Try a timed chapter test in NAVTA TEST. Review your score, read the explanations and save questions in your Mistake Notebook. Return to a difficult chapter for another attempt."],
+        ["Study with your class", "Students at participating institutions can open assigned tests, submit homework and read feedback. Teachers can prepare papers, share lesson material and check written answers. Your institution controls which tools appear in your account."]
+      ]
+    },
+    {
+      "path": "/about",
+      "title": "About NAVTA | School and exam preparation",
+      "label": "About",
+      "heading": "About NAVTA",
+      "description": "NAVTA brings chapter notes, exam practice, revision and classroom tools together for students and teachers in India.",
+      "sections": [
+        ["How students use NAVTA", "Read a chapter, practise questions and check which concepts need another look. Follow progress across topics in Analytics and return to saved mistakes before your next test."],
+        ["How teachers use NAVTA", "Teachers can build printable papers and, in participating institutions, prepare online tests, share notes and give feedback on written work."],
+        ["The team", "Hardik Sahu develops the platform. Harshit Vashisht leads management and coordination."]
+      ]
+    },
+    {
+      "path": "/contact",
+      "title": "Contact NAVTA | Account and learning support",
+      "label": "Contact",
+      "heading": "Contact NAVTA",
+      "description": "Find the right person for a sign-in problem, a missing classroom tool, a question about a paper or a correction to study material.",
+      "sections": [
+        ["Class or account access", "If your school gave you an account, ask your teacher or institution administrator to check your class, section and access. For a forgotten password, use the reset option on the login page."],
+        ["Report a mistake in a question", "Share the subject, chapter, paper year and question number with your teacher or the NAVTA team. Explain what looks wrong. Leave names, marks, passwords and verification codes out of screenshots."],
+        ["Contact the team", "Use the team links on the About page for general enquiries. For personal academic records, contact your institution through its usual private channel."]
+      ]
+    },
+    {
+      "path": "/privacy",
+      "title": "Privacy on NAVTA | Accounts and study records",
+      "label": "Privacy",
+      "heading": "Privacy on NAVTA",
+      "description": "Understand how profile details, classroom work and study results are used in NAVTA and who can see them.",
+      "sections": [
+        ["Your account", "NAVTA uses your sign-in details to identify your account. Your role, class, subjects and institution determine which learning tools and materials you see."],
+        ["Study and classroom records", "Test attempts, answers and marks support feedback and progress reports. Teachers and administrators with access can review assigned work, attendance and results. A linked guardian can view the records approved for that student."],
+        ["Messages and activity", "Team and institution chats show messages to participants. Reported institution messages can be reviewed by authorized staff. Administrators with the relevant access can see recent activity and the screen in use."],
+        ["Documents and AI features", "When you choose AI scanning or answer checking, the relevant material may be sent to an AI service for processing. Remove unnecessary personal details before uploading a file."],
+        ["Questions about a record", "If a record is wrong or you have a question about who can see it, contact your institution or the NAVTA team. Never share a password or verification code."]
+      ]
+    },
+    {
+      "path": "/terms",
+      "title": "NAVTA | Terms of use",
+      "label": "Terms",
+      "heading": "Terms of use",
+      "description": "Guidance for using NAVTA study materials, classroom tools, practice tests and AI-assisted feedback.",
+      "sections": [
+        ["Accounts and classes", "Use your own account and the tools assigned to you. Keep sign-in details private. Follow your teacher’s instructions for deadlines, permitted resources and resubmissions."],
+        ["Study materials", "Share only materials you have permission to use. Keep private classroom files and other students’ answers within the class they were shared with."],
+        ["Practice and feedback", "Check the paper category before practising. A sample paper is for practice. Use the examination authority’s own notices for official dates and rules. Review AI-generated answers, marks and scanned text against the source or with a teacher."],
+        ["Messages", "Keep class discussions respectful and relevant. Use Report message in Institute Chat if a message needs review."]
+      ]
+    }
+  ]
+}
