@@ -1,5 +1,11 @@
-import StructuredQuestionCreator from '../components/StructuredQuestions';
+import StructuredQuestionCreator, { MatchColumnsView } from '../components/StructuredQuestions';
+import MatchColumnsEditor, { emptyMatchColumns, validMatchColumns } from '../components/MatchColumnsEditor';
+import { matchingStem } from '../utils/matchingColumns';
+import { useAuth } from '../context/AuthContext';
+import { selectedInstitution } from '../utils/institutionAccess';
+import useReviewDraft, { ReviewDraftBar } from '../hooks/useReviewDraft';
 import { useLocation, useNavigate } from 'react-router-dom';
+import { changeScanFormat, newScanQuestion, scanError, setScanImages, uploadReviewImage } from '../utils/scanReview';
 import { getAuthenticatedHeaders } from '../utils/portalTest';
 import { Database, PenLine, ListTree, FileUp, SlidersHorizontal } from 'lucide-react';
 import { QUESTION_FORMATS } from '../utils/questionFormats';
@@ -1458,10 +1464,7 @@ function NavtaQuestionContent({
   visualClassName = "",
   visualShellClassName = "",
 }) {
-  const text =
-    String(
-      question?.question || ""
-    );
+  const text = matchingStem(String(question?.question || ''), question.matchColumns);
 
   const images = getQuestionAttachments(question);
   const fallback = images.length ? null : getNavtaQuestionImage(question);
@@ -1474,6 +1477,7 @@ function NavtaQuestionContent({
       {!imageOnly && renderNavtaContent(images.length ? beforeVisual : [beforeVisual, ...afterParts].join(""))}
       {images.map(image => <NavtaVisual key={image.url} image={image} className={visualClassName} shellClassName={visualShellClassName} />)}
       {!imageOnly && images.length > 0 && renderNavtaContent(afterParts.join(""))}
+      <MatchColumnsView columns={question.matchColumns}/>
     </>
   );
 }
@@ -1652,7 +1656,78 @@ export default function AdminNavtaTest() {
     activeImportTab,
     setActiveImportTab
   ] = useState("accepted");
-  const importBusy = importLoading || approveLoading;
+  const { user } = useAuth();
+  const [imageUploading, setImageUploading] = useState(false);
+  const [reviewCursor, setReviewCursor] = useState(null);
+  const reviewDraft = useReviewDraft({
+    ownerId: user?._id || user?.id, institutionId: selectedInstitution(), scope: 'studio:' + bookImport,
+    active: Boolean(importJobId || acceptedQuestions.length || droppedQuestions.length),
+    value: { importFile, importJobId, importHints, pdfImportRange, importDocumentInfo, acceptedQuestions,
+      droppedQuestions, activeImportTab, importSummary, reviewCursor },
+    onRestore: saved => {
+      setImportFile(saved.importFile);
+      setImportJobId(saved.importJobId);
+      setImportHints(saved.importHints);
+      setPdfImportRange(saved.pdfImportRange);
+      setImportDocumentInfo(saved.importDocumentInfo);
+      setAcceptedQuestions(saved.acceptedQuestions);
+      setDroppedQuestions(saved.droppedQuestions);
+      setActiveImportTab(saved.activeImportTab);
+      setImportSummary(saved.importSummary);
+      setReviewCursor(saved.reviewCursor);
+      setImportRetryable(false);
+      setImportMessage(saved.importJobId ? 'Use Recheck analysis to reconnect to this scan without uploading again.' : 'Your last review is open.');
+      setImportMessageType('success');
+      if (saved.activeImportTab === 'accepted') scrollToReview(saved.reviewCursor ?? saved.acceptedQuestions[0]?._importReviewId);
+    }
+  });
+  const importBusy = importLoading || approveLoading || imageUploading;
+  const waitingReview = reviewDraft.pending?.value;
+
+  function scrollToReview(id) {
+    if (id == null) return;
+    requestAnimationFrame(() => document.getElementById('scan-review-' + id)?.scrollIntoView({ block: 'center' }));
+  }
+
+  function addReviewQuestion(format, droppedIndex) {
+    const dropped = droppedQuestions[droppedIndex];
+    const fresh = newScanQuestion(importHints, acceptedQuestions.at(-1), format);
+    const row = dropped ? {
+      ...fresh, ...dropped, _importReviewId: fresh._importReviewId, drop: false, dropReason: '', needsReview: true
+    } : fresh;
+    setAcceptedQuestions(current => [...current, row]);
+    if (dropped) setDroppedQuestions(current => current.filter((_, index) => index !== droppedIndex));
+    setImportSummary(current => ({ ...current, accepted: acceptedQuestions.length + 1,
+      dropped: droppedQuestions.length - (dropped ? 1 : 0) }));
+    setActiveImportTab('accepted');
+    setReviewCursor(row._importReviewId);
+    scrollToReview(row._importReviewId);
+  }
+
+  async function changeReviewImages(question, next) {
+    if (importInFlightRef.current) return;
+    const uploading = next.some(item => item.file);
+    if (uploading) {
+      importInFlightRef.current = true;
+      setImageUploading(true);
+    }
+    try {
+      const images = [];
+      for (const item of next) {
+        images.push(item.file ? { ...await uploadReviewImage(item.file), altText: item.altText || '' } : item);
+      }
+      setAcceptedQuestions(rows => rows.map(row => row._importReviewId === question._importReviewId
+        ? { ...setScanImages(row, images), attachmentError: '' } : row));
+    } catch (error) {
+      setAcceptedQuestions(rows => rows.map(row => row._importReviewId === question._importReviewId
+        ? { ...row, attachmentError: error.message } : row));
+    } finally {
+      if (uploading) {
+        importInFlightRef.current = false;
+        setImageUploading(false);
+      }
+    }
+  }
 
   // ===================================================
   // SAVED QUESTION BANK MANAGEMENT
@@ -2241,10 +2316,9 @@ export default function AdminNavtaTest() {
       ...previous,
       questionType,
       responseFormat,
-      questionFormat:
-        questionType !== "mcq" && previous.questionFormat === "assertion-reason"
-          ? "standard"
-          : previous.questionFormat,
+      questionFormat: questionType !== 'mcq' && ['assertion-reason', 'matching'].includes(previous.questionFormat)
+        ? 'standard' : previous.questionFormat,
+      maxMarks: previous.questionType === questionType ? previous.maxMarks : '',
     }));
   };
 
@@ -2317,8 +2391,12 @@ export default function AdminNavtaTest() {
     async (event) => {
       event.preventDefault();
       const workflowStatus = event.nativeEvent?.submitter?.value === "draft" ? "draft" : "published";
-
-      const questionText = getManualQuestionText(form);
+    if (form.questionFormat === 'matching' && !validMatchColumns(form.matchColumns)) {
+      setMessage('Complete 2–10 entries per column. Each label must be unique within its column.');
+      setMessageType('error');
+      return;
+    }
+    const questionText = getManualQuestionText(form);
       if (!questionText) {
         const requiredFields = {
           standard: "Enter the question.",
@@ -2358,7 +2436,8 @@ export default function AdminNavtaTest() {
                       ? form.questionType
                       : "mcq",
 
-                  responseFormat: form.questionFormat === 'assertion-reason' ? 'assertion-reason' : form.questionFormat === 'case-study' ? 'case-study' : (form.responseFormat || form.questionType),
+      responseFormat: form.questionFormat === 'standard' ? (form.responseFormat || form.questionType) : form.questionFormat,
+      ...(form.questionFormat === 'matching' && { matchColumns: form.matchColumns }),
                   question:
                     questionText,
 
@@ -2413,15 +2492,8 @@ export default function AdminNavtaTest() {
                           )
                       : [],
 
-                  maxMarks:
-                    form.exam ===
-                      "Boards" &&
-                    form.questionType !==
-                      "mcq"
-                      ? Number(
-                          form.maxMarks
-                        )
-                      : undefined,
+      maxMarks: form.maxMarks === '' ? undefined : Number(form.maxMarks),
+      customMarks: !isWrittenQuestion && form.maxMarks !== '',
 
                   evaluationInstructions:
                     form.exam ===
@@ -2641,14 +2713,15 @@ export default function AdminNavtaTest() {
     const reviewState =
       getQuestionReviewState(question);
 
+    const matching = question.responseFormat === 'matching' || Boolean(question.matchColumns?.left?.length);
     return {
       ...question,
-
+      ...(matching && { responseFormat: 'matching', questionType: 'mcq' }),
       question:
         formatNavtaSimpleScripts(
           normaliseNavtaPhysicsLatex(
             normaliseNavtaArrowSymbols(
-              question.question
+              matchingStem(question.question, question.matchColumns)
             ),
             subject
           )
@@ -2730,6 +2803,7 @@ export default function AdminNavtaTest() {
 
   const clearImportReview = () => {
     importReplacementApprovalRef.current = null;
+    setReviewCursor(null);
     setAcceptedQuestions([]);
     setDroppedQuestions([]);
     setImportSummary({ detected: 0, accepted: 0, dropped: 0 });
@@ -2771,6 +2845,7 @@ export default function AdminNavtaTest() {
       event.target.value = "";
       return;
     }
+    reviewDraft.discard();
     setImportFile(file);
     setImportJobId("");
     setImportRetryable(false);
@@ -2846,8 +2921,9 @@ export default function AdminNavtaTest() {
         const accepted =
           acceptedRaw.map((question, index) => ({
             ...normaliseAcceptedImportQuestion(question),
-            _importReviewId: index
-          }));
+        _importReviewId: index
+      }));
+      setReviewCursor(accepted[0]?._importReviewId ?? null);
 
         const dropped =
           Array.isArray(
@@ -3262,10 +3338,17 @@ export default function AdminNavtaTest() {
                 return question;
               }
 
-              let updated = {
-                ...question,
-                [field]: value,
-              };
+              let updated = field === 'format'
+                ? changeScanFormat(question, value)
+                : { ...question, [field]: value };
+              if (field === 'maxMarks') {
+                updated.marksEstimated = false;
+                updated.customMarks = updated.questionType === 'mcq' && value !== '';
+              }
+              if (field === 'exam' && value !== 'Boards' && updated.questionType !== 'mcq') {
+                updated = changeScanFormat(updated, 'mcq');
+              }
+              updated.importValidationError = '';
 
               if (
                 field ===
@@ -3375,6 +3458,9 @@ export default function AdminNavtaTest() {
           index
         ];
 
+    if (reviewCursor === removed?._importReviewId) {
+      setReviewCursor((acceptedQuestions[index + 1] || acceptedQuestions[index - 1])?._importReviewId ?? null);
+    }
       setAcceptedQuestions(
         (previous) =>
           previous.filter(
@@ -3440,6 +3526,16 @@ export default function AdminNavtaTest() {
         return;
       }
 
+    const problem = acceptedQuestions.findIndex(question => scanError(question));
+    if (problem >= 0) {
+      const current = acceptedQuestions[problem];
+      setAcceptedQuestions(rows => rows.map((row, index) => index === problem
+        ? { ...row, needsReview: true, importValidationError: scanError(row) } : row));
+      scrollToReview(current._importReviewId);
+      setImportMessage('Question ' + (problem + 1) + ' · ' + scanError(current));
+      setImportMessageType('error');
+      return;
+    }
       importInFlightRef.current = true;
       setApproveLoading(
         true
@@ -3469,7 +3565,9 @@ export default function AdminNavtaTest() {
               body:
                 JSON.stringify({
                   workflowStatus,
-                  questions: acceptedQuestions.map(({ _importReviewId, ...question }) => question),
+              questions: acceptedQuestions.map(({ _importReviewId, attachmentError, ...question }) => ({
+                ...question, maxMarks: question.maxMarks === '' ? undefined : question.maxMarks
+              })),
                 }),
             }
           );
@@ -3500,16 +3598,10 @@ export default function AdminNavtaTest() {
           if (!question) return [];
           return [{ ...question, importValidationError: item.reasons?.join(" ") || item.reason || "Check this question before saving again." }];
         });
-        setAcceptedQuestions(remaining);
-
-        setImportSummary(
-          (previous) => ({
-            detected:
-              previous.detected,
-
-            accepted: remaining.length,
-          })
-        );
+      setAcceptedQuestions(remaining);
+      setReviewCursor(remaining[0]?._importReviewId ?? null);
+      if (!remaining.length && !droppedQuestions.length) reviewDraft.discard();
+      setImportSummary(previous => ({ ...previous, accepted: remaining.length }));
 
         setImportMessage(
           data.message ||
@@ -3549,7 +3641,9 @@ export default function AdminNavtaTest() {
 
   const resetAIImport = () => {
     if (importInFlightRef.current) return;
-    if ((acceptedQuestions.length || droppedQuestions.length) && !window.confirm("Reset this import and discard the current question review? Save or review these questions first.")) return;
+    if ((importJobId || acceptedQuestions.length || droppedQuestions.length) &&
+        !window.confirm('Discard the current review and local draft? This stops tracking any running scan.')) return;
+    reviewDraft.discard();
     if (importFileInputRef.current) importFileInputRef.current.value = "";
     setImportJobId("");
     setImportRetryable(false);
@@ -3712,14 +3806,7 @@ export default function AdminNavtaTest() {
     });
   };
 
-  const openReviewImageCropEditor = (
-    question,
-    index
-  ) => {
-    const image =
-      getEditableQuestionImage(
-        question
-      );
+  const openReviewImageCropEditor = (question, index, image, imageIndex) => {
 
     if (!image?.url) {
       setImportMessage(
@@ -3736,6 +3823,7 @@ export default function AdminNavtaTest() {
     setImageCropEditor({
       mode: "review",
       reviewIndex: index,
+      imageIndex,
       imageUrl: image.url,
       image,
       altText:
@@ -3926,10 +4014,8 @@ export default function AdminNavtaTest() {
             reviewIndex
           ];
 
-        const currentImage =
-          getEditableQuestionImage(
-            currentQuestion
-          );
+        const imageIndex = imageCropEditor.imageIndex ?? 0;
+        const currentImage = getQuestionAttachments(currentQuestion)[imageIndex] || getEditableQuestionImage(currentQuestion);
 
         if (
           !currentQuestion ||
@@ -4004,40 +4090,20 @@ export default function AdminNavtaTest() {
                   return item;
                 }
 
-                const originalImage =
-                  getEditableQuestionImage(
-                    item.originalAIQuestionImage
-                      ? {
-                          questionImage:
-                            item.originalAIQuestionImage,
-                        }
-                      : item
-                  ) || currentImage;
-
-                return {
-                  ...item,
-                  questionImage:
-                    nextImage,
-                  questionImages: [
-                    nextImage,
-                  ],
-                  originalAIQuestionImage:
-                    item.originalAIQuestionImage ||
-                    originalImage,
-                  imageCropSource:
-                    data.imageCropSource ||
-                    "admin-ai-crop",
-                  adminImageCrop:
-                    data.crop ||
-                    crop,
-                  hasVisual: true,
-                  visualType:
-                    String(
-                      item.visualType ||
-                        "other"
-                    ).trim() ||
-                    "other",
-                };
+              const images = getQuestionAttachments(item);
+              const original = images[imageIndex]?.originalCrop || currentImage;
+              images[imageIndex] = { ...nextImage, altText: currentImage.altText || nextImage.altText, originalCrop: original };
+              return {
+                ...item,
+                questionImage: images[0],
+                questionImages: images,
+                ...(imageIndex === 0 && {
+                  originalAIQuestionImage: item.originalAIQuestionImage || original,
+                  imageCropSource: data.imageCropSource || 'admin-ai-crop', adminImageCrop: data.crop || crop
+                }),
+                hasVisual: true,
+                visualType: item.visualType && item.visualType !== 'none' ? item.visualType : 'other',
+              };
               }
             )
         );
@@ -4122,67 +4188,17 @@ export default function AdminNavtaTest() {
     }
   };
 
-  const resetReviewQuestionImage = (
-    question,
-    index
-  ) => {
-    const original =
-      question?.originalAIQuestionImage;
-
-    const originalUrl =
-      typeof original === "string"
-        ? original.trim()
-        : String(
-            original?.url || ""
-          ).trim();
-
-    if (!originalUrl) {
-      setImportMessage(
-        "This question is already using its original AI crop."
-      );
-      setImportMessageType(
-        "success"
-      );
-      return;
-    }
-
-    const restored =
-      typeof original === "string"
-        ? {
-            url: originalUrl,
-            altText:
-              question?.visualDescription ||
-              "NAVTA question visual",
-          }
-        : original;
-
-    setAcceptedQuestions(
-      (previous) =>
-        previous.map(
-          (item, itemIndex) =>
-            itemIndex === index
-              ? {
-                  ...item,
-                  questionImage:
-                    restored,
-                  questionImages: [
-                    restored,
-                  ],
-                  imageCropSource:
-                    "ai",
-                  adminImageCrop:
-                    undefined,
-                }
-              : item
-        )
-    );
-
-    setImportMessage(
-      "Question image reset to the original AI crop."
-    );
-    setImportMessageType(
-      "success"
-    );
+  const resetReviewQuestionImage = (question, index, imageIndex) => {
+    const images = getQuestionAttachments(question);
+    const original = images[imageIndex]?.originalCrop || (imageIndex === 0 && question.originalAIQuestionImage);
+    if (!original) return;
+    images[imageIndex] = typeof original === 'string' ? { url: original } : original;
+    setAcceptedQuestions(rows => rows.map((item, i) => i === index
+      ? { ...item, questionImage: images[0], questionImages: images,
+          ...(imageIndex === 0 && { imageCropSource: 'ai', originalAIQuestionImage: null, adminImageCrop: undefined }) }
+      : item));
+    setImportMessage('Original image restored.');
+    setImportMessageType('success');
   };
 
   const resetSavedQuestionImage = async (
@@ -5221,6 +5237,11 @@ export default function AdminNavtaTest() {
           <nav aria-label="Question Studio tools" className="admin-studio-navigation">
             {studioViews.map(view => {const Icon=view.icon;return <button key={view.id} type="button" aria-pressed={studioView===view.id} onClick={() => studioNavigate({pathname:'/admin/navta-test',hash:view.hash})}><Icon size={16} aria-hidden="true" />{view.label}</button>;})}
           </nav>
+        {studioView !== 'import' && waitingReview && (
+          <button type="button" className="admin-navta-secondary-button my-3" onClick={() => studioNavigate({ ...studioLocation, hash: '#ai-import' })}>
+            Continue scanned questions · {waitingReview.importFile?.name || 'Unsaved review'}
+          </button>
+        )}
 
           {/* =================================================
               AI IMPORT
@@ -5241,8 +5262,13 @@ export default function AdminNavtaTest() {
             </h2>
 
             <div className="admin-navta-info">
-              NAVTA AI will detect questions, assign Subject → Preparation → Class → Chapter → Difficulty, detect MCQ / Short / Long type, add answers and explanations, and drop questions that do not belong to an approved NAVTA chapter.
+              Scan MCQs, Match the Following, short and long answers. Check each question, image and mark before you save. Exact copies are skipped.
             </div>
+            <ReviewDraftBar draft={reviewDraft} disabled={importBusy}
+              subtitle={waitingReview && [(waitingReview.importFile?.name || 'Question review'),
+                waitingReview.acceptedQuestions.length + (waitingReview.acceptedQuestions.length === 1 ? ' question' : ' questions'),
+                waitingReview.importJobId && 'Scan in progress'].filter(Boolean).join(' · ')} />
+            <fieldset disabled={Boolean(waitingReview) || !reviewDraft.ready} className="m-0 min-w-0 border-0 p-0">
 
             <div className="admin-navta-file-box">
 
@@ -5544,9 +5570,12 @@ export default function AdminNavtaTest() {
               </div>
             )}
 
-            {/* =============================================
-                IMPORT SUMMARY
-            ============================================= */}
+            <div className="my-4 flex flex-wrap gap-2">
+              <button type="button" className="admin-navta-secondary-button" disabled={importBusy || Boolean(importJobId)}
+                onClick={() => addReviewQuestion('mcq')}>+ Add question</button>
+              <button type="button" className="admin-navta-secondary-button" disabled={importBusy || Boolean(importJobId)}
+                onClick={() => addReviewQuestion('matching')}>+ Match the Following</button>
+            </div>
 
             {hasImportResults && (
               <fieldset disabled={importBusy} aria-label="Questions awaiting review" style={{ border: 0, margin: 0, padding: 0, minWidth: 0 }}>
@@ -5668,14 +5697,17 @@ export default function AdminNavtaTest() {
                                   ] || []
                                 : [];
 
-                            const type =
-                              question.questionType ||
-                              "mcq";
+                      const type = question.questionType || "mcq";
+                      const reviewImages = getQuestionAttachments(question);
+                      const legacyImage = !reviewImages.length && getEditableQuestionImage(question);
+                      if (legacyImage?.url) reviewImages.push(legacyImage);
 
                             return (
                               <div
-                                key={question._importReviewId}
-                                className="admin-navta-review-question"
+                          key={question._importReviewId}
+                          id={'scan-review-' + question._importReviewId}
+                          onFocusCapture={() => setReviewCursor(question._importReviewId)}
+                          className="admin-navta-review-question scroll-mt-24"
                               >
 
                                 <div className="admin-navta-review-header">
@@ -5703,7 +5735,7 @@ export default function AdminNavtaTest() {
                                       )
                                     }
                                   >
-                                    Drop
+                              Remove
                                   </button>
 
                                 </div>
@@ -5714,37 +5746,14 @@ export default function AdminNavtaTest() {
                                   </p>
                                 )}
 
-                                {getEditableQuestionImage(question)?.url && (
-                                  <div className="admin-navta-image-actions">
-                                    <button
-                                      type="button"
-                                      className="admin-navta-image-edit-button"
-                                      onClick={() =>
-                                        openReviewImageCropEditor(
-                                          question,
-                                          index
-                                        )
-                                      }
-                                    >
-                                      ✂ Edit / Crop Image
-                                    </button>
-
-                                    {question.originalAIQuestionImage?.url && (
-                                      <button
-                                        type="button"
-                                        className="admin-navta-image-reset-button"
-                                        onClick={() =>
-                                          resetReviewQuestionImage(
-                                            question,
-                                            index
-                                          )
-                                        }
-                                      >
-                                        ↺ Reset to AI Crop
-                                      </button>
-                                    )}
-                                  </div>
-                                )}
+                          <QuestionAttachments images={reviewImages}
+                            disabled={importBusy}
+                            onChange={images => changeReviewImages(question, images)}
+                            onCrop={(image, imageIndex) => openReviewImageCropEditor(question, index, image, imageIndex)} />
+                          {question.attachmentError && <p role="alert" className="my-2 text-rose-600 dark:text-rose-300">{question.attachmentError}</p>}
+                          {reviewImages.map((image, i) => (image.originalCrop || (i === 0 && question.originalAIQuestionImage)) &&
+                            <button type="button" key={image.url} className="admin-navta-image-reset-button"
+                              onClick={() => resetReviewQuestionImage(question, index, i)}>Restore original image {i + 1}</button>)}
 
                                 <div className="admin-navta-grid three">
 
@@ -5982,35 +5991,16 @@ export default function AdminNavtaTest() {
                                       Question Type
                                     </label>
 
-                                    <select
-                                      className="admin-navta-select"
-                                      value={
-                                        type
-                                      }
-                                      onChange={(event) =>
-                                        updateAcceptedQuestion(
-                                          index,
-                                          "questionType",
-                                          event.target.value
-                                        )
-                                      }
-                                      disabled={
-                                        question.exam !==
-                                        "Boards"
-                                      }
-                                    >
-                                      <option value="mcq">
-                                        MCQ
-                                      </option>
-
-                                      <option value="short">
-                                        Short Answer
-                                      </option>
-
-                                      <option value="long">
-                                        Long Answer
-                                      </option>
-                                    </select>
+                              <select className="admin-navta-select" aria-label={'Question ' + (index + 1) + ' type'}
+                                value={question.responseFormat === 'matching' ? 'matching' : type}
+                                onChange={event => updateAcceptedQuestion(index, 'format', event.target.value)}>
+                                <option value="mcq">MCQ</option>
+                                <option value="matching">Match the Following</option>
+                                {question.exam === 'Boards' && <>
+                                  <option value="short">Short Answer</option>
+                                  <option value="long">Long Answer</option>
+                                </>}
+                              </select>
                                   </div>
 
                                 </div>
@@ -6042,7 +6032,10 @@ export default function AdminNavtaTest() {
                                   />
                                 </div>
 
-                                {/* MCQ */}
+                          {question.responseFormat === 'matching' &&
+                            <MatchColumnsEditor value={question.matchColumns}
+                              onChange={columns => updateAcceptedQuestion(index, 'matchColumns', columns)}/>}
+                          {/* MCQ */}
 
                                 {type ===
                                   "mcq" && (
@@ -6105,26 +6098,9 @@ export default function AdminNavtaTest() {
 
                                       <select
                                         className="admin-navta-select"
-                                        value={
-                                          Number.isInteger(
-                                            Number(
-                                              question.correctAnswer
-                                            )
-                                          )
-                                            ? String(
-                                                question.correctAnswer
-                                              )
-                                            : ""
-                                        }
-                                        onChange={(event) =>
-                                          updateAcceptedQuestion(
-                                            index,
-                                            "correctAnswer",
-                                            Number(
-                                              event.target.value
-                                            )
-                                          )
-                                        }
+                                value={Number.isInteger(question.correctAnswer) ? String(question.correctAnswer) : ''}
+                                onChange={event => updateAcceptedQuestion(index, 'correctAnswer',
+                                  event.target.value === '' ? null : Number(event.target.value))}
                                       >
                                         <option value="">
                                           Select Correct Answer
@@ -6218,7 +6194,10 @@ export default function AdminNavtaTest() {
 
                                 <label className="admin-navta-field mt-3.5">
                                   <span className="admin-navta-label">Maximum marks</span>
-                                  <input className="admin-navta-input" type="number" min="1" step="any" value={question.maxMarks ?? (type === "mcq" ? 1 : "")} onChange={event => updateAcceptedQuestion(index, "maxMarks", event.target.value)} />
+                            <input className="admin-navta-input" type="number" min="1" step="any"
+                              placeholder={type === 'mcq' ? 'Use exam marking rules' : 'Maximum marks'}
+                              value={question.maxMarks ?? ''} onChange={event => updateAcceptedQuestion(index, "maxMarks", event.target.value)} />
+                            {type === 'mcq' && <span className="text-sm">Edit marks to override the exam rule. Clear the field to use the default.</span>}
                                   {question.marksEstimated && typeof question.maxMarks === "number" && (
                                     <span className="text-sm">Suggested marks. Review against the original paper.</span>
                                   )}
@@ -6415,6 +6394,8 @@ export default function AdminNavtaTest() {
                                   question.reason ||
                                   "Question failed NAVTA validation."}
                               </p>
+                          <button type="button" className="admin-navta-secondary-button mt-2"
+                            onClick={() => addReviewQuestion(question.responseFormat || question.questionType || 'mcq', index)}>Restore for editing</button>
                             </div>
                           )
                         )}
@@ -6426,6 +6407,7 @@ export default function AdminNavtaTest() {
 
               </fieldset>
             )}
+            </fieldset>
 
           </div>
 
@@ -6443,6 +6425,9 @@ export default function AdminNavtaTest() {
               <p className="admin-navta-help">
                 Showing {savedQuestions.length} of {bankPagination.total} matching questions.
               </p>
+            <a className="my-3 inline-flex font-semibold text-blue-700 underline dark:text-sky-300" href="/admin/question-duplicates">
+              Check and remove older duplicates
+            </a>
 
               <div className="admin-navta-bank-toolbar">
                 <input
@@ -7177,9 +7162,14 @@ export default function AdminNavtaTest() {
                       id="manual-question-format"
                       className="admin-navta-select"
                       value={form.questionFormat}
-                      onChange={(event) => updateField("questionFormat", event.target.value)}
+                      onChange={event => {
+                        const questionFormat = event.target.value;
+                        setForm(previous => ({ ...previous, questionFormat,
+                          ...(questionFormat === 'matching' && { matchColumns: previous.matchColumns || emptyMatchColumns() }) }));
+                      }}
                     >
                       <option value="standard">Standard</option>
+                      <option value="matching" disabled={isWrittenQuestion}>Match the Following (MCQ)</option>
                       <option value="assertion-reason" disabled={isWrittenQuestion}>
                         Assertion and Reason (MCQ)
                       </option>
@@ -7233,6 +7223,9 @@ export default function AdminNavtaTest() {
                     </>
                   )}
 
+                  {form.questionFormat === 'matching' && <div className="admin-navta-field full">
+                    <MatchColumnsEditor value={form.matchColumns} onChange={value => updateField('matchColumns', value)} />
+                  </div>}
                   <div className="admin-navta-field full">
                     <QuestionAttachments images={manualAttachments} onChange={setManualAttachments} disabled={loading} />
                   </div>
@@ -7319,9 +7312,16 @@ export default function AdminNavtaTest() {
                           <option value="3">
                             Option D
                           </option>
-                        </select>
-                      </div>
-                    </>
+                      </select>
+                    </div>
+                    <label className="admin-navta-field">
+                      <span className="admin-navta-label">Marks for this question</span>
+                      <input className="admin-navta-input" type="number" min="1" step="any"
+                        placeholder="Use exam marking rules" value={form.maxMarks}
+                        onChange={e => updateField('maxMarks', e.target.value)}/>
+                      <span className="text-xs">Leave blank to use the exam’s marking rules.</span>
+                    </label>
+                  </>
                   )}
 
                   {isWrittenQuestion && (
@@ -7380,7 +7380,7 @@ export default function AdminNavtaTest() {
                           <input
                             id="manual-question-maximum-marks"
                             type="number"
-                            min="1"
+                            min="1" step="any"
                             className="admin-navta-input"
                             placeholder="Total available marks, e.g. 5"
                             value={

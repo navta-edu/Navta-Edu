@@ -58,6 +58,7 @@ const PYQSchema = new mongoose.Schema({
       keyPoints: { type: [String], default: [] },
       evaluationInstructions: { type: String, default: '' },
       maxMarks: { type: Number, min: 0.01, required: true },
+      customMarks: { type: Boolean, default: false },
       sourcePage: Number,
       questionImages: { type: [{
         url: String, altText: String, width: Number, height: Number

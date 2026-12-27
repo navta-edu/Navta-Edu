@@ -1,7 +1,8 @@
 import { useEffect, useState } from "react";
-
-const maxImages = 4;
-const allowedTypes = ["image/png", "image/jpeg", "image/webp"];
+import QuestionImageCrop from "./QuestionImageCrop";
+import {
+  maxQuestionImages as maxImages, questionImageTypes as allowedTypes, replaceImage, validateImages,
+} from "../utils/questionImageEdits";
 
 export function getQuestionAttachments(question) {
   const seen = new Set();
@@ -39,17 +40,18 @@ function AttachmentPreview({ file, url, altText }) {
   return src && <img src={src} alt={altText || "Question image"} className="h-24 w-full object-contain" />;
 }
 
-export default function QuestionAttachments({ images, onChange, disabled }) {
+export default function QuestionAttachments({ images, onChange, disabled, onCrop }) {
   const [error, setError] = useState("");
+  const [cropIndex, setCropIndex] = useState(null);
 
-  function addImages(event) {
+  function selectFiles(event, replaceIndex = null) {
     const files = Array.from(event.target.files);
     event.target.value = "";
     if (!files.length) return;
-    if (images.length + files.length > maxImages) return setError(`Add up to ${maxImages} images.`);
-    if (files.some(file => !allowedTypes.includes(file.type))) return setError("Use PNG, JPG or WebP images.");
-    if (files.some(file => !file.size || file.size > 5 * 1024 * 1024)) return setError("Each image must be 5 MB or smaller.");
+    const failure = validateImages(files, replaceIndex === null ? images.length + files.length : images.length);
+    if (failure) return setError(failure);
     setError("");
+    if (replaceIndex !== null) return onChange(replaceImage(images, replaceIndex, files[0]));
     onChange([...images, ...files.map(file => ({ file, id: crypto.randomUUID(), altText: "" }))]);
   }
 
@@ -58,7 +60,7 @@ export default function QuestionAttachments({ images, onChange, disabled }) {
       <legend className="px-1 text-sm font-semibold">Diagrams and pictures</legend>
       <label className="block space-y-1 text-sm">
         <span>Add images</span>
-        <input type="file" multiple accept={allowedTypes.join(",")} disabled={images.length >= maxImages} onChange={addImages} className="block w-full text-sm" />
+        <input type="file" multiple accept={allowedTypes.join(",")} disabled={images.length >= maxImages} onChange={selectFiles} className="block w-full text-sm" />
       </label>
       <p className="text-xs opacity-80">Up to 4 PNG, JPG or WebP images, 5 MB each.</p>
       {error && <p role="alert" className="text-sm text-rose-700 dark:text-rose-300">{error}</p>}
@@ -71,13 +73,33 @@ export default function QuestionAttachments({ images, onChange, disabled }) {
                 <span>Image {index + 1} description</span>
                 <input className="admin-navta-input" maxLength={200} value={image.altText || ""} onChange={event => onChange(images.map((item, i) => i === index ? { ...item, altText: event.target.value } : item))} />
               </label>
-              <button type="button" className="admin-navta-secondary-button" onClick={() => {
-                setError("");
-                onChange(images.filter((_, i) => i !== index));
-              }}>Remove image {index + 1}</button>
+              <div className="flex flex-wrap gap-2">
+                <button type="button" className="admin-navta-secondary-button" aria-label={`Crop image ${index + 1}`}
+                  onClick={() => {
+                    setError("");
+                    if (onCrop && image.url && !image.file) onCrop(image, index);
+                    else setCropIndex(index);
+                  }}>Crop</button>
+                <label className="admin-navta-secondary-button cursor-pointer focus-within:ring-2">
+                  Replace
+                  <input type="file" className="sr-only" aria-label={`Replace image ${index + 1}`}
+                    accept={allowedTypes.join(",")} onChange={event => selectFiles(event, index)} />
+                </label>
+                <button type="button" className="admin-navta-secondary-button" onClick={() => {
+                  setError("");
+                  onChange(images.filter((_, i) => i !== index));
+                }}>Remove image {index + 1}</button>
+              </div>
             </li>
           ))}
         </ul>
+      )}
+      {cropIndex !== null && images[cropIndex] && (
+        <QuestionImageCrop image={images[cropIndex]} onCancel={() => setCropIndex(null)}
+          onApply={file => {
+            onChange(replaceImage(images, cropIndex, file));
+            setCropIndex(null);
+          }} />
       )}
     </fieldset>
   );

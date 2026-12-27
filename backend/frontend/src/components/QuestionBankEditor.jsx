@@ -3,7 +3,10 @@ import { useEffect, useRef, useState } from "react";
 import MathTextField from "./MathTextField";
 import QuestionAttachments, { getQuestionAttachments } from "./QuestionAttachments";
 
-import { questionFormat, compatibleFormats } from '../utils/questionFormats';
+import MatchColumnsEditor, { emptyMatchColumns, validMatchColumns } from "./MatchColumnsEditor";
+import {
+  bankMarks, changeBankFormat, editableBankFormat, editableBankFormats, editableBankText, visualMarker,
+} from "../utils/bankQuestionEdits";
 
 const choices = ["A", "B", "C", "D"];
 const fieldClass = "w-full rounded-lg border border-slate-300 bg-white px-3 py-2 dark:border-slate-700 dark:bg-slate-900";
@@ -15,8 +18,9 @@ function EditField({ label, children }) {
 function makeDraft(question) {
   return {
     caseParts:question.caseParts||[],
-    responseFormat: questionFormat(question),
-    question: question.question || "",
+    responseFormat: editableBankFormat(question),
+    matchColumns: question.matchColumns?.left?.length ? question.matchColumns : emptyMatchColumns(),
+    question: editableBankText(question),
     explanation: question.explanation || "",
     difficulty: question.difficulty || "Medium",
     options: choices.map((_, index) => question.options?.[index] || ""),
@@ -27,6 +31,7 @@ function makeDraft(question) {
     modelAnswer: question.modelAnswer || "",
     keyPoints: (question.keyPoints || []).join("\n"),
     maxMarks: question.maxMarks ?? 1,
+    customMarks: Boolean(question.customMarks),
     evaluationInstructions: question.evaluationInstructions || "",
   };
 }
@@ -42,6 +47,8 @@ export default function QuestionBankEditor({ question, mode, onClose, onSave, re
   const answerMode = question.answerMode || "single";
   const choices=draft.responseFormat==='true-false-objective'?['A','B']:['A','B','C','D'];
   const preview = mode === "preview";
+  const images = attachments ?? getQuestionAttachments(question);
+  const imageOnly = !written && question.question?.trim() === visualMarker;
 
   useEffect(() => {
     dialog.current?.showModal();
@@ -53,14 +60,24 @@ export default function QuestionBankEditor({ question, mode, onClose, onSave, re
 
   async function save(event) {
     event.preventDefault();
+    if (saving) return;
     setError("");
+    if (draft.responseFormat === "matching" && !validMatchColumns(draft.matchColumns)) {
+      setError("Complete both columns with 2 to 10 labelled entries each.");
+      return;
+    }
+    if (imageOnly && !images.length && draft.options.slice(0, choices.length).every((option, index) => option.trim() === choices[index])) {
+      setError("Enter the printed answer choices before removing the last image.");
+      return;
+    }
     setSaving(true);
     const changes = {
       responseFormat: draft.responseFormat,
-      question: draft.question,
+      question: imageOnly && !draft.question.trim() && images.length ? visualMarker : draft.question,
       explanation: draft.explanation,
       difficulty: draft.difficulty,
-      maxMarks: draft.caseParts.length?draft.caseParts.reduce((n,p)=>n+Number(p.marks),0):Number(draft.maxMarks),
+      ...bankMarks(draft, written),
+      ...(draft.responseFormat === "matching" ? { matchColumns: draft.matchColumns } : {}),
       ...(draft.caseParts.length?{caseParts:draft.caseParts}:{}),
     };
     if (written) {
@@ -114,6 +131,9 @@ export default function QuestionBankEditor({ question, mode, onClose, onSave, re
 
       {preview ? (
         <div className="space-y-4">
+          <p className="text-sm font-semibold">
+            {written || question.customMarks ? `Maximum marks · ${question.maxMarks ?? 1}` : "Marks follow the test rules"}
+          </p>
           <div className="whitespace-pre-wrap">{renderQuestion(question)}</div><CasePartsView parts={question.caseParts}/>
           {written || answerMode === "numeric" ? (
             <EditField label={written ? "Your answer" : "Numerical answer"}>
@@ -144,14 +164,19 @@ export default function QuestionBankEditor({ question, mode, onClose, onSave, re
       ) : (
         <form className="space-y-4" onSubmit={save}>
           <EditField label="Response format">
-            <select className={fieldClass} value={draft.responseFormat} onChange={event => setDraft(current=>({...current,responseFormat:event.target.value,...(event.target.value==='true-false-objective'?{options:['True','False'],correctAnswer:0}:{})}))}>
-              {compatibleFormats(question).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
+            <select className={fieldClass} value={draft.responseFormat} onChange={event => setDraft(changeBankFormat(draft, event.target.value))}>
+              {editableBankFormats(question).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
             </select>
           </EditField>
           <EditField label="Question text">
-            <MathTextField renderText={renderText} rows={4} className={fieldClass} value={draft.question} onChange={event => update("question", event.target.value)} required />
+            <MathTextField renderText={renderText} rows={4} className={fieldClass} value={draft.question}
+              placeholder={imageOnly ? "Enter the question here if removing the printed image." : ""}
+              onChange={event => update("question", event.target.value)} required={!imageOnly || !images.length} />
           </EditField>
-          <QuestionAttachments images={attachments ?? getQuestionAttachments(question)} onChange={setAttachments} disabled={saving} />
+          {draft.responseFormat === "matching" && (
+            <MatchColumnsEditor value={draft.matchColumns} onChange={columns => update("matchColumns", columns)} />
+          )}
+          <QuestionAttachments images={images} onChange={setAttachments} disabled={saving} />
           <EditField label="Explanation shown to students">
             <MathTextField renderText={renderText} rows={3} className={fieldClass} value={draft.explanation} onChange={event => update("explanation", event.target.value)} />
           </EditField>
@@ -162,9 +187,16 @@ export default function QuestionBankEditor({ question, mode, onClose, onSave, re
               </select>
             </EditField>
             <EditField label="Maximum marks">
-              <input type="number" min="1" step="any" className={fieldClass} disabled={!!draft.caseParts.length} value={draft.caseParts.length?draft.caseParts.reduce((n,p)=>n+Number(p.marks||0),0):draft.maxMarks} onChange={event => update("maxMarks", event.target.value)} required />
+              <input type="number" min="1" step="any" className={fieldClass} disabled={!!draft.caseParts.length}
+                value={draft.caseParts.length ? draft.caseParts.reduce((n,p)=>n+Number(p.marks||0),0) : draft.maxMarks}
+                onChange={event => setDraft({ ...draft, maxMarks: event.target.value, customMarks: !written })} required />
             </EditField>
           </div>
+          {!written && <label className="flex items-start gap-2 text-sm">
+            <input type="checkbox" className="mt-1" checked={draft.customMarks} onChange={event =>
+              setDraft({ ...draft, customMarks: event.target.checked, maxMarks: event.target.checked ? draft.maxMarks : 1 })} />
+            <span>Use these marks for this question. Leave unchecked to follow the test marking rules.</span>
+          </label>}
           {written&&draft.responseFormat==='case-study'&&!question.caseStudy?.id&&!draft.caseParts.length&&<button type="button" onClick={()=>update('caseParts',defaultCaseParts())}>Use three-part subjective case template</button>}
           {!!draft.caseParts.length&&<CasePartsEditor parts={draft.caseParts} onChange={parts=>update('caseParts',parts)} draft={question.workflowStatus==='draft'}/>}
           {written && !draft.caseParts.length && (

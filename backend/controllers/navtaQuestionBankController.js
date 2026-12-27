@@ -1,5 +1,6 @@
 const { isObjectIdOrHexString } = require("mongoose");
 const NavtaQuestion = require("../models/NavtaQuestion");
+const { matchingFields } = require('../services/navtaMatching');
 const { findExact, validatedUpdate } = require('../services/questionDeduplication');
 const { recordAdminActivity } = require("../services/adminActivity");
 const {
@@ -11,6 +12,7 @@ const {
   findQuestionDuplicates,
   getWorkflowStatus,
   workflowFields,
+  hashQuestionImage,
 } = require("../services/navtaQuestionBankService");
 
 const workflowTransitions = {
@@ -67,6 +69,13 @@ function applyEditableFields(question, updates) {
   if (Object.hasOwn(updates, "responseFormat")) {
     try { question.responseFormat = require('../services/navtaResponseFormats').validateResponseFormat(updates.responseFormat, question.questionType); }
     catch (error) { throw requestError(400, error.message); }
+    if (question.responseFormat !== "matching") question.matchColumns = undefined;
+  }
+  if (question.responseFormat === 'matching' || (!updates.responseFormat && updates.matchColumns)) {
+    const columns = Object.hasOwn(updates, 'matchColumns') ? updates.matchColumns : question.matchColumns;
+    const fields = matchingFields({ responseFormat: 'matching', matchColumns: columns, answerMode }, question.questionType);
+    question.responseFormat = fields.responseFormat;
+    if (Object.hasOwn(updates, 'matchColumns')) question.matchColumns = fields.matchColumns;
   }
 
   const textFields = ["question", "explanation"];
@@ -80,7 +89,12 @@ function applyEditableFields(question, updates) {
 
   if (Object.hasOwn(updates, "maxMarks")) {
     if (!validMarks(updates.maxMarks)) throw requestError(400, "Maximum marks must be at least 1.");
+    if (!written && updates.maxMarks !== question.maxMarks) question.customMarks = true;
     question.maxMarks = updates.maxMarks;
+  }
+  if (!written && Object.hasOwn(updates, 'customMarks')) {
+    if (typeof updates.customMarks !== 'boolean') throw requestError(400, 'Choose a valid marking mode.');
+    question.customMarks = updates.customMarks;
   }
 
   if (written) {
@@ -154,6 +168,9 @@ async function updateQuestion(req, res) {
     if (imagePlan && !imagePlan.length && !question.question.replace(/\[\[NAVTA_VISUAL\]\]/gi, "").trim()) {
       throw requestError(400, "Keep an image or enter the question text.");
     }
+    if (imagePlan?.length === 0) {
+      question.question = question.question.replace(/\[\[NAVTA_VISUAL\]\]/gi, '').trim();
+    }
     await validateQuestion(question);
     if (imagePlan) {
       const images = await uploadQuestionAttachments(imagePlan, uploadedIds);
@@ -165,6 +182,9 @@ async function updateQuestion(req, res) {
         question.adminImageCrop = null;
         question.imageContentHash = undefined;
         question.imageCropSource = "ai";
+      }
+      if (imagePlan.length === 1 && imagePlan[0].file) {
+        question.imageContentHash = hashQuestionImage(imagePlan[0].file.buffer);
       }
     }
     await validateQuestion(question);

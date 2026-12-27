@@ -38,6 +38,7 @@ function snapshotQuestion(question) {
     numericAnswer: question.numericAnswer,
     question:question.question,options:question.options,responseFormat:question.responseFormat,explanation:question.explanation,questionImage:question.questionImage,questionImages:question.questionImages,caseStudy:question.caseStudy,matchColumns:question.matchColumns,
     maxMarks: question.maxMarks,
+    customMarks: question.customMarks === true,
     caseParts:question.caseParts,
     ...(question.questionType !== "mcq" && {
       question: question.question,
@@ -62,8 +63,16 @@ function roundMarks(marks) {
   return Math.round(marks * 100) / 100;
 }
 
+// Explicit overrides also permit 1 mark under a 4-mark exam policy.
+// Older forms stored 1 on every question without intending an override.
+function customObjectiveMarks(input) {
+  if (input.customMarks !== undefined) return input.customMarks === true || input.customMarks === 'true';
+  return Number(input.maxMarks) > 1;
+}
+
 function gradeObjective(question, response, policy) {
-  const maximumMarks = policy.correctMarks;
+  const maximumMarks = question.customMarks === true && Number.isFinite(question.maxMarks) && question.maxMarks >= 1
+    ? question.maxMarks : policy.correctMarks;
   const blank = response == null || (typeof response === "string" && !response.trim()) ||
     (Array.isArray(response) && response.length === 0);
   if (blank) return { awardedMarks: 0, maximumMarks, isCorrect: false };
@@ -131,6 +140,7 @@ function selectQuestionUnits(groups, singles, count) {
 }
 
 module.exports = {
+  customObjectiveMarks,
   DEFAULT_SCORING_POLICY,
   SCORING_EXAMS,
   gradeQuestion,

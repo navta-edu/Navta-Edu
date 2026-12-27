@@ -500,6 +500,8 @@ const navtaQuestionSchema = new mongoose.Schema(
       },
     },
 
+    // Existing MCQs use the exam policy, even where older imports stored 1.
+    customMarks: { type: Boolean, default: false },
     maxMarks: {
       type: Number,
 
@@ -573,6 +575,13 @@ navtaQuestionSchema.pre(
     this.subject = school.normalizeSubject(this.subject) || this.subject;
     this.classLevel = school.normalizeClass(this.classLevel) || this.classLevel;
     if (!school.isPreparationSubject(this.subject, this.classLevel, this.exam)) return next(new Error('This subject and preparation are unavailable for the selected class.'));
+      if (this.responseFormat === 'matching') {
+        try { require('../services/navtaMatching').matchingFields(this, this.questionType); }
+        catch (error) { return next(error); }
+      }
+      if (this.customMarks && (!Number.isFinite(this.maxMarks) || this.maxMarks < 1)) {
+        return next(new Error('Enter maximum marks of at least 1.'));
+      }
     try{if(this.responseFormat==='true-false-objective'&&this.answerMode!=='single')throw Error('True / False objective questions use one correct choice.');if(this.caseParts?.length)Object.assign(this,require('../services/questionStructure').caseFields(this));if(this.responseFormat==='true-false-objective'&&this.questionType==='mcq'&&this.answerMode==='single'&&(!Number.isInteger(this.correctAnswer)||this.correctAnswer<0||this.correctAnswer>1))throw Error('True / False answer must be True or False.');}catch(e){return next(e);}
     // ---------------------------------------------
     // NEET AND JEE
@@ -814,7 +823,7 @@ navtaQuestionSchema.pre('validate', function () {
 navtaQuestionSchema.pre(['findOneAndUpdate', 'updateOne', 'updateMany'], function () {
   const update = this.getUpdate();
   if (!update || Array.isArray(update)) return;
-  const contentFields = ['subject', 'exam', 'classLevel', 'chapter', 'questionType', 'responseFormat', 'answerMode', 'question',
+  const contentFields = ['subject', 'exam', 'classLevel', 'chapter', 'questionType', 'responseFormat', 'answerMode', 'question', 'customMarks',
     'options', 'correctAnswer', 'correctAnswers', 'numericAnswer', 'maxMarks', 'modelAnswer', 'keyPoints', 'evaluationInstructions',
     'explanation', 'matchColumns', 'questionImage', 'questionImages', 'imageContentHash', 'hasVisual', 'visualType', 'caseParts', 'caseStudy'];
   const paths = [...Object.keys(update.$set || {}), ...Object.keys(update.$unset || {})];

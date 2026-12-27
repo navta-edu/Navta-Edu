@@ -4,6 +4,7 @@ import "katex/dist/katex.min.css";
 import "katex/contrib/mhchem";
 import { getAuthenticatedHeaders } from "../utils/portalTest";
 import { normaliseMathDisplay, readableMathFallback } from '../utils/mathDisplay';
+import { matchingStem } from '../utils/matchingColumns';
 
 export function PYQText({ text = "" }) {
   const segments = /(\$\$[\s\S]+?\$\$|(?<!\\)\$(?!\$)(?:\\[\s\S]|[^$\\])+\$|\\\([\s\S]+?\\\)|\\\[[\s\S]+?\\\])/g;
@@ -21,17 +22,28 @@ export function PYQText({ text = "" }) {
 }
 
 export function PYQQuestionBody({ question, number }) {
+  const columns = question.matchColumns;
   return <div className="space-y-3">
     <div className="flex items-start justify-between gap-4">
-      <p className="min-w-0 font-semibold">{number}. <PYQText text={question.question} /></p>
+      <p className="min-w-0 font-semibold">{number}. <PYQText text={matchingStem(question.question, columns)} /></p>
       <span className="shrink-0 text-sm">{question.maxMarks} {Number(question.maxMarks) === 1 ? "mark" : "marks"}</span>
     </div>
-    {(question.questionImages || []).map(image => (
+    {columns?.left?.length > 0 && columns?.right?.length > 0 && <div className="grid grid-cols-2 divide-x divide-slate-300 rounded-lg border border-slate-300 dark:divide-slate-600 dark:border-slate-600">
+      {['left', 'right'].map(side => <div key={side} className="min-w-0 space-y-2 p-2">
+        <p className="font-bold"><PYQText text={columns[side + 'Title'] || (side === 'left' ? 'Column A' : 'Column B')} /></p>
+        {columns[side].map((row, i) => <p key={i}><strong>{row.label}. </strong><PYQText text={row.text} /></p>)}
+      </div>)}
+    </div>}
+    {(question.questionImages || []).filter(image => image.url).map(image => (
       <a key={image.url} href={image.url} target="_blank" rel="noreferrer" className="block" aria-label="Open question diagram">
         <img src={image.url} alt={image.altText || "Question diagram"} className="max-h-96 max-w-full rounded-lg bg-white object-contain" />
       </a>
     ))}
-    {question.questionType === "mcq" && <ol className="grid gap-2 sm:grid-cols-2">{question.options.map((option, index) => (
+    {question.caseParts?.map((part, i) => <div key={i} className="space-y-1">
+      <p>({String.fromCharCode(97 + i)}) <PYQText text={part.question} /> [{part.marks}]</p>
+      {part.alternative && <p>OR <PYQText text={part.alternative.question} /></p>}
+    </div>)}
+    {question.questionType === "mcq" && <ol className="grid gap-2 sm:grid-cols-2">{question.options?.map((option, index) => (
       <li className="rounded-lg border border-slate-200 p-2 dark:border-slate-700" key={index}><strong>{"ABCD"[index]}.</strong> <PYQText text={option} /></li>
     ))}</ol>}
   </div>;

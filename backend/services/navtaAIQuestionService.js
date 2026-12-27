@@ -940,8 +940,10 @@ CORRECT examples:
 "options": ["12", "10", "6", "15"]
 "options": ["A-R, B-P, C-Q", "A-Q, B-R, C-P", "A-P, B-Q, C-R", "A-Q, B-P, C-R"]
 
-For match-the-columns / matrix-match questions:
-- The question MUST remain questionType = "mcq".
+For every MCQ, copy the marks printed for that question into maxMarks. Leave unknown marks null.
+For Match the Following / match-the-columns / List I and II / matrix-match questions:
+- Set questionType = "mcq" and responseFormat = "matching".
+- If a complete matching table has no printed mapping choices, keep the table for correction with options=[], correctAnswer=null and needsReview=true. Do not invent options.
 - DO NOT convert a readable text/LaTeX matching table into a screenshot.
 - Put only the instruction/stem in question, for example:
   "Match Column I with Column II."
@@ -1470,6 +1472,7 @@ Return exactly:
       "chapter": "",
       "difficulty": "",
       "questionType": "",
+      "responseFormat": "",
       "matchColumns": {
         "leftTitle": "",
         "rightTitle": "",
@@ -1851,12 +1854,10 @@ const normalizeDetectedQuestion = ({
       item.matchColumns
     );
 
-  const isMatchColumnQuestion =
-    hasMatchColumnData(
-      matchColumns
-    );
+  const isMatchColumnQuestion = item.responseFormat === 'matching' ||
+    hasMatchColumnData(matchColumns) || Boolean(matchColumns.left.length || matchColumns.right.length);
 
-  const questionType =
+  const questionType = isMatchColumnQuestion ? 'mcq' :
     normalizeQuestionType(
       item.questionType
     ) ||
@@ -1966,7 +1967,7 @@ const normalizeDetectedQuestion = ({
     );
 
   if (
-    placeholderOnlyMcqOptions
+    placeholderOnlyMcqOptions && !isMatchColumnQuestion
   ) {
     drop = true;
 
@@ -2140,6 +2141,7 @@ const normalizeDetectedQuestion = ({
 
     questionType,
 
+    ...(isMatchColumnQuestion && { responseFormat: 'matching' }),
     matchColumns,
     isMatchColumnQuestion,
 
@@ -2167,16 +2169,8 @@ const normalizeDetectedQuestion = ({
         )
         .filter(Boolean),
 
-    maxMarks:
-      Number.isFinite(
-        Number(
-          item.maxMarks
-        )
-      )
-        ? Number(
-            item.maxMarks
-          )
-        : null,
+    maxMarks: Number.isFinite(Number(item.maxMarks)) && Number(item.maxMarks) >= 1
+      ? Number(item.maxMarks) : null,
 
     explanation: "",
 
@@ -2338,6 +2332,12 @@ const mergeVerifiedQuestion = (
 
   return {
     ...original,
+
+    ...(verified.isMatchColumnQuestion && hasMatchColumnData(verified.matchColumns) &&
+      !hasMatchColumnData(original.matchColumns) && {
+        matchColumns: verified.matchColumns, responseFormat: 'matching', isMatchColumnQuestion: true,
+      }),
+    maxMarks: original.maxMarks ?? verified.maxMarks,
 
     subject:
       verified.subject ||
@@ -2708,6 +2708,8 @@ ${JSON.stringify(
       modelAnswer: question.modelAnswer,
       keyPoints: question.keyPoints,
       maxMarks: question.maxMarks,
+      responseFormat: question.responseFormat,
+      matchColumns: question.matchColumns,
 
       chapterConfidence:
         question.chapterConfidence,
@@ -3041,383 +3043,8 @@ const analyseNavtaPage =
   };
 
 // =====================================================
-// STRONG QUESTION DEDUPLICATION
-// =====================================================
-//
-// Gemini can occasionally return the same question twice
-// with tiny formatting differences.
-//
-// NAVTA creates a canonical fingerprint and performs a
-// conservative near-duplicate comparison.
-// =====================================================
-
-const normalizeQuestionForFingerprint = (
-  value = ""
-) => {
-  return cleanString(
-    value
-  )
-    .toLowerCase()
-
-    .replace(
-      /^\s*(?:q(?:uestion)?\.?\s*)?\d+[a-z]?\s*[\).:\-]\s*/i,
-      ""
-    )
-
-    .replace(
-      /\$\$?/g,
-      " "
-    )
-
-    .replace(
-      /\\(?:left|right|mathrm|mathbf|mathit|text)\b/g,
-      ""
-    )
-
-    .replace(
-      /\\begin\{[^}]+\}|\\end\{[^}]+\}/g,
-      " "
-    )
-
-    .replace(
-      /\\[,;:! ]/g,
-      " "
-    )
-
-    .replace(
-      /[^a-z0-9]+/g,
-      " "
-    )
-
-    .replace(
-      /\s+/g,
-      " "
-    )
-
-    .trim();
-};
-
-const getQuestionFingerprint = (
-  question = {}
-) => {
-  const stem =
-    normalizeQuestionForFingerprint(
-      question?.question
-    );
-
-  const options =
-    safeArray(
-      question?.options
-    )
-      .map(
-        normalizeQuestionForFingerprint
-      )
-      .filter(Boolean)
-      .join("|");
-
-  if (
-    !stem
-  ) {
-    return "";
-  }
-
-  return [
-    stem,
-    options,
-  ].join("||");
-};
-
-const tokenSet = (
-  value = ""
-) => {
-  return new Set(
-    normalizeQuestionForFingerprint(
-      value
-    )
-      .split(" ")
-      .filter(
-        (token) =>
-          token.length > 1
-      )
-  );
-};
-
-const jaccardSimilarity = (
-  left = "",
-  right = ""
-) => {
-  const a =
-    tokenSet(
-      left
-    );
-
-  const b =
-    tokenSet(
-      right
-    );
-
-  if (
-    a.size === 0 ||
-    b.size === 0
-  ) {
-    return 0;
-  }
-
-  let intersection =
-    0;
-
-  for (
-    const token of
-    a
-  ) {
-    if (
-      b.has(
-        token
-      )
-    ) {
-      intersection += 1;
-    }
-  }
-
-  const union =
-    a.size +
-    b.size -
-    intersection;
-
-  return union > 0
-    ? intersection / union
-    : 0;
-};
-
-const sameOptions = (
-  a = {},
-  b = {}
-) => {
-  const left =
-    safeArray(
-      a?.options
-    )
-      .map(
-        normalizeQuestionForFingerprint
-      );
-
-  const right =
-    safeArray(
-      b?.options
-    )
-      .map(
-        normalizeQuestionForFingerprint
-      );
-
-  if (
-    left.length !==
-    right.length
-  ) {
-    return false;
-  }
-
-  if (
-    left.length === 0
-  ) {
-    return true;
-  }
-
-  return left.every(
-    (value, index) =>
-      value ===
-      right[index]
-  );
-};
-
-const areLikelyDuplicateQuestions = (
-  a = {},
-  b = {}
-) => {
-  const aFingerprint =
-    getQuestionFingerprint(
-      a
-    );
-
-  const bFingerprint =
-    getQuestionFingerprint(
-      b
-    );
-
-  if (
-    !aFingerprint ||
-    !bFingerprint
-  ) {
-    return false;
-  }
-
-  if (
-    aFingerprint ===
-    bFingerprint
-  ) {
-    return true;
-  }
-
-  const aNumber =
-    cleanString(
-      a?.questionNumber
-    ).toLowerCase();
-
-  const bNumber =
-    cleanString(
-      b?.questionNumber
-    ).toLowerCase();
-
-  const sameNumber =
-    aNumber &&
-    bNumber &&
-    aNumber ===
-      bNumber;
-
-  const similarity =
-    jaccardSimilarity(
-      a?.question,
-      b?.question
-    );
-
-  if (
-    sameNumber &&
-    similarity >=
-      0.88
-  ) {
-    return true;
-  }
-
-  if (
-    similarity >= 0.96 &&
-    sameOptions(
-      a,
-      b
-    )
-  ) {
-    return true;
-  }
-
-  return false;
-};
-
-const questionCompletenessScore = (
-  question = {}
-) => {
-  let score =
-    normalizeQuestionForFingerprint(
-      question?.question
-    ).length;
-
-  score +=
-    safeArray(
-      question?.options
-    )
-      .filter(Boolean)
-      .length *
-    80;
-
-  if (
-    Number.isInteger(
-      question?.correctAnswer
-    )
-  ) {
-    score +=
-      40;
-  }
-
-  if (
-    question?.questionBoundingBox
-  ) {
-    score +=
-      30;
-  }
-
-  if (
-    question?.hasVisual &&
-    question?.visualBoundingBox
-  ) {
-    score +=
-      30;
-  }
-
-  if (
-    cleanString(
-      question?.chapter
-    )
-  ) {
-    score +=
-      10;
-  }
-
-  return score;
-};
-
-const removeQuestionDuplicates = (
-  questions = []
-) => {
-  const result =
-    [];
-
-  let removed =
-    0;
-
-  for (
-    const candidate of
-    safeArray(
-      questions
-    )
-  ) {
-    const duplicateIndex =
-      result.findIndex(
-        (existing) =>
-          areLikelyDuplicateQuestions(
-            existing,
-            candidate
-          )
-      );
-
-    if (
-      duplicateIndex === -1
-    ) {
-      result.push(
-        candidate
-      );
-
-      continue;
-    }
-
-    removed +=
-      1;
-
-    if (
-      questionCompletenessScore(
-        candidate
-      ) >
-      questionCompletenessScore(
-        result[
-          duplicateIndex
-        ]
-      )
-    ) {
-      result[
-        duplicateIndex
-      ] =
-        candidate;
-    }
-  }
-
-  if (
-    removed > 0
-  ) {
-    console.log(
-      `NAVTA AI removed ${removed} duplicate question(s) before admin review.`
-    );
-  }
-
-  return result;
-};
-
-// =====================================================
+// Only exact content matches may be combined before review.
+const { removeScanDuplicates: removeQuestionDuplicates } = require('./questionDuplicateKey');
 // ANALYSE ALL PDF PAGES
 // =====================================================
 
@@ -3795,6 +3422,8 @@ RULES:
 - If the question clearly does not belong to the selected chapter, set drop=true.
 - Return chapterConfidence, answerConfidence, classificationConfidence and difficultyConfidence from 0 to 1.
 - If unsure of the MCQ answer, use correctAnswer=null and set needsReview=true.
+- Include maxMarks for every question when printed. Leave unknown marks null.
+- For Match the Following, List I/II or matrix matching, use questionType="mcq" and responseFormat="matching". Keep the instruction in question. Put both headings and each labelled row in matchColumns. Put the four mapping choices in options. If missing, leave options empty for manual review and never invent answers.
 - Do not guess missing options or missing text.
 - Do not generate MCQ explanations or reasoning. Written answers belong in modelAnswer and keyPoints.
 - explanation must always be an empty string.
@@ -3812,6 +3441,8 @@ RETURN:
       "chapter": "",
       "difficulty": "",
       "questionType": "",
+      "responseFormat": "",
+      "matchColumns": { "leftTitle": "", "rightTitle": "", "left": [{"label":"","text":""}], "right": [{"label":"","text":""}] },
       "options": [],
       "correctAnswer": null,
       "modelAnswer": "",

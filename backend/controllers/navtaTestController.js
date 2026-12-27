@@ -1,6 +1,8 @@
 const NavtaQuestion = require("../models/NavtaQuestion");
 const NavtaAIImportJob = require("../models/NavtaAIImportJob");
-const { saveUniqueQuestion, saveUniqueQuestions, duplicateFingerprint, findExact } = require('../services/questionDeduplication');
+const { saveUniqueQuestion, saveUniqueQuestions } = require('../services/questionDeduplication');
+const { matchingFields } = require('../services/navtaMatching');
+const { customObjectiveMarks } = require('../services/navtaScoring');
 const { normalizeSubject: canonicalSubject, normalizeClass: canonicalClass, isPreparationSubject } = require('../services/schoolSubjects');
 const { publicQuotaMetadata } = require("../services/navtaAITransport");
 const Result = require("../models/Result");
@@ -13,6 +15,7 @@ const { COMBINED_SENIOR_CLASS, isEntrancePreparation, preparationClassFilter, va
 const {
   getSavedAttachments,
   planQuestionAttachments,
+  reviewImageMap,
   uploadQuestionAttachments,
   discardUploadedAttachments,
 } = require("../services/navtaQuestionAttachments");
@@ -746,183 +749,7 @@ function shuffleArray(items) {
 }
 
 // ============================================
-// QUESTION DUPLICATE PROTECTION
-// ============================================
-//
-// Three layers protect NAVTA from duplicate AI questions:
-// 1. AI service dedupe during extraction.
-// 2. Import-service dedupe before review.
-// 3. This controller checks both the incoming approval list
-//    and the existing MongoDB question bank before saving.
-//
-// No schema change is required.
-// ============================================
-
-function normalizeQuestionFingerprintText(
-  value = ""
-) {
-  return String(
-    value ?? ""
-  )
-    .trim()
-    .toLowerCase()
-    .replace(
-      /^\s*(?:q(?:uestion)?\.?\s*)?\d+[a-z]?\s*[\).:\-]\s*/i,
-      ""
-    )
-    .replace(
-      /\$\$?/g,
-      " "
-    )
-    .replace(
-      /\\(?:left|right|mathrm|mathbf|mathit|text)\b/g,
-      ""
-    )
-    .replace(
-      /\\begin\{[^}]+\}|\\end\{[^}]+\}/g,
-      " "
-    )
-    .replace(
-      /[^a-z0-9]+/g,
-      " "
-    )
-    .replace(
-      /\s+/g,
-      " "
-    )
-    .trim();
-}
-
-function buildQuestionFingerprint(
-  question = {}
-) {
-  const stem =
-    normalizeQuestionFingerprintText(
-      question?.question
-    );
-
-  const options =
-    Array.isArray(
-      question?.options
-    )
-      ? question.options
-          .map(
-            normalizeQuestionFingerprintText
-          )
-          .filter(Boolean)
-          .join("|")
-      : "";
-
-  if (
-    !stem
-  ) {
-    return "";
-  }
-
-  return `${stem}||${options}`;
-}
-
-function getQuestionTokenSet(
-  value = ""
-) {
-  return new Set(
-    normalizeQuestionFingerprintText(
-      value
-    )
-      .split(" ")
-      .filter(
-        (token) =>
-          token.length > 1
-      )
-  );
-}
-
-function questionTextSimilarity(
-  a = "",
-  b = ""
-) {
-  const left =
-    getQuestionTokenSet(
-      a
-    );
-
-  const right =
-    getQuestionTokenSet(
-      b
-    );
-
-  if (
-    left.size === 0 ||
-    right.size === 0
-  ) {
-    return 0;
-  }
-
-  let intersection =
-    0;
-
-  for (
-    const token of left
-  ) {
-    if (
-      right.has(token)
-    ) {
-      intersection +=
-        1;
-    }
-  }
-
-  const union =
-    left.size +
-    right.size -
-    intersection;
-
-  return union > 0
-    ? intersection / union
-    : 0;
-}
-
-function sameNormalizedOptions(
-  a = {},
-  b = {}
-) {
-  const left =
-    Array.isArray(
-      a?.options
-    )
-      ? a.options.map(
-          normalizeQuestionFingerprintText
-        )
-      : [];
-
-  const right =
-    Array.isArray(
-      b?.options
-    )
-      ? b.options.map(
-          normalizeQuestionFingerprintText
-        )
-      : [];
-
-  if (
-    left.length !==
-      right.length
-  ) {
-    return false;
-  }
-
-  return left.every(
-    (value, index) =>
-      value ===
-      right[index]
-  );
-}
-
-function areLikelySameQuestion(a = {}, b = {}) {
-  const left = duplicateFingerprint(a);
-  return Boolean(left) && left === duplicateFingerprint(b);
-}
-
+// Imports rely on the shared exact-match guard in questionDeduplication.
 // ============================================
 // ADMIN MANUAL IMAGE CROP
 // ============================================
@@ -1568,11 +1395,23 @@ exports.createPDFCropQuestion = async (
         });
       }
 
+      const maxMarks = Number(submittedMaxMarks ?? 1);
+      if (!Number.isFinite(maxMarks) || maxMarks < 1) {
+        return res.status(400).json({ success: false, message: "Maximum marks must be at least 1." });
+      }
+      const matching = matchingFields(req.body, questionType);
+      const labels = ['A', 'B', 'C', 'D'];
+      const entered = labels.map(label => String(req.body['option' + label] || '').trim());
+      if (entered.some(Boolean) && (!entered.every(Boolean) || new Set(entered).size !== 4)) {
+        return res.status(400).json({ success: false, message: 'Enter four different choices or leave all four blank.' });
+      }
       answerFields = {
-        question: NAVTA_VISUAL_MARKER,
-        options: ["A", "B", "C", "D"],
+        question: String(questionText || '').trim() || (matching.matchColumns ? 'Match the following.' : NAVTA_VISUAL_MARKER),
+        options: entered.some(Boolean) ? entered : labels,
         correctAnswer: answerIndex,
-        maxMarks: 1,
+        maxMarks,
+        customMarks: customObjectiveMarks(req.body),
+        ...matching,
       };
     } else {
       if (exam !== "Boards") {
@@ -1970,7 +1809,7 @@ exports.createQuestion = async (req, res) => {
       ...(req.body.responseFormat ? { responseFormat: req.body.responseFormat } : {}),
       question: question.trim(),
       ...(req.body.caseParts?.length?{caseParts:req.body.caseParts}:{}),
-      ...(req.body.matchColumns?{matchColumns:req.body.matchColumns}:{}),
+      ...matchingFields(req.body, resolvedQuestionType),
 
       explanation: String(
         explanation || ""
@@ -2011,8 +1850,7 @@ exports.createQuestion = async (req, res) => {
         });
       }
 
-      const answerIndex =
-        Number(correctAnswer);
+      const answerIndex = normaliseSubmittedAnswer(correctAnswer);
 
       if (
         !Number.isInteger(answerIndex) ||
@@ -2052,10 +1890,11 @@ exports.createQuestion = async (req, res) => {
 
       payload.evaluationInstructions = "";
 
-      payload.maxMarks =
-        Number(maxMarks) > 0
-          ? Number(maxMarks)
-          : 1;
+      payload.maxMarks = Number(maxMarks ?? 1);
+      if (!Number.isFinite(payload.maxMarks) || payload.maxMarks < 1) {
+        return res.status(400).json({ success: false, message: 'Maximum marks must be at least 1.' });
+      }
+      payload.customMarks = customObjectiveMarks(req.body);
     }
 
     // ========================================
@@ -2143,6 +1982,7 @@ exports.createQuestion = async (req, res) => {
       await new NavtaQuestion(payload).validate();
       payload.questionImages = await uploadQuestionAttachments(imagePlan, uploadedIds);
       payload.questionImage = payload.questionImages[0];
+      if (imagePlan.length === 1) payload.imageContentHash = hashQuestionImage(imagePlan[0].file.buffer);
     }
     const duplicates = await findQuestionDuplicates(payload);
     const unique = await saveUniqueQuestion(payload);
@@ -2898,6 +2738,7 @@ exports.confirmAIImport = async (req, res) => {
 
     const workflow = initialWorkflowFields(workflowStatus);
     const questionsToSave = [];
+    const uploadedImages = await reviewImageMap(req.user, questions);
 
     const rejectedQuestions = [];
 
@@ -3119,6 +2960,8 @@ exports.confirmAIImport = async (req, res) => {
         ...workflow,
       };
 
+      try { Object.assign(payload, matchingFields(rawQuestion, questionType)); }
+      catch (error) { reasons.push(error.message); }
       const normalizeConfidence = (value) => {
         const numeric = Number(value);
 
@@ -3223,10 +3066,7 @@ exports.confirmAIImport = async (req, res) => {
           );
         }
 
-        const answerIndex =
-          Number(
-            rawQuestion.correctAnswer
-          );
+        const answerIndex = normaliseSubmittedAnswer(rawQuestion.correctAnswer);
 
         if (
           !Number.isInteger(
@@ -3272,6 +3112,7 @@ exports.confirmAIImport = async (req, res) => {
         const maxMarks = Number(rawQuestion.maxMarks ?? 1);
         if (!Number.isFinite(maxMarks) || maxMarks < 1) reasons.push("Maximum marks must be at least 1.");
         payload.maxMarks = maxMarks;
+        payload.customMarks = customObjectiveMarks(rawQuestion);
       }
 
       // ======================================
@@ -3379,6 +3220,10 @@ exports.confirmAIImport = async (req, res) => {
 
         payload.questionImages =
           normalizedImportImages;
+        const attached = uploadedImages.get(payload.questionImage.url);
+        if (normalizedImportImages.length === 1 && attached) {
+          payload.imageContentHash = attached.imageContentHash;
+        }
       } else {
         payload.questionImage =
           null;
@@ -3398,7 +3243,7 @@ exports.confirmAIImport = async (req, res) => {
         );
 
       if (
-        originalAIQuestionImage?.url
+        payload.questionImage?.url && originalAIQuestionImage?.url
       ) {
         payload.originalAIQuestionImage =
           originalAIQuestionImage;
@@ -3433,7 +3278,7 @@ exports.confirmAIImport = async (req, res) => {
           rawQuestion.adminImageCrop
         );
 
-      if (adminImageCrop) {
+      if (payload.questionImage?.url && adminImageCrop) {
         payload.adminImageCrop =
           adminImageCrop;
       }
@@ -3670,104 +3515,34 @@ exports.confirmAIImport = async (req, res) => {
       }
 
       // ======================================
-      // DUPLICATE CHECK
+      // SAVE EACH VALID ITEM THROUGH THE SHARED EXACT-MATCH GUARD
       // ======================================
-
-      const duplicateInThisImport =
-        questionsToSave.find(
-          (existing) =>
-            areLikelySameQuestion(
-              existing,
-              payload
-            )
-        );
-
-      const duplicateAlreadySaved = await findExact(payload);
-
-      if (
-        duplicateInThisImport ||
-        duplicateAlreadySaved
-      ) {
-        duplicateQuestions.push({
-          index,
-
-          questionNumber:
-            questionNumber ||
-            String(
-              index + 1
-            ),
-
-          question:
-            questionText,
-
-          reason:
-            duplicateAlreadySaved
-              ? "Duplicate already exists in NAVTA TEST question bank."
-              : "Duplicate appears more than once in this import.",
-        });
-
-        continue;
-      }
-
-      // ======================================
-      // READY FOR MONGODB
-      // ======================================
-
-      questionsToSave.push(
-        payload
-      );
-    }
-
-    // ========================================
-    // NOTHING VALID TO SAVE
-    // ========================================
-
-    if (
-      questionsToSave.length === 0
-    ) {
-      const onlyDuplicates =
-        duplicateQuestions.length >
-          0 &&
-        rejectedQuestions.length ===
-          0;
-
-      return res
-        .status(
-          onlyDuplicates
-            ? 200
-            : 400
-        )
-        .json({
-          success:
-            onlyDuplicates,
-
-          message:
-            onlyDuplicates
-              ? "No new questions were saved because all approved questions already exist."
-              : "None of the approved questions passed the final database validation.",
-
-          imported:
-            0,
-
-          duplicates:
-            duplicateQuestions.length,
-
-          rejected:
-            rejectedQuestions.length,
-
-          duplicateQuestions,
-
-          rejectedQuestions,
-        });
+      questionsToSave.push({ payload, index, questionNumber: questionNumber || String(index + 1) });
     }
 
     // ========================================
     // SAVE APPROVED QUESTIONS
     // ========================================
 
-    const savedUnique = await saveUniqueQuestions(questionsToSave);
-    const savedQuestions = savedUnique.created;
-    for (const question of savedUnique.reused) duplicateQuestions.push({ question: question.question, reason: 'An exact copy was saved concurrently; existing question kept.' });
+    // saveUniqueQuestion rechecks scoped prior records and races with the
+    // unique index, and retains the source even when a copy is reused.
+    const savedQuestions = [];
+    for (const { payload, index, questionNumber } of questionsToSave) {
+      const saved = await saveUniqueQuestion(payload);
+      if (saved.created) savedQuestions.push(saved.question);
+      else duplicateQuestions.push({
+        index, questionNumber, question: payload.question,
+        reason: 'The question already exists. Its existing copy was kept.',
+      });
+    }
+    if (!savedQuestions.length) {
+      return res.status(rejectedQuestions.length ? 400 : 200).json({
+        success: !rejectedQuestions.length, imported: 0, duplicates: duplicateQuestions.length,
+        rejected: rejectedQuestions.length, duplicateQuestions, rejectedQuestions,
+        message: rejectedQuestions.length ? 'Review the rejected questions. Existing copies were kept.' :
+          'No new questions were saved because all approved questions already exist.',
+      });
+    }
 
     await recordAdminActivity(req.user, "Imported", "NAVTA TEST questions");
 
@@ -4623,6 +4398,10 @@ exports.generateBossBattle = async (req, res) => {
 
           questionType:
             question.questionType,
+
+          responseFormat: question.responseFormat,
+          matchColumns: question.matchColumns,
+          customMarks: question.customMarks === true,
 
           options:
             question.options ||
@@ -5632,6 +5411,10 @@ exports.generateRevengeBattle = async (req, res) => {
 
           questionType:
             question.questionType,
+
+          responseFormat: question.responseFormat,
+          matchColumns: question.matchColumns,
+          customMarks: question.customMarks === true,
 
           options:
             question.options ||

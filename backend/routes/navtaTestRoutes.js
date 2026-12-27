@@ -316,6 +316,13 @@ router.get(
 );
 
 router.post(
+  "/import/image",
+  protect,
+  authorizeRoles("admin"),
+  require('../services/navtaQuestionAttachments').uploadReviewImage
+);
+
+router.post(
   "/import/crop-image",
   protect,
   authorizeRoles("admin"),

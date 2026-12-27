@@ -17,6 +17,13 @@ import { useNavigate } from "react-router-dom";
 import { getAuthenticatedHeaders } from '../utils/portalTest';
 import usePdfScanCheck from '../hooks/usePdfScanCheck';
 import usePreparedPdf from '../hooks/usePreparedPdf';
+import useReviewDraft, { ReviewDraftBar } from '../hooks/useReviewDraft';
+import { useAuth } from '../context/AuthContext';
+import { selectedInstitution } from '../utils/institutionAccess';
+import MatchColumnsEditor, { emptyMatchColumns } from '../components/MatchColumnsEditor';
+import QuestionImageCrop from '../components/QuestionImageCrop';
+import { appendCropAnswer, cropDefaultMarks } from '../utils/cropQuestionSubmission';
+import { questionImageTypes, validateImages } from '../utils/questionImageEdits';
 import PdfScanCheck from '../components/PdfScanCheck';
 import { PDF_DEVICE_LIMITS } from '../utils/pdfPreflight';
 import { classesForPreparation, examsForPreparation } from '../utils/schoolSyllabus';
@@ -47,9 +54,9 @@ const emptyAnswerDetails = {
   maxMarks: "",
   evaluationInstructions: "",
   explanation: "",
+  matchColumns: emptyMatchColumns(),
+  options: ["", "", "", ""],
 };
-
-const defaultWrittenMarks = { short: "3", long: "5" };
 
 function clamp(value, min, max) {
   return Math.max(min, Math.min(max, value));
@@ -72,6 +79,13 @@ function AnswerTextField({ id, label, value, onChange, placeholder }) {
 }
 
 export default function PDFQuestionCropper() {
+  const { user } = useAuth();
+  const ownerId = String(user?._id || user?.id || '');
+  const institutionId = user?.role === 'admin' ? selectedInstitution() : String(user?.institution?._id || user?.institution || '');
+  return <ScopedCropper key={JSON.stringify([ownerId, institutionId])} ownerId={ownerId} institutionId={institutionId} />;
+}
+
+function ScopedCropper({ ownerId, institutionId }) {
   const navigate = useNavigate();
 
   const canvasRef = useRef(null);
@@ -95,6 +109,8 @@ export default function PDFQuestionCropper() {
 
   const [selection, setSelection] = useState(null);
   const [cropPreview, setCropPreview] = useState("");
+  const [croppingImage, setCroppingImage] = useState(false);
+  const [readingImage, setReadingImage] = useState(false);
   const [removeFaintWatermark, setRemoveFaintWatermark] = useState(true);
   const [watermarkStrength, setWatermarkStrength] = useState(10);
 
@@ -112,8 +128,8 @@ export default function PDFQuestionCropper() {
   const [messageType, setMessageType] = useState("");
   const [savedCount, setSavedCount] = useState(0);
   const pdfCheck = usePdfScanCheck(pdfFile, { target: 'cropper', subject, startPage: pageNumber, endPage: pageNumber });
-  const isWritten = questionType !== "mcq";
-  const maxMarks = answerDetails.maxMarks || defaultWrittenMarks[questionType];
+  const isWritten = questionType === "short" || questionType === "long";
+  const hasDraft = Boolean(pdfFile && pageCount && (cropPreview || correctAnswer !== "" || answerDetails !== emptyAnswerDetails));
 
   const updateAnswerDetail = (name, value) => {
     setAnswerDetails((previous) => ({ ...previous, [name]: value }));
@@ -172,9 +188,8 @@ export default function PDFQuestionCropper() {
     let renderTask;
     pageRenderedRef.current = false;
     dragStartRef.current = null;
-    setSelection(null);
-    setCropPreview("");
-    setMessage("");
+    // Crop coordinates are stored with their display dimensions. Keep them
+    // through zoom, rotation and restoring an unfinished review.
 
     const renderPage = async () => {
       const page = await pdf.getPage(pageNumber);
@@ -214,6 +229,7 @@ export default function PDFQuestionCropper() {
     const file = event.target.files?.[0];
 
     if (!file) return;
+    event.target.value = "";
     if (file.size > PDF_DEVICE_LIMITS.maxBytes) {
       setPdfFile(file); setPdfName(file.name); setPageCount(0); setSelection(null); setCropPreview('');
       setPdfError('This PDF exceeds the local checker limit. Export a smaller page range before opening it.');
@@ -277,14 +293,76 @@ export default function PDFQuestionCropper() {
     }
   };
 
+  const draft = useReviewDraft({
+    ownerId, institutionId, scope: "cropper",
+    active: hasDraft && !saving && !pdfLoading && !readingImage,
+    value: { pdfFile, pageNumber, selection: cropPreview ? selection : null, cropPreview,
+      questionType, answerDetails, correctAnswer, subject, exam, classLevel, chapter,
+      difficulty, removeFaintWatermark, watermarkStrength },
+    onRestore: async saved => {
+      const opened = await handlePdfFile({ target: { files: [saved.pdfFile] } }, saved.pageNumber);
+      if (!opened) throw new Error("Could not reopen the draft PDF. Its saved copy is still available.");
+      setSubject(saved.subject);
+      setExam(saved.exam);
+      setClassLevel(saved.classLevel);
+      setChapter(saved.chapter);
+      setDifficulty(saved.difficulty);
+      setQuestionType(saved.questionType);
+      setAnswerDetails(saved.answerDetails);
+      setCorrectAnswer(saved.correctAnswer);
+      setRemoveFaintWatermark(saved.removeFaintWatermark);
+      setWatermarkStrength(saved.watermarkStrength);
+      setSelection(saved.selection);
+      setCropPreview(saved.cropPreview);
+    },
+  });
+
+  function clearQuestion() {
+    setSelection(null);
+    setCropPreview("");
+    resetAnswer();
+    draft.discard();
+  }
+
   const preparedMessage = usePreparedPdf('cropper', async (file, metadata) => {
-    if (saving || pdfLoading || cropPreview) throw new Error('Save or clear the current crop before loading another PDF.');
+    if (saving || readingImage || pdfLoading || hasDraft) throw new Error('Save or clear the current crop before loading another PDF.');
     for (const [key, setter] of Object.entries({ subject: setSubject, exam: setExam, classLevel: setClassLevel, chapter: setChapter })) {
       if (typeof metadata[key] === 'string') setter(metadata[key]);
     }
     const loaded = await handlePdfFile({ target: { files: [file], value: '' } }, metadata.range?.startPage);
     if (!loaded) throw new Error('The PDF could not open in the cropper. Its prepared copy is kept; retry loading it.');
-  });
+  }, { enabled: draft.ready && !draft.pending });
+
+  async function replacePreview(file) {
+    if (!file) return;
+    const failure = validateImages([file], 1);
+    if (failure) {
+      setMessageType("error");
+      setMessage(failure);
+      return;
+    }
+    setReadingImage(true);
+    try {
+      const src = await new Promise((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onload = () => resolve(reader.result);
+        reader.onerror = reject;
+        reader.readAsDataURL(file);
+      });
+      const img = new Image();
+      img.src = src;
+      await img.decode();
+      setSelection(null);
+      setCropPreview(src);
+      setMessage("");
+      setCroppingImage(false);
+    } catch {
+      setMessageType("error");
+      setMessage("The image could not be opened. Select a valid PNG, JPG or WebP file.");
+    } finally {
+      setReadingImage(false);
+    }
+  }
 
   const getPointerPosition = (event) => {
     const overlay = overlayRef.current;
@@ -302,7 +380,7 @@ export default function PDFQuestionCropper() {
   };
 
   const handlePointerDown = (event) => {
-    if (saving || !pageRenderedRef.current) return;
+    if (saving || readingImage || !pageRenderedRef.current) return;
 
     event.preventDefault();
     event.currentTarget.setPointerCapture?.(event.pointerId);
@@ -405,13 +483,15 @@ export default function PDFQuestionCropper() {
   const updateWatermarkCleanup = (enabled, strength) => {
     setRemoveFaintWatermark(enabled);
     setWatermarkStrength(strength);
-    setCropPreview(createCropPreview(selection, enabled, strength));
+    const updated = createCropPreview(selection, enabled, strength);
+    if (updated) setCropPreview(updated);
   };
 
   const resetCrop = () => {
     setSelection(null);
     setCropPreview("");
     setMessage("");
+    if (correctAnswer === "" && answerDetails === emptyAnswerDetails) draft.discard();
   };
 
   const changePage = (nextPage) => {
@@ -420,11 +500,11 @@ export default function PDFQuestionCropper() {
     const safePage = clamp(nextPage, 1, pageCount);
 
     if (safePage === pageNumber) return;
+    if (hasDraft && !window.confirm("Discard the unfinished question and change page?")) return;
 
     setPageNumber(safePage);
-    setSelection(null);
-    setCropPreview("");
-    resetAnswer();
+    clearQuestion();
+    setMessage("");
   };
 
   const changeScale = (nextScale) => {
@@ -446,56 +526,32 @@ export default function PDFQuestionCropper() {
     return response.blob();
   };
 
-  const validateQuestion = (keyPoints) => {
-    if (!pdfFile) return "Select a PDF first.";
-    if (!pdfCheck.approved) return pdfCheck.message || 'Complete the PDF check before saving a question.';
-    if (!cropPreview) return "Crop a question from the PDF first.";
-    if (!subject) return "Select a subject.";
-    if (!exam) return "Select a preparation mode.";
-    if (!classLevel) return "Select a class.";
-    if (!chapter) return "Select a chapter.";
-    if (!difficulty) return "Select a difficulty.";
-    if (!isWritten) {
-      return correctAnswer === "" ? "Select the correct answer A, B, C or D." : "";
-    }
-
-    if (exam !== "Boards") return "Written questions are available for Boards.";
-    if (!answerDetails.question.trim()) return "Enter the question text for written grading.";
-    if (!answerDetails.modelAnswer.trim()) return "Enter the model answer.";
-    if (!keyPoints.length) return "Enter at least one key point.";
-    if (!Number.isFinite(Number(maxMarks)) || Number(maxMarks) < 1) {
-      return "Maximum marks must be at least 1.";
-    }
-
-    return "";
-  };
-
   const saveQuestion = async ({ moveNext = false, workflowStatus = "published" } = {}) => {
-    if (saving) return;
-    const keyPoints = answerDetails.keyPoints
-      .split("\n")
-      .map((line) => line.trim())
-      .filter(Boolean);
-    const validationError = validateQuestion(keyPoints);
-
-    if (validationError) {
-      setMessageType("error");
-      setMessage(validationError);
-      return;
-    }
-
+    if (saving || readingImage || pdfLoading || draft.pending) return;
     setSaving(true);
     setMessage("");
     setMessageType("");
 
     try {
-      const blob = await dataUrlToBlob(cropPreview);
-      const formData = new FormData();
+      if (!pdfFile) throw new Error("Select a PDF first.");
+      if (!pdfCheck.approved) throw new Error(pdfCheck.message || "Complete the PDF check before saving a question.");
+      if (!cropPreview) throw new Error("Crop a question or attach an image first.");
+      if (!subject) throw new Error("Select a subject.");
+      if (!exam) throw new Error("Select a preparation mode.");
+      if (!classLevel) throw new Error("Select a class.");
+      if (!chapter) throw new Error("Select a chapter.");
+      if (!difficulty) throw new Error("Select a difficulty.");
+      if (isWritten && exam !== "Boards") throw new Error("Written questions are available for Boards.");
 
+      const formData = new FormData();
+      appendCropAnswer(formData, questionType, answerDetails, correctAnswer);
+      const blob = await dataUrlToBlob(cropPreview);
+      const error = validateImages([blob], 1);
+      if (error) throw new Error(error);
       formData.append(
         "questionImage",
         blob,
-        `navta-${subject}-${classLevel}-page-${pageNumber}-${Date.now()}.png`
+        `navta-${subject}-${classLevel}-page-${pageNumber}-${Date.now()}.${blob.type.split('/')[1]}`
       );
 
       formData.append("subject", subject);
@@ -503,23 +559,7 @@ export default function PDFQuestionCropper() {
       formData.append("classLevel", classLevel);
       formData.append("chapter", chapter);
       formData.append("difficulty", difficulty);
-      formData.append("questionType", questionType);
       formData.append("workflowStatus", workflowStatus);
-      formData.append("explanation", answerDetails.explanation.trim());
-
-      if (isWritten) {
-        formData.append("question", answerDetails.question.trim());
-        formData.append("modelAnswer", answerDetails.modelAnswer.trim());
-        formData.append("maxMarks", maxMarks);
-        formData.append("evaluationInstructions", answerDetails.evaluationInstructions.trim());
-        for (const point of keyPoints) formData.append("keyPoints", point);
-      } else {
-        formData.append("correctAnswer", correctAnswer);
-        formData.append("optionA", "A");
-        formData.append("optionB", "B");
-        formData.append("optionC", "C");
-        formData.append("optionD", "D");
-      }
 
       formData.append("sourceType", "pdf-crop");
       formData.append("sourcePdfName", pdfName);
@@ -561,16 +601,12 @@ export default function PDFQuestionCropper() {
       const duplicateWarning = data.duplicates?.length ? ` ${data.duplicates.length} possible duplicate(s) found in the bank.` : "";
       setMessage(data.duplicateSkipped ? 'An exact copy already exists. The existing question was kept.' : `${data.message || "Question saved."}${duplicateWarning}`);
 
-      setSelection(null);
-      setCropPreview("");
-      resetAnswer();
+      clearQuestion();
 
       if (moveNext && pageNumber < pageCount) {
-        changePage(pageNumber + 1);
+        setPageNumber(pageNumber + 1);
       }
     } catch (error) {
-      console.error("PDF crop question save error:", error);
-
       setMessageType("error");
       setMessage(
         error.message ||
@@ -633,6 +669,9 @@ export default function PDFQuestionCropper() {
         </div>
       </div>
 
+      <ReviewDraftBar draft={draft} disabled={saving || readingImage || pdfLoading}
+        subtitle={draft.pending && [draft.pending.value.pdfFile?.name, "Page " + draft.pending.value.pageNumber,
+          draft.pending.value.subject, draft.pending.value.chapter].filter(Boolean).join(" · ")} />
       <div className="grid xl:grid-cols-[minmax(0,1.65fr)_minmax(340px,0.75fr)] gap-6">
         <div className="space-y-6">
           <div className="rounded-3xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-950/70 p-5 shadow-sm">
@@ -642,7 +681,7 @@ export default function PDFQuestionCropper() {
                   1. Select PDF
                 </h2>
                 <p className="text-xs text-slate-500 mt-1">
-                  The PDF stays in your browser while you crop questions.
+                  Unfinished crops and their PDF are saved on this browser until you save or clear the question.
                 </p>
               </div>
 
@@ -652,8 +691,16 @@ export default function PDFQuestionCropper() {
                 <input
                   type="file"
                   accept="application/pdf,.pdf"
-                  onChange={handlePdfFile}
-                  disabled={pdfLoading || saving}
+                  onChange={event => {
+                    if (!event.target.files?.length) return;
+                    if (hasDraft && !window.confirm("Discard this unfinished question and open another PDF?")) {
+                      event.target.value = "";
+                      return;
+                    }
+                    if (hasDraft) clearQuestion();
+                    handlePdfFile(event);
+                  }}
+                  disabled={pdfLoading || readingImage || saving || !draft.ready || Boolean(draft.pending)}
                   className="hidden"
                 />
               </label>
@@ -696,7 +743,7 @@ export default function PDFQuestionCropper() {
                   <button
                     type="button"
                     onClick={() => changePage(pageNumber - 1)}
-                    disabled={saving || pageNumber <= 1}
+                    disabled={saving || readingImage || pageNumber <= 1}
                     className="w-10 h-10 rounded-xl border border-slate-200 dark:border-slate-800 flex items-center justify-center disabled:opacity-40"
                   >
                     <ChevronLeft className="w-4 h-4" />
@@ -709,7 +756,7 @@ export default function PDFQuestionCropper() {
                   <button
                     type="button"
                     onClick={() => changePage(pageNumber + 1)}
-                    disabled={saving || pageNumber >= pageCount}
+                    disabled={saving || readingImage || pageNumber >= pageCount}
                     className="w-10 h-10 rounded-xl border border-slate-200 dark:border-slate-800 flex items-center justify-center disabled:opacity-40"
                   >
                     <ChevronRight className="w-4 h-4" />
@@ -742,7 +789,7 @@ export default function PDFQuestionCropper() {
                   <button
                     type="button"
                     onClick={resetCrop}
-                    disabled={saving}
+                    disabled={saving || readingImage}
                     className="h-10 rounded-xl border border-slate-200 dark:border-slate-800 px-3 flex items-center gap-2 text-xs font-bold text-slate-600 dark:text-slate-300"
                   >
                     <RotateCcw className="w-4 h-4" />
@@ -827,7 +874,7 @@ export default function PDFQuestionCropper() {
           </div>
         </div>
 
-        <fieldset disabled={saving} className="min-w-0 space-y-6">
+        <fieldset disabled={saving || readingImage || !!draft.pending || pdfLoading} className="min-w-0 space-y-6">
           <div className="rounded-3xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-950/70 p-5 shadow-sm">
             <div className="flex items-center gap-2">
               <ImageIcon className="w-5 h-5 text-primary-500" />
@@ -836,7 +883,7 @@ export default function PDFQuestionCropper() {
               </h2>
             </div>
 
-            {cropPreview && (
+            {cropPreview && selection && (
               <div className="mt-4 space-y-3 text-sm text-slate-600 dark:text-slate-300">
                 <label className="flex items-center gap-2 font-semibold">
                   <input
@@ -878,10 +925,29 @@ export default function PDFQuestionCropper() {
                 />
               ) : (
                 <p className="px-6 text-center text-sm text-slate-400">
-                  Drag over a question on the PDF to create its preview.
+                  Drag over the PDF or choose an image for the current page.
                 </p>
               )}
             </div>
+            {pageCount > 0 && (
+              <div className="mt-3 flex flex-wrap gap-2 text-sm">
+                <label className="cursor-pointer rounded-lg border px-3 py-2 font-semibold focus-within:ring-2">
+                  {cropPreview ? "Replace image" : "Attach image"}
+                  <input type="file" accept={questionImageTypes.join(",")} className="sr-only"
+                    onChange={event => {
+                      const file = event.target.files?.[0];
+                      event.target.value = "";
+                      replacePreview(file);
+                    }} />
+                </label>
+                {cropPreview && <>
+                  <button type="button" className="rounded-lg border px-3 py-2 font-semibold" onClick={() => setCroppingImage(true)}>Crop image</button>
+                  <button type="button" className="rounded-lg border px-3 py-2 font-semibold text-rose-700 dark:text-rose-300" onClick={resetCrop}>Remove image</button>
+                </>}
+              </div>
+            )}
+            {croppingImage && cropPreview && <QuestionImageCrop image={{ url: cropPreview }}
+              onApply={replacePreview} onCancel={() => setCroppingImage(false)} />}
           </div>
 
           <div className="rounded-3xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-950/70 p-5 shadow-sm">
@@ -897,7 +963,7 @@ export default function PDFQuestionCropper() {
                   onChange={(event) => {
                     setSubject(event.target.value);
                     setExam("");
-                    setQuestionType("mcq");
+                    if (isWritten) setQuestionType("mcq");
                     setClassLevel("");
                     setChapter("");
                   }}
@@ -920,7 +986,7 @@ export default function PDFQuestionCropper() {
                   onChange={(event) => {
                     const nextExam = event.target.value;
                     setExam(nextExam);
-                    if (nextExam !== "Boards") setQuestionType("mcq");
+                    if (nextExam !== "Boards" && isWritten) setQuestionType("mcq");
                   }}
                   className={`${fieldClass} disabled:opacity-50`}
                 >
@@ -1006,10 +1072,11 @@ export default function PDFQuestionCropper() {
                   value={questionType}
                   onChange={(event) => {
                     setQuestionType(event.target.value);
-                    updateAnswerDetail("maxMarks", "");
+                    setCorrectAnswer("");
                   }}
                 >
                   <option value="mcq">Multiple choice (MCQ)</option>
+                  <option value="matching">Match the Following</option>
                   {exam === "Boards" && (
                     <>
                       <option value="short">Short theory answer</option>
@@ -1019,6 +1086,32 @@ export default function PDFQuestionCropper() {
                 </select>
               </div>
 
+              <div>
+                <label className={labelClass} htmlFor="crop-max-marks">Maximum marks</label>
+                <input id="crop-max-marks" className={fieldClass} type="number" min="1" step="any"
+                  value={answerDetails.maxMarks} onChange={event => updateAnswerDetail("maxMarks", event.target.value)}
+                  placeholder={isWritten ? cropDefaultMarks[questionType] : "Use test marking rules"} />
+                <p className="mt-1 text-xs text-slate-500">
+                  {isWritten ? `Defaults to ${cropDefaultMarks[questionType]} marks.` :
+                    "Enter a value to set marks for this question, or leave blank to follow the test rules."}
+                </p>
+              </div>
+              {questionType === "matching" && (
+                <>
+                  <AnswerTextField id="crop-match-question" label="Question text"
+                    value={answerDetails.question} onChange={value => updateAnswerDetail("question", value)}
+                    placeholder="Match the following." />
+                  <MatchColumnsEditor value={answerDetails.matchColumns} onChange={columns => updateAnswerDetail("matchColumns", columns)} />
+                  <p className="text-sm">Enter all four choices, or leave them blank if the image already shows the choices.</p>
+                  {answerDetails.options.map((option, index) => (
+                    <label key={index} className="block text-sm">
+                      Choice {"ABCD"[index]}
+                      <input className={fieldClass} value={option} placeholder="A–2, B–1, C–4, D–3"
+                        onChange={event => updateAnswerDetail("options", answerDetails.options.map((text, i) => i === index ? event.target.value : text))} />
+                    </label>
+                  ))}
+                </>
+              )}
               {isWritten ? (
                 <>
                   <AnswerTextField
@@ -1041,22 +1134,6 @@ export default function PDFQuestionCropper() {
                     onChange={(value) => updateAnswerDetail("keyPoints", value)}
                     placeholder="Enter one point per line."
                   />
-                  <div>
-                    <label className={labelClass} htmlFor="crop-max-marks">Maximum marks</label>
-                    <input
-                      id="crop-max-marks"
-                      className={fieldClass}
-                      type="number"
-                      min="1"
-                      step="any"
-                      value={answerDetails.maxMarks}
-                      onChange={(event) => updateAnswerDetail("maxMarks", event.target.value)}
-                      placeholder={defaultWrittenMarks[questionType]}
-                    />
-                    <p className="mt-1 text-xs text-slate-500">
-                      Defaults to {defaultWrittenMarks[questionType]} marks.
-                    </p>
-                  </div>
                   <AnswerTextField
                     id="crop-marking-scheme"
                     label="Marking scheme (optional)"
@@ -1068,9 +1145,9 @@ export default function PDFQuestionCropper() {
               ) : (
                 <div>
                   <p className={labelClass}>Correct answer</p>
-                  <p className="text-xs text-slate-500">
+                  {questionType === "mcq" && <p className="text-xs text-slate-500">
                     The printed options remain inside the cropped image.
-                  </p>
+                  </p>}
                   <div className="mt-3 grid grid-cols-4 gap-2" role="group" aria-label="Correct answer">
                     {["A", "B", "C", "D"].map((letter, index) => (
                       <button
@@ -1146,6 +1223,14 @@ export default function PDFQuestionCropper() {
               Publish & Next Page
               <ChevronRight className="w-4 h-4" />
             </button>
+            {hasDraft && <button type="button" className="min-h-[46px] rounded-xl border px-4 py-3 text-sm font-semibold text-rose-700 dark:text-rose-300"
+              onClick={() => {
+                if (!window.confirm("Discard this unfinished question and its local draft?")) return;
+                clearQuestion();
+                setMessage("");
+              }}>
+              Discard current question
+            </button>}
           </div>
 
           <div className="rounded-2xl border border-amber-200 dark:border-amber-900/50 bg-amber-50 dark:bg-amber-950/20 p-4">
