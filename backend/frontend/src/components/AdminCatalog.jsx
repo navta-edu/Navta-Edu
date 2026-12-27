@@ -1,5 +1,5 @@
 import PYQSourceFields from './PYQSourceFields';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { adminAPI } from '../utils/api';
 import AdminPagination from './AdminPagination';
 import Button from './Button';
@@ -40,6 +40,8 @@ export default function AdminCatalog({ kind, subjects = [] }) {
   const [message, setMessage] = useState('');
   const [busy, setBusy] = useState(false);
   const [scanMode, setScanMode] = useState(false);
+  const [questionMode, setQuestionMode] = useState(false);
+  const editorRef = useRef(null);
   const [fileMode, setFileMode] = useState(true);
   const [pdfFile, setPdfFile] = useState(null);
   const [savedFile, setSavedFile] = useState(null);
@@ -48,7 +50,7 @@ export default function AdminCatalog({ kind, subjects = [] }) {
   const [preparedSubject, setPreparedSubject] = useState('');
   const preparedMessage = usePreparedPdf('pyq', (file, metadata) => {
     if (busy) throw new Error('Finish the current paper operation before loading another PDF.');
-    setEditingId(''); setSavedFile(null); setPdfFile(null); setPreparedFile(file); setScanMode(true);
+    setEditingId(''); setSavedFile(null); setPdfFile(null); setPreparedFile(file); setScanMode(true); setQuestionMode(false);
     setPreparedRange(metadata.range || null);
     setPreparedSubject(typeof metadata.subject === 'string' ? normalizeSchoolSubject(metadata.subject) : '');
     setForm({ ...emptyPaper, ...Object.fromEntries(Object.keys(emptyPaper).filter(key => typeof metadata[key] === 'string').map(key => [key, metadata[key]])),
@@ -114,6 +116,7 @@ export default function AdminCatalog({ kind, subjects = [] }) {
   };
 
   const resetForm = () => {
+    setQuestionMode(false);
     setForm(emptyForm);
     setEditingId('');
     setError('');
@@ -124,15 +127,18 @@ export default function AdminCatalog({ kind, subjects = [] }) {
     setPreparedSubject('');
   };
 
-  const edit = (item) => {
+  const edit = (item, questions = false) => {
     setEditingId(item._id);
+    setPreparedFile(null); setPreparedRange(null); setPreparedSubject('');
+    setQuestionMode(questions);
+    requestAnimationFrame(() => editorRef.current?.scrollIntoView({ block: 'start' }));
     setMessage('');
     setError('');
     if (isPaper) {
       setSavedFile(item.privateFile || null);
       setPdfFile(null);
       setFileMode(Boolean(item.privateFile?.size));
-      setScanMode(false);
+      setScanMode(questions);
       setForm({
         subjectId: item.subject?._id || '',
         chapterId: item.chapter?._id || '',
@@ -215,7 +221,8 @@ export default function AdminCatalog({ kind, subjects = [] }) {
           <button type="button" disabled={busy} aria-pressed={!scanMode && !fileMode} className="rounded-lg border px-3 py-2 text-sm font-semibold disabled:opacity-50" onClick={() => { setScanMode(false); setFileMode(false); }}>PDF link</button>
           <button type="button" disabled={busy} aria-pressed={scanMode} className="rounded-lg border px-3 py-2 text-sm font-semibold disabled:opacity-50" onClick={() => { setScanMode(true); setFileMode(false); }}>Scan PDF questions</button>
         </div>}
-        <form onSubmit={save} className="grid gap-4" data-unsaved={!!form.title || !!pdfFile || busy}>
+        <form ref={editorRef} onSubmit={save} className="grid scroll-mt-24 gap-4" data-unsaved={!!form.title || !!pdfFile || busy}>
+          {isPaper && scanMode && editingId ? <p className="text-sm font-semibold">{form.title} · {form.year}</p> : <>
           <label className={labelClass}>
             Title
             <input required className={fieldClass} value={form.title} onChange={(event) => updateField('title', event.target.value)} />
@@ -294,17 +301,23 @@ export default function AdminCatalog({ kind, subjects = [] }) {
               </div>
             </>
           )}
+          </>}
           <div className="flex flex-wrap gap-2">
             {!scanMode && <Button type="submit" disabled={busy || (isPaper && !isFullPaper && (!subjectId || chaptersLoading))}>
               {editingId ? 'Save changes' : isPaper ? fileMode ? 'Upload paper' : 'Add paper' : 'Create reward'}
             </Button>}
-            {editingId && <Button variant="secondary" disabled={busy} onClick={resetForm}>Cancel edit</Button>}
+            {editingId && !busy && <Button variant="secondary" onClick={() => { resetForm(); setScanMode(false); }}>Cancel edit</Button>}
           </div>
-          {isPaper && scanMode && <PYQPdfImport key={editingId || 'new-paper'} metadata={form} subjectName={currentSubject?.name || ''}
+          {isPaper && scanMode && <PYQPdfImport key={(editingId || 'new-paper') + (questionMode ? '-questions' : '-scan')} metadata={form} subjectName={currentSubject?.name || ''}
             preparedFile={preparedFile} preparedRange={preparedRange}
+            startEditing={questionMode} onRetained={refresh} onClose={() => {
+              resetForm(); setScanMode(false); setMessage('Draft kept on this browser. Choose Edit or resume questions on the paper to continue.'); setStatus('all'); setPage(1); refresh();
+            }}
             chapterName={chapters.find(chapter => chapter._id === form.chapterId)?.title || ''} hasSavedFile={Boolean(savedFile?.size)}
-            paperId={editingId} onBusy={setBusy} onSaved={(count, bankCount = 0) => {
-              resetForm(); setScanMode(false); setMessage(`${count} questions saved to the paper.${bankCount ? ` ${bankCount} also added to Question Bank.` : ''}`); setStatus('all'); setPage(1); refresh();
+            paperId={editingId} onBusy={setBusy} onSaved={(count, bankCount = 0, result = {}) => {
+              resetForm(); setScanMode(false);
+              setMessage(`${count} questions saved to the paper.${bankCount ? ` ${bankCount} also added to Question Bank.` : ''}${result.duplicates ? ` ${result.duplicates} paper duplicates skipped.` : ''}${result.bankDuplicates ? ` ${result.bankDuplicates} existing bank questions reused.` : ''}`);
+              setStatus('all'); setPage(1); refresh();
             }} />}
         </form>
       </Card>
@@ -342,6 +355,7 @@ export default function AdminCatalog({ kind, subjects = [] }) {
                 </p>
                 <div className="mt-2 flex flex-wrap gap-2">
                   <Button variant="secondary" disabled={busy} onClick={() => edit(item)}>Edit {singular}</Button>
+                  {isPaper && !item.archivedAt && <Button variant="secondary" disabled={busy} onClick={() => edit(item, true)}>Edit or resume questions</Button>}
                   <Button variant="outline" disabled={busy} onClick={() => archive(item)}>
                     {item.archivedAt ? 'Restore' : 'Archive'}
                   </Button>
