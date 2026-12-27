@@ -1,4 +1,5 @@
-import {CasePartsView} from '../components/StructuredQuestions';
+import {CasePartsView, MatchColumnsView} from '../components/StructuredQuestions';
+import { matchingStem } from '../utils/matchingColumns';
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import { useStudyAuth as useAuth } from "../context/AuthContext";
@@ -1277,7 +1278,7 @@ function NavtaQuestionContent({
 }) {
   const images = getQuestionAttachments(question);
   const imageOnly = images.length > 0 && question.imageCropSource === "admin-pdf-crop";
-  const text = cleanNavtaVisualText(question?.question);
+  const text = cleanNavtaVisualText(matchingStem(question?.question, question.matchColumns));
   return (
     <>
       {!imageOnly && renderNavtaContent(text)}
@@ -1316,6 +1317,7 @@ function NavtaQuestionBody({ question }) {
           visualShellClassName="navta-question-image-shell"
         />
       </h2>
+      <MatchColumnsView columns={question.matchColumns}/>
       <CasePartsView parts={question.caseParts}/>
     </div>
   );
@@ -2370,8 +2372,12 @@ export default function NavtaTestPage() {
   }, [questions, writtenFeedback, resolvedQuestionType]);
 
   const objectiveMarks = useMemo(() => {
-    const { correctMarks, incorrectPenalty, partialCredit } = scoringPolicy;
+    const { incorrectPenalty, partialCredit } = scoringPolicy;
+    let maximum = 0;
     const total = questions.reduce((score, question, index) => {
+      const correctMarks = question.customMarks && Number(question.maxMarks) >= 1
+        ? Number(question.maxMarks) : Number(scoringPolicy.correctMarks);
+      maximum += correctMarks;
       const response = answers[index];
       if (response == null || response === "" || (Array.isArray(response) && response.length === 0)) {
         return score;
@@ -2383,7 +2389,7 @@ export default function NavtaTestPage() {
     }, 0);
     return {
       score: Math.round(total * 100) / 100,
-      maximumMarks: Math.round(questions.length * correctMarks * 100) / 100,
+      maximumMarks: Math.round(maximum * 100) / 100,
     };
   }, [answers, questions, scoringPolicy]);
 
@@ -5106,6 +5112,9 @@ export default function NavtaTestPage() {
               {objectiveAnswerMode === "numeric" ? "Numerical Answer" :
                 objectiveAnswerMode === "multiple" ? "Multiple Correct Choices" :
                   getQuestionTypeLabel(resolvedQuestionType)}
+              {currentTestQuestion.matchColumns?.left?.length > 0 && " · Match the Following"}
+              {currentTestQuestion.customMarks && currentTestQuestion.maxMarks >= 1 &&
+                ` · ${currentTestQuestion.maxMarks} ${Number(currentTestQuestion.maxMarks) === 1 ? 'mark' : 'marks'}`}
               {shouldUseNavtaQuestionScreenshot(
                 currentTestQuestion
               )
