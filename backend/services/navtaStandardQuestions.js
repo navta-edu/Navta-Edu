@@ -8,6 +8,7 @@ const questionProjection = {
   options: 1,
   difficulty: 1,
   maxMarks: 1,
+  customMarks: 1,
   correctAnswer: 1,
   correctAnswers: 1,
   numericAnswer: 1,

@@ -751,15 +751,6 @@ const normalizeMatchColumns = (value = null) => {
   };
 };
 
-const hasMatchColumnData = (value) =>
-  Boolean(
-    value &&
-      Array.isArray(value.left) &&
-      Array.isArray(value.right) &&
-      value.left.length > 0 &&
-      value.right.length > 0
-  );
-
 // =====================================================
 // VALIDATE QUESTION
 // =====================================================
@@ -962,10 +953,17 @@ const validateDetectedQuestion = (
       ),
   };
 
-  question.isMatchColumnQuestion =
-    hasMatchColumnData(
-      question.matchColumns
-    );
+  const { isMatching, validateMatchColumns } = require('./navtaMatching');
+  question.isMatchColumnQuestion = isMatching(rawQuestion) || question.questionType === 'matching';
+  if (question.isMatchColumnQuestion) {
+    question.questionType = 'mcq';
+    question.responseFormat = 'matching';
+    try { question.matchColumns = validateMatchColumns(question.matchColumns); }
+    catch (error) {
+      question.needsReview = true;
+      question.matchReviewReason = error.message;
+    }
+  }
 
   // Text/LaTeX match tables must stay structured instead of becoming
   // full-table screenshots. Genuine graph/circuit/geometry visuals
@@ -1127,10 +1125,16 @@ const validateDetectedQuestion = (
     question.questionType ===
     "mcq"
   ) {
-    if (
-      question.options.length !==
-      4
-    ) {
+    const matchingNeedsChoices = question.isMatchColumnQuestion &&
+      (question.options.length !== 4 || hasPlaceholderOnlyOptions(question.options));
+    if (matchingNeedsChoices) {
+      // Keep a legible table when a worksheet has no answer choices. A
+      // reviewer supplies the mappings and answer before it can be saved.
+      const existing = hasPlaceholderOnlyOptions(question.options) ? [] : question.options;
+      question.options = Array.from({ length: 4 }, (_, index) => existing[index] || '');
+      question.needsReview = true;
+      question.optionReviewReason = 'Enter all four mapping choices and select the correct one.';
+    } else if (question.options.length !== 4) {
       reasons.push(
         "MCQ must contain exactly 4 options."
       );
@@ -1151,7 +1155,7 @@ const validateDetectedQuestion = (
         "Complete option text is missing. Match-the-columns mappings and other option content must be extracted instead of only A/B/C/D or 1/2/3/4.";
     }
 
-    const hasCorrectAnswer =
+    const hasCorrectAnswer = !matchingNeedsChoices &&
       Number.isInteger(
         rawQuestion?.correctAnswer
       ) &&
@@ -1491,6 +1495,8 @@ const buildImportQuestion = ({
     questionType:
       question.questionType,
 
+    ...(question.isMatchColumnQuestion && { responseFormat: 'matching' }),
+    ...(question.matchReviewReason && { matchReviewReason: question.matchReviewReason }),
     matchColumns:
       normalizeMatchColumns(
         question.matchColumns
@@ -1641,6 +1647,7 @@ const buildImportQuestion = ({
   const marks = Number(question.maxMarks);
   if (Number.isFinite(marks) && marks >= 1) {
     result.maxMarks = marks;
+    if (question.questionType === 'mcq') result.customMarks = true;
   }
 
   // ===================================================
@@ -1773,164 +1780,8 @@ const mapWithConcurrency = async (
 };
 
 // =====================================================
-// IMPORT-LEVEL DUPLICATE GUARD
-// =====================================================
-//
-// AI can occasionally detect the same question twice,
-// especially when:
-//
-// - a question crosses page boundaries
-// - a PDF has unusual spacing
-// - the same question number is visually repeated
-//
-// We therefore create a simplified fingerprint before
-// continuing with visual processing.
-// =====================================================
-
-const normalizeImportFingerprintText = (
-  value = ""
-) => {
-  return cleanString(
-    value
-  )
-    .toLowerCase()
-
-    // Remove leading question numbers such as:
-    // 1.
-    // 1)
-    // Q1.
-    // Question 1:
-    .replace(
-      /^\s*(?:q(?:uestion)?\.?\s*)?\d+[a-z]?\s*[\).:\-]\s*/i,
-      ""
-    )
-
-    // Remove common LaTeX delimiters
-    .replace(
-      /\$\$?/g,
-      " "
-    )
-
-    // Remove formatting-only LaTeX commands
-    .replace(
-      /\\(?:left|right|mathrm|mathbf|mathit|text)\b/g,
-      ""
-    )
-
-    // Remove begin/end environment declarations
-    .replace(
-      /\\begin\{[^}]+\}|\\end\{[^}]+\}/g,
-      " "
-    )
-
-    // Keep only useful comparison characters
-    .replace(
-      /[^a-z0-9]+/g,
-      " "
-    )
-
-    .replace(
-      /\s+/g,
-      " "
-    )
-
-    .trim();
-};
-
-// =====================================================
-// BUILD QUESTION FINGERPRINT
-// =====================================================
-
-const buildImportFingerprint = (
-  question = {}
-) => {
-  const stem =
-    normalizeImportFingerprintText(
-      question?.question
-    );
-
-  const options =
-    safeArray(
-      question?.options
-    )
-      .map(
-        normalizeImportFingerprintText
-      )
-      .filter(
-        Boolean
-      )
-      .join(
-        "|"
-      );
-
-  return stem
-    ? `${stem}||${options}`
-    : "";
-};
-
-// =====================================================
-// REMOVE DUPLICATE QUESTIONS
-// =====================================================
-
-const removeImportDuplicates = (
-  questions = []
-) => {
-  const seen =
-    new Set();
-
-  const result =
-    [];
-
-  let removed =
-    0;
-
-  for (
-    const question of
-    safeArray(
-      questions
-    )
-  ) {
-    const fingerprint =
-      buildImportFingerprint(
-        question
-      );
-
-    if (
-      fingerprint &&
-      seen.has(
-        fingerprint
-      )
-    ) {
-      removed +=
-        1;
-
-      continue;
-    }
-
-    if (
-      fingerprint
-    ) {
-      seen.add(
-        fingerprint
-      );
-    }
-
-    result.push(
-      question
-    );
-  }
-
-  if (
-    removed > 0
-  ) {
-    console.log(
-      `NAVTA import removed ${removed} duplicate question(s) before visual processing.`
-    );
-  }
-
-  return result;
-};
-// =====================================================
+// Keep this second pass aligned with the page-level and final save checks.
+const { removeScanDuplicates: removeImportDuplicates } = require('./questionDuplicateKey');
 // PROCESS PDF
 // =====================================================
 

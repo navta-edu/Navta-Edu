@@ -18,7 +18,9 @@ function duplicateFingerprint(question) {
   if (!question || protectedGroup(question)) return '';
   const questionText = stem(question.question);
   const images = imageIdentity(question);
-  if (!questionText || images === null) return '';
+  // An image-only crop has no text beyond the visual marker. Never collapse
+  // missing diagrams, but identical image bytes and answer keys are copies.
+  if (images === null || (!questionText && !images.length)) return '';
   const type = question.questionType || 'mcq';
   const mode = question.answerMode || 'single';
   const columns = question.matchColumns || {};
@@ -35,6 +37,7 @@ function duplicateFingerprint(question) {
     question.maxMarks ?? (type === 'mcq' ? 1 : null),
     text(question.modelAnswer), (question.keyPoints || []).map(text), text(question.evaluationInstructions), text(question.explanation),
     [text(columns.leftTitle), text(columns.rightTitle), rows(columns.left), rows(columns.right)], images,
+    ...(type === 'mcq' && question.customMarks === true ? ['custom-marks'] : []),
   ]);
 }
 function duplicateHash(question) {
@@ -45,4 +48,18 @@ function scopeOf(question, scope) {
   if (scope?.institutions) throw Object.assign(new Error('Select an institution before changing questions.'), { statusCode: 403 });
   return scope?.system ? question.institution || null : scope?.institution || null;
 }
-module.exports = { text, stem, protectedGroup, duplicateFingerprint, duplicateHash, imageIdentity, scopeOf };
+// Before a PDF crop exists, a bounding box alone cannot prove that two
+// diagrams are identical. Defer those and incomplete scans to final review.
+function removeScanDuplicates(questions = []) {
+  const seen = new Set();
+  return (Array.isArray(questions) ? questions : []).filter(question => {
+    if (!question || question.drop || question.visualBoundingBox || question.hasVisual ||
+        question.questionType === 'mcq' && !question.options?.length) return true;
+    const key = duplicateFingerprint(question);
+    if (!key) return true;
+    if (seen.has(key)) return false;
+    seen.add(key);
+    return true;
+  });
+}
+module.exports = { text, stem, protectedGroup, duplicateFingerprint, duplicateHash, imageIdentity, scopeOf, removeScanDuplicates };

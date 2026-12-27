@@ -1,5 +1,8 @@
 const multer = require("multer");
 const { uploadQuestionImage, deleteQuestionImage } = require("./navtaImageService");
+const ReviewImage = require('../models/NavtaReviewImage');
+const access = require('./institutionAccess');
+const { createHash } = require('node:crypto');
 
 const maxImages = 4;
 const allowedTypes = new Set(["image/png", "image/jpeg", "image/webp"]);
@@ -107,4 +110,50 @@ async function discardUploadedAttachments(ids) {
   }
 }
 
-module.exports = { readQuestionAttachments, getSavedAttachments, planQuestionAttachments, uploadQuestionAttachments, discardUploadedAttachments };
+const receiveImage = multer({
+  storage: multer.memoryStorage(),
+  limits: { files: 1, fileSize: 5 * 1024 * 1024, fields: 0 },
+}).single('image');
+
+function reviewScope(user) {
+  const scope = access.current();
+  if (scope.institutions) throw badRequest('Select an institution before attaching an image.');
+  const owner = user?._id || user?.id;
+  if (!owner) throw badRequest('Sign in before attaching an image.');
+  return { owner, institution: scope.institution || null };
+}
+
+async function reviewImageMap(user, questions) {
+  const urls = [...new Set(questions.flatMap(q => getSavedAttachments(q || {}).map(i => i.url))
+    .filter(url => typeof url === 'string' && url.length <= 2048))];
+  if (!urls.length) return new Map();
+  const uploads = await ReviewImage.find({
+    ...reviewScope(user), url: { $in: urls }, expiresAt: { $gt: new Date() },
+  }).select('url publicId width height imageContentHash').lean();
+  return new Map(uploads.map(image => [image.url, image]));
+}
+
+function uploadReviewImage(req, res) {
+  return receiveImage(req, res, async error => {
+    if (error || !req.file || !allowedTypes.has(req.file.mimetype) || !matchesImageType(req.file)) {
+      return res.status(400).json({ success: false, message: 'Choose one PNG, JPG or WebP image up to 5 MB.' });
+    }
+    const uploadedIds = [];
+    try {
+      const scope = reviewScope(req.user);
+      const [questionImage] = await uploadQuestionAttachments([{ file: req.file, altText: '' }], uploadedIds);
+      await ReviewImage.create({
+        ...scope, ...questionImage, imageContentHash: createHash('sha256').update(req.file.buffer).digest('hex'),
+        expiresAt: new Date(Date.now() + 30 * 24 * 60 * 60 * 1000),
+      });
+      return res.status(201).json({ success: true, questionImage });
+    } catch (error) {
+      await discardUploadedAttachments(uploadedIds);
+      return res.status(error.statusCode || 500).json({
+        success: false, message: error.statusCode ? error.message : 'Could not attach this image. Try again.',
+      });
+    }
+  });
+}
+
+module.exports = { readQuestionAttachments, getSavedAttachments, planQuestionAttachments, uploadQuestionAttachments, discardUploadedAttachments, uploadReviewImage, reviewImageMap };
