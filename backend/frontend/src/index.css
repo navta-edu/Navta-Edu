@@ -74,6 +74,12 @@ svg {
   max-width: 100%;
 }
 
+/* KaTeX positions vector arrows inside zero-width accents and clips long
+   arrows itself. A percentage cap here can collapse the arrow to nothing. */
+.katex svg {
+  max-width: none;
+}
+
 button,
 a {
   -webkit-tap-highlight-color: transparent;
