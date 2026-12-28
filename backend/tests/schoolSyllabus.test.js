@@ -9,7 +9,7 @@ const revision = require('../services/chapterRevisionImport');
 test('school subject and class aliases resolve consistently across syllabus and authoring', () => {
   for (const value of ['SST', 'S.S.T.', 'social science', 'Social Studies']) {
     assert.equal(subjects.normalizeSubject(value), 'Social Science');
-    assert.equal(chapters.getChaptersForSubject(value, 'IX').length, 15);
+    assert.equal(chapters.getChaptersForSubject(value, 'IX').length, 35);
   }
   for (const [value, expected] of [['Mathematics','Maths'], ['BIO','Biology'], ['General Science','Science']]) {
     assert.equal(subjects.normalizeSubject(value), expected);
@@ -37,7 +37,9 @@ test('all five NCERT school classes match verified official book chapter counts'
       const names = section.books.flatMap(book => book.chapters);
       assert.equal(names.length, expected, `${subject} ${classLevel}`);
       assert.equal(new Set(names).size, expected, `${subject} ${classLevel} has no duplicate chapter names`);
-      assert.deepEqual(chapters.getChaptersForSubject(subject, classLevel), names);
+      // Extra tracker chapters may follow the book contents, but none of the
+      // original positional IDs can move.
+      assert.deepEqual(chapters.getChaptersForSubject(subject, classLevel).slice(0, expected), names);
       for (const book of section.books) {
         books++;
         assert.match(book.source, /^https:\/\/ncert\.nic\.in\/textbook\/pdf\/[a-z0-9]+\.pdf$/);
@@ -50,7 +52,7 @@ test('all five NCERT school classes match verified official book chapter counts'
   assert.equal(total, 216);
 });
 
-test('2026 transition uses replacement Class 8 SST and new Class 9 books without legacy chapters', () => {
+test('2026 textbook coverage remains available alongside the tracker', () => {
   const grade8 = chapters.getSyllabusMetadata('SST', '8');
   assert.equal(grade8.books[1].firstEdition, 'June 2026');
   assert.ok(grade8.books[1].chapters.includes('The Role of the Judiciary in Our Society'));
@@ -59,11 +61,53 @@ test('2026 transition uses replacement Class 8 SST and new Class 9 books without
   assert.equal(grade9.Science.books[0].title, 'Exploration');
   assert.equal(grade9['Social Science'].books[1].firstEdition, 'September 2026');
   assert.ok(chapters.getChaptersForSubject('Science','9').includes('Earth as a System: Energy, Matter, and Life'));
-  assert.ok(!chapters.getChaptersForSubject('Science','9').includes('The Fundamental Unit of Life'));
+  assert.ok(chapters.getChaptersForSubject('Science','9').includes('The Fundamental Unit of Life (Cell)'));
   assert.ok(!chapters.getChaptersForSubject('Maths','10').includes('Constructions'));
   assert.ok(!chapters.getChaptersForSubject('Science','10').includes('Sources of Energy'));
   grade8.books[1].chapters.length = 0;
   assert.equal(chapters.getSyllabusMetadata('SST','8').books[1].chapters.length, 8, 'metadata is not a mutable catalog reference');
+});
+
+test('tracker adds 44 titles without duplicates and accepts scoped aliases in scanned questions', () => {
+  const entries = require('../config/syllabusTracker.json');
+  let added = 0;
+  for (const [level, subjects] of Object.entries(catalog.classes)) {
+    for (const [subject, section] of Object.entries(subjects)) {
+      const all = chapters.getChaptersForSubject(subject, level);
+      const original = section.books.flatMap(book => book.chapters);
+      added += all.length - original.length;
+      assert.deepEqual(all, [...new Set([...original, ...Object.keys(entries[level]?.[subject] || {})])]);
+    }
+  }
+  assert.equal(added, 44);
+  assert.ok(chapters.Maths['Class 8'].includes('Algebraic Expressions'));
+  assert.equal(chapters.getStructuredChapters('Maths','9').find(x => x.name === 'Quadrilaterals')._id, 'maths-class-9-11');
+  assert.equal(chapters.canonicalChapterName('Maths',8,'The Baudhāyana–Pythagoras Theorem'), 'The Baudhayana-Pythagoras Theorem');
+  assert.equal(chapters.canonicalChapterName('Maths',9,'Triangles'), 'Triangles (Congruence)');
+  assert.equal(chapters.canonicalChapterName('Maths',10,'Triangles'), 'Triangles');
+  assert.equal(chapters.canonicalChapterName('SST',10,'The Making of a Global World (Subtopics 1–1.3)'), 'The Making of a Global World');
+  assert.equal(chapters.getTrackerEntry('SST',10,'Consumer Rights').assessment,'Project/Internal');
+  assert.equal(chapters.getTrackerEntry('SST',9,'The French Revolution').unit,'History');
+  for (const [subject, chapter, expected] of [['Science','The Fundamental Unit of Life','The Fundamental Unit of Life (Cell)'],['SST','The French Revolution'],['Maths','Polynomials']]) {
+    const record = validateDetectedQuestion({ question:'Describe one important idea in this chapter.', subject, classLevel:'IX', exam:'Boards', chapter, questionType:'short', difficulty:'Easy', options:[] });
+    assert.equal(record.valid, true, record.reasons.join('; '));
+    assert.equal(record.question.chapter,expected || chapter);
+  }
+});
+
+test('all 51 senior biology and chemistry chapters include class-specific unit and topic details', () => {
+  let count = 0;
+  for (const subject of ['Biology','Chemistry']) for (const level of ['Class 11','Class 12']) {
+    chapters[subject][level].forEach((title,index) => {
+      const info = chapters.getTrackerEntry(subject,level,title);
+      assert.equal(info.number,index+1);
+      assert.ok(info.topics && info.unit);
+      count++;
+    });
+  }
+  assert.equal(count,51);
+  assert.match(chapters.getTrackerEntry('Biology',11,'Biomolecules').topics,/lipids/);
+  assert.match(chapters.getTrackerEntry('Chemistry',12,'Biomolecules').topics,/hormones/);
 });
 
 test('senior syllabus identifiers and entrance subject restrictions remain valid', () => {
@@ -137,6 +181,10 @@ test('current chapter API reuses existing IDs, excludes legacy choices by defaul
   const legacy = await read({includeLegacy:'true'});
   assert.equal(legacy.data.find(item => item._id === records[1]._id).isCurrentSyllabus, false);
   assert.equal(legacy.data.length, 13);
+  records.length = 0;
+  const nine = await read({classLevel:'Class 9'});
+  assert.equal(nine.data.length, 25);
+  assert.equal(nine.data.find(row => row.title === 'Gravitation').syllabusInfo.unit, 'Physics');
 });
 
 test('student curriculum includes school defaults without writing or replacing database subject IDs', async t => {
