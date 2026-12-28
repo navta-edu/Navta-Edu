@@ -1164,17 +1164,17 @@ FILTER CHAPTERS
 
 */
 
+const activeChapter = chapters.find(chapter => String(chapter._id) === String(selectedChapter));
+const syllabusInfo = activeChapter?.syllabusInfo;
 const filteredChapters = useMemo(() => {
-if (!searchTerm.trim()) {
-return chapters;
-}
-
-const search = searchTerm.toLowerCase();
-
-return chapters.filter((chapter) =>
-  chapter.title.toLowerCase().includes(search)
-);
-
+  const normalize = value => value.normalize('NFKD').replace(/\p{M}/gu, '')
+    .toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
+  const search = normalize(searchTerm);
+  if (!search) return chapters;
+  return chapters.filter(({ title, syllabusInfo: info }) =>
+    [title, info?.unit, info?.topics, info?.book, info?.assessment, info?.scope]
+      .some(value => value && normalize(value).includes(search))
+  );
 }, [chapters, searchTerm]);
 
 /*
@@ -1647,7 +1647,7 @@ return (
         {/* SEARCH */}
 
         {Object.keys(SCHOOL_CHAPTERS[normalizeSchoolSubject(selectedSubject?.name)] || {}).includes(selectedClass) && <div className="text-xs text-slate-500">
-          <p>Current NCERT {SCHOOL_SYLLABUS_EDITION.academicYear} chapters are shown by default.</p>
+          <p>NCERT {SCHOOL_SYLLABUS_EDITION.academicYear} chapters and NAVTA syllabus tracker additions.</p>
           <button type="button" className="mt-2 font-semibold text-primary-500" aria-pressed={includeLegacyChapters} onClick={() => {
             setIncludeLegacyChapters(value => !value); setSelectedChapter(''); setNotes([]); setSelectedNote(null);
           }}>{includeLegacyChapters ? 'Show current chapters only' : 'Show previous edition / custom resources'}</button>
@@ -1661,7 +1661,7 @@ return (
             type="text"
             value={searchTerm}
             onChange={(e) => setSearchTerm(e.target.value)}
-            placeholder="Search chapter..."
+            placeholder="Search chapters or topics"
             className="w-full min-w-0 rounded-xl border border-slate-200 bg-white px-9 py-2.5 text-sm text-slate-800 outline-none focus:border-primary-500 dark:border-slate-800 dark:bg-slate-950 dark:text-slate-100"
           />
 
@@ -1710,11 +1710,17 @@ return (
                   >
 
                     <span className="shrink-0 opacity-80">
-                      Ch {chapter.chapterNumber}
+                      Ch {chapter.syllabusInfo?.number || chapter.chapterNumber}
                     </span>
 
                     <span className="min-w-0 flex-1 break-words">
                       {chapter.title}
+                      {chapter.syllabusInfo?.book && (
+                        <span className="mt-0.5 block text-[10px] opacity-90">Tracker · {chapter.syllabusInfo.unit}</span>
+                      )}
+                      {chapter.syllabusInfo?.assessment && (
+                        <span className="mt-0.5 block text-[10px] opacity-90">{chapter.syllabusInfo.assessment}</span>
+                      )}
                       {chapter.isCurrentSyllabus === false && <span className="mt-0.5 block text-[10px] opacity-80">Previous edition / custom chapter</span>}
                       {isEntrancePreparation(selectedExam) && (
                         <span className="mt-0.5 block text-[10px] opacity-80">{chapter.classLevel || chapter.className}</span>
@@ -1778,7 +1784,16 @@ return (
           {/* NOTE READER */}
 
           <div className="min-w-0 lg:col-span-3">
-            {chapters.find(item => String(item._id) === String(selectedChapter))?.isCurrentSyllabus !== false && <ChapterRevision subject={getSubjectConfigKey(selectedSubject?.name)} classLevel={chapters.find(item => String(item._id) === String(selectedChapter))?.classLevel || selectedClass} exam={selectedExam} chapter={chapters.find(item => String(item._id) === String(selectedChapter))?.title} />}
+            {syllabusInfo && (
+              <section aria-label="Chapter syllabus" className="mb-4 rounded-2xl border border-primary-500/20 bg-primary-500/5 p-4 text-sm">
+                <h3 className="font-semibold text-slate-900 dark:text-white">{activeChapter.title}</h3>
+                <p className="mt-1 text-xs text-slate-600 dark:text-slate-300">
+                  {[activeChapter.classLevel, syllabusInfo.book, syllabusInfo.unit, syllabusInfo.scope, syllabusInfo.assessment].filter(Boolean).join(' · ')}
+                </p>
+                {syllabusInfo.topics && <p className="mt-2 leading-relaxed text-slate-700 dark:text-slate-200"><strong>Key topics</strong> · {syllabusInfo.topics}</p>}
+              </section>
+            )}
+            {activeChapter && activeChapter.isCurrentSyllabus !== false && <ChapterRevision subject={getSubjectConfigKey(selectedSubject?.name)} classLevel={activeChapter.classLevel || selectedClass} exam={selectedExam} chapter={activeChapter.title} />}
 
             {notesLoading ? (
               <div className="flex min-h-[350px] flex-col items-center justify-center rounded-3xl border-2 border-dashed border-slate-200 px-5 dark:border-slate-800 sm:min-h-[400px]">

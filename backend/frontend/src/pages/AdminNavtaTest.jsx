@@ -17,6 +17,7 @@ import React, {
 } from "react";
 
 import katex from "katex";
+import { splitMathDisplay } from '../utils/mathDisplay';
 import NavtaScoringSettings from "../components/NavtaScoringSettings";
 import "katex/dist/katex.min.css";
 import "katex/contrib/mhchem";
@@ -803,12 +804,6 @@ function normaliseNavtaPhysicsLatex(
     })
     .join("");
 
-  // Improve readability between adjacent inline equations and prose.
-  value = value
-    .replace(/\$(and|or|with|where|if|then)\$/gi, "$ $1 $")
-    .replace(/\$\s*(and|or|with|where|if|then)(?=\$)/gi, "$ $1 ")
-    .replace(/(and|or|with|where|if|then)\s*\$/gi, "$1 $");
-
   return value;
 }
 
@@ -1129,10 +1124,7 @@ function renderNavtaContent(
       value
     );
 
-  const parts =
-    value.split(
-      /(\$\$[\s\S]*?\$\$|\$[\s\S]*?\$)/g
-    );
+  const parts = splitMathDisplay(value);
 
   return parts.map(
     (
@@ -1197,9 +1189,7 @@ function renderNavtaContent(
           <React.Fragment
             key={`text-${index}`}
           >
-            {humaniseNavtaLatex(
-              part
-            )}
+            {part.replace(/\S(?:[\s\S]*\S)?/, humaniseNavtaLatex)}
           </React.Fragment>
         );
       }

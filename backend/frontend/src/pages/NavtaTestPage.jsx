@@ -8,6 +8,7 @@ import { contentAPI, curriculumAPI } from "../utils/api";
 import { SCHOOL_CHAPTERS, subjectsForPreparation, classesForPreparation, examsForPreparation, normalizeSchoolSubject } from '../utils/schoolSyllabus';
 import { COMBINED_SENIOR_CLASS, isEntrancePreparation, studentPreparationClass, preparationChapterNames } from "../utils/preparationScope";
 import katex from "katex";
+import { splitMathDisplay } from '../utils/mathDisplay';
 import "katex/dist/katex.min.css";
 import "katex/contrib/mhchem";
 import StructuredAnswerInput from "../components/StructuredAnswerInput";
@@ -740,10 +741,7 @@ function renderNavtaContent(
       value
     );
 
-  const parts =
-    value.split(
-      /(\$\$[\s\S]*?\$\$|\$[\s\S]*?\$)/g
-    );
+  const parts = splitMathDisplay(value);
 
   return parts.map(
     (
@@ -808,9 +806,7 @@ function renderNavtaContent(
           <React.Fragment
             key={`text-${index}`}
           >
-            {humaniseNavtaLatex(
-              part
-            )}
+            {part.replace(/\S(?:[\s\S]*\S)?/, humaniseNavtaLatex)}
           </React.Fragment>
         );
       }
