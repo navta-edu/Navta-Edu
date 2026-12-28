@@ -13,6 +13,22 @@ export function normaliseMathDisplay(value = '') {
   return String(value ?? '').replace(escapedCommands, '\\');
 }
 
+export const mathSegments = /(\$\$[\s\S]+?\$\$|(?<!\\)\$(?!\$)(?:\\[\s\S]|[^$\\])+\$|\\\([\s\S]+?\\\)|\\\[[\s\S]+?\\\])/g;
+
+// Earlier scans trimmed each prose fragment before joining it to the formula.
+// Repair only word boundaries in the preview. Never rewrite the source, add
+// space inside an equation, or separate a script from its base (H$_2$O).
+const inline = part => part && !/^(?:\$\$|\\\[|(?:\$|\\\()\s*(?:\{\})?[_^])/.test(part);
+export function splitMathDisplay(value) {
+  return value.split(mathSegments).map((part, index, parts) => {
+    if (index % 2 || !part) return part;
+    // A lone letter can be another factor, as in x$\theta$ or $x$y.
+    if (inline(parts[index - 1]) && /^(?:[\p{L}\p{M}]{2}|[aI]\s)/u.test(part)) part = ' ' + part;
+    if (inline(parts[index + 1]) && /(?:[\p{L}\p{M}]{2}|(?:^|\s)[aI]|[,;:!?।])$/u.test(part)) part += ' ';
+    return part;
+  });
+}
+
 export function readableMathFallback(value = '', mathSegment = false) {
   const source = normaliseMathDisplay(value);
   // Keep ordinary prose, currency, filenames and underscores unchanged.

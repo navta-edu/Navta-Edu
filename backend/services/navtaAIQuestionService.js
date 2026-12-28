@@ -212,6 +212,8 @@ const formatEnumeratedStatements = (input = "") => {
 // FORMAT QUESTION CONTENT
 // =====================================================
 
+const mathSegments = /(\$\$[\s\S]+?\$\$|(?<!\\)\$(?!\$)(?:\\[\s\S]|[^$\\])+\$|\\\([\s\S]+?\\\)|\\\[[\s\S]+?\\\])/g;
+
 const formatNavtaQuestionContent = (
   input = ""
 ) => {
@@ -222,38 +224,14 @@ const formatNavtaQuestionContent = (
     return "";
   }
 
-  const parts =
-    source.split(
-      /(\$\$[\s\S]*?\$\$|\$[\s\S]*?\$)/g
-    );
-
-  return parts
-    .map(
-      (part) => {
-        if (!part) {
-          return "";
-        }
-
-        if (
-          (
-            part.startsWith("$$") &&
-            part.endsWith("$$")
-          ) ||
-          (
-            part.startsWith("$") &&
-            part.endsWith("$")
-          )
-        ) {
-          return part.trim();
-        }
-
-        return formatEnumeratedStatements(
-          formatNavtaSimpleScripts(
-            part
-          )
-        );
-      }
-    )
+  return source.split(mathSegments)
+    .map((part, index) => {
+      if (index % 2) return part;
+      // The statement formatter trims its input. Preserve spaces and line
+      // breaks on both sides of each formula when rejoining the question.
+      return part.replace(/\S(?:[\s\S]*\S)?/, text =>
+        formatEnumeratedStatements(formatNavtaSimpleScripts(text)));
+    })
     .join("")
     .replace(
       /\n{3,}/g,
@@ -1052,6 +1030,7 @@ JSON + LATEX SAFETY — MANDATORY:
 - Never return a form-feed, carriage-return, tab or backspace escape in place of a LaTeX command.
 - Every \left must have a matching \right.
 - Keep ordinary English outside $...$ and only mathematical expressions inside math delimiters.
+- Keep a space between each inline formula and neighbouring words in questions and options. Keep punctuation next to the formula.
 - Before returning JSON, verify all $ delimiters, braces and \left...\right pairs are balanced.
 - Do not simplify or rewrite the mathematics; preserve the printed meaning.
 
@@ -1780,22 +1759,9 @@ const normalizeNavtaVectorNotation = (input = "") => {
 
   // Repair explicit vector/unit-vector LaTeX that Gemini left outside math
   // delimiters. Existing $...$ and $$...$$ regions are never touched.
-  const parts = value.split(
-    /(\$\$[\s\S]*?\$\$|\$[\s\S]*?\$)/g
-  );
-
-  return parts
-    .map((part) => {
-      if (!part) {
-        return "";
-      }
-
-      if (
-        (part.startsWith("$$") && part.endsWith("$$")) ||
-        (part.startsWith("$") && part.endsWith("$"))
-      ) {
-        return part;
-      }
+  return value.split(mathSegments)
+    .map((part, index) => {
+      if (index % 2 || !part) return part;
 
       // Render explicit vector/unit-vector symbols even if the model forgot
       // the surrounding math delimiters. This guarantees the arrow survives
@@ -1815,8 +1781,6 @@ const normalizeNavtaVectorNotation = (input = "") => {
         );
     })
     .join("")
-    // Avoid accidental adjacent math blocks produced by repairs.
-    .replace(/\$\s*\$/g, "")
     .trim();
 };
 

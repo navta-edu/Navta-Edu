@@ -117,7 +117,8 @@ function classifyQuestion(item, hints) {
   const questionType = questionTypes.includes(item.questionType) ? item.questionType : "";
   const exam = questionType && questionType !== "mcq" ? "Boards" : clean(item.exam) || hints.exam;
   const allowed = chapters.getChaptersForSubject(subject, classLevel);
-  const chapter = allowed.find(candidate => key(candidate) === key(item.chapter || hints.chapter));
+  const chapter = chapters.canonicalChapterName(subject, classLevel, item.chapter || hints.chapter) ||
+    allowed.find(candidate => key(candidate) === key(item.chapter || hints.chapter));
   const options = Array.isArray(item.options) ? item.options.map(clean) : [];
   if (!subjects.includes(subject) || !classes.includes(classLevel) || !supportedExams[subject]?.includes(exam) ||
       !chapter || !questionType || (questionType === "mcq" &&

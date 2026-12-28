@@ -3,12 +3,11 @@ import katex from "katex";
 import "katex/dist/katex.min.css";
 import "katex/contrib/mhchem";
 import { getAuthenticatedHeaders } from "../utils/portalTest";
-import { normaliseMathDisplay, readableMathFallback } from '../utils/mathDisplay';
+import { normaliseMathDisplay, readableMathFallback, splitMathDisplay } from '../utils/mathDisplay';
 import { matchingStem } from '../utils/matchingColumns';
 
 export function PYQText({ text = "" }) {
-  const segments = /(\$\$[\s\S]+?\$\$|(?<!\\)\$(?!\$)(?:\\[\s\S]|[^$\\])+\$|\\\([\s\S]+?\\\)|\\\[[\s\S]+?\\\])/g;
-  return <span className="whitespace-pre-wrap break-words">{normaliseMathDisplay(text).split(segments).map((part, index) => {
+  return <span className="whitespace-pre-wrap break-words">{splitMathDisplay(normaliseMathDisplay(text)).map((part, index) => {
     if (index % 2 === 0) return readableMathFallback(part.replace(/\[\[NAVTA_VISUAL\]\]/g, ""));
     const displayMode = part.startsWith("$$") || part.startsWith("\\[");
     const length = displayMode || part.startsWith("\\") ? 2 : 1;

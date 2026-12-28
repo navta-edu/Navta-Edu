@@ -39,6 +39,32 @@ function question(number, extra = {}) {
 }
 const questionResponse = (number, extra) => JSON.stringify({ questions: [question(number, extra)] });
 
+test('scan preserves spaces around inline variables in questions, options and answers', async () => {
+  const service = pageService(async () => questionResponse(1, {
+    question: 'A particle has velocity $\\vec{v}$ and acceleration $\\vec{a}$. Which is true?',
+    questionType: 'mcq', correctAnswer: 3,
+    options: [
+      '$\\vec{v}$ is a constant, $\\vec{a}$ is a constant',
+      'Velocity \\(\\vec{v}\\) is not a constant',
+      'Compare $u$ $v$ and $w$.',
+      'Both vary.\n$$a = v^2/r$$',
+    ],
+    modelAnswer: 'For $v$ fixed, $a$ changes direction.',
+    keyPoints: ['Use $r$ and $v$.'],
+  }));
+  const result = await service.analyseRenderedPages({ pages: pages.slice(0, 1) });
+  const [item] = result.questions;
+  assert.equal(item.question, 'A particle has velocity $\\overrightarrow{v}$ and acceleration $\\overrightarrow{a}$. Which is true?');
+  assert.deepEqual([...item.options], [
+    '$\\overrightarrow{v}$ is a constant, $\\overrightarrow{a}$ is a constant',
+    'Velocity \\(\\overrightarrow{v}\\) is not a constant',
+    'Compare $u$ $v$ and $w$.',
+    'Both vary.\n$$a = v^2/r$$',
+  ]);
+  assert.equal(item.modelAnswer, 'For $v$ fixed, $a$ changes direction.');
+  assert.deepEqual([...item.keyPoints], ['Use $r$ and $v$.']);
+});
+
 test('daily quota retains genuine completed questions, waits for workers, and lists unread pages', async () => {
   const visited = [];
   let finishPageOne;

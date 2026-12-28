@@ -1,6 +1,7 @@
 import PaperFormatting from '../components/PaperFormatting';
 import {CasePartsView,MatchColumnsView} from '../components/StructuredQuestions';
 import {paperLayout,paperSection} from '../utils/paperLayout';
+import { mathSegments, splitMathDisplay } from '../utils/mathDisplay';
 import PaperDrafts from '../components/PaperDrafts';
 import React, {
   memo,
@@ -463,14 +464,12 @@ function preparePaperMath(value = '') {
   return text;
 }
 
-const paperMathSegments = /(\$\$[\s\S]+?\$\$|(?<!\\)\$(?!\$)(?:\\[\s\S]|[^$\\])+\$|\\\([\s\S]+?\\\)|\\\[[\s\S]+?\\\])/g;
-
 const PaperMathText = memo(function PaperMathText({ value, preserveLineBreaks = false }) {
   const text = preparePaperMath(value);
   const showLineBreaks = preserveLineBreaks || text.startsWith('Assertion (A):');
   return (
     <span className={showLineBreaks ? 'whitespace-pre-wrap' : 'whitespace-normal'}>
-      {text.split(paperMathSegments).map((part, index) => {
+      {splitMathDisplay(text).map((part, index) => {
         if (index % 2 === 0) return part;
 
         const displayMode = part.startsWith('$$') || part.startsWith('\\[');
@@ -499,7 +498,7 @@ const PaperMathText = memo(function PaperMathText({ value, preserveLineBreaks = 
 });
 
 function renderPaperText(value = '') {
-  return escapeHtml(preparePaperMath(value));
+  return escapeHtml(splitMathDisplay(preparePaperMath(value)).join(''));
 }
 
 // =====================================================
@@ -1066,7 +1065,7 @@ export default function QuestionPaperBuilder() {
         question.caseStudy?.passage,
         ...(question.caseParts||[]).flatMap(p=>[p.question,p.alternative?.question||'']),
         ...(question.matchColumns?.left||[]).map(p=>p.text),...(question.matchColumns?.right||[]).map(p=>p.text),
-      ].some(value => preparePaperMath(value).split(paperMathSegments).length > 1));
+      ].some(value => preparePaperMath(value).split(mathSegments).length > 1));
 
       const printWindow =
         window.open(

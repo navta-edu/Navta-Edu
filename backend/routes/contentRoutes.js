@@ -207,6 +207,7 @@ router.get(
           subject: subjectName,
           classLevel: itemClass,
           examination: item?.examination || examination || '',
+          syllabusInfo: chapterConfig.getTrackerEntry(subjectName, itemClass, String(title).trim()),
           ...(syllabus ? { isCurrentSyllabus: current, syllabusEdition: current ? syllabus.catalogVersion : 'legacy-or-custom' } : {}),
           source
         };
