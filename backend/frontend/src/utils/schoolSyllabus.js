@@ -1,10 +1,14 @@
 import syllabus from '../../../config/ncertSchoolSyllabus.json';
+import tracker from '../../../config/syllabusTracker.json';
 
 // The browser and all upload tools use the same reviewed NCERT edition.
 export const SCHOOL_CHAPTERS = Object.fromEntries(
   ['Science', 'Social Science', 'Maths'].map(subject => [subject,
     Object.fromEntries(Object.entries(syllabus.classes).map(([classLevel, subjects]) => [
-      classLevel, subjects[subject].books.flatMap(book => book.chapters),
+      classLevel, [...new Set([
+        ...subjects[subject].books.flatMap(book => book.chapters),
+        ...Object.keys(tracker[classLevel]?.[subject] || {}),
+      ])],
     ])),
   ]),
 );
