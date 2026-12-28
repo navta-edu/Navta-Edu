@@ -40,8 +40,12 @@ test('senior entrance pickers keep both classes and exclude unsupported subjects
   assert.deepEqual(syllabus.subjectsForPreparation('Class 13','Boards'), []);
 });
 
-test('all browser uploaders receive the same current 216 school chapters', () => {
-  assert.equal(Object.values(syllabus.SCHOOL_CHAPTERS).reduce((n, byClass) => n + Object.values(byClass).reduce((sum,names) => sum + names.length,0),0),216);
+test('all browser uploaders and student pickers include 216 textbook and 44 extra tracker titles', () => {
+  assert.equal(Object.values(syllabus.SCHOOL_CHAPTERS).reduce((n, byClass) => n + Object.values(byClass).reduce((sum,names) => sum + names.length,0),0),260);
+  assert.ok(syllabus.SCHOOL_CHAPTERS.Maths['Class 8'].includes('Algebraic Expressions'));
+  assert.equal(syllabus.SCHOOL_CHAPTERS.Maths['Class 9'].filter(name=>name === 'Quadrilaterals').length,1);
+  assert.ok(syllabus.SCHOOL_CHAPTERS.Science['Class 9'].includes('Matter in Our Surroundings'));
+  assert.ok(syllabus.SCHOOL_CHAPTERS['Social Science']['Class 9'].includes('Electoral Politics'));
   assert.equal(syllabus.SCHOOL_CHAPTERS.Maths['Class 7'].length,15);
   assert.ok(syllabus.SCHOOL_CHAPTERS.Science['Class 9'].includes('Earth as a System: Energy, Matter, and Life'));
   assert.deepEqual(syllabus.SCHOOL_SUBJECT_EXAMS, {Science:['Boards'],'Social Science':['Boards']});

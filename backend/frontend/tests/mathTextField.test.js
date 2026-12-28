@@ -5,6 +5,7 @@ import React from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { createServer } from "vite";
 import react from "@vitejs/plugin-react";
+import { splitMathDisplay } from "../src/utils/mathDisplay.js";
 
 let server;
 let renderText;
@@ -13,6 +14,8 @@ let MathTextField;
 let QuestionBankEditor;
 let AdvancedQuestionAuthoring;
 let PYQText;
+let PaperMathText;
+let renderPaperText;
 
 before(async () => {
   server = await createServer({
@@ -28,6 +31,9 @@ before(async () => {
           if (/\/src\/pages\/(AdminNavtaTest|NavtaTestPage)\.jsx$/.test(id.replaceAll("\\", "/"))) {
             return `${code}\nexport { renderNavtaContent };`;
           }
+          if (id.replaceAll("\\", "/").endsWith("/src/pages/QuestionPaperBuilder.jsx")) {
+            return code + "\nexport { PaperMathText, renderPaperText };";
+          }
         },
       },
       react(),
@@ -42,6 +48,7 @@ before(async () => {
   ({ default: QuestionBankEditor } = await server.ssrLoadModule("/src/components/QuestionBankEditor.jsx"));
   ({ default: AdvancedQuestionAuthoring } = await server.ssrLoadModule("/src/components/AdvancedQuestionAuthoring.jsx"));
   ({ PYQText } = await server.ssrLoadModule("/src/components/PYQQuestions.jsx"));
+  ({ PaperMathText, renderPaperText } = await server.ssrLoadModule("/src/pages/QuestionPaperBuilder.jsx"));
 });
 
 after(async () => { await server?.close(); });
@@ -79,6 +86,42 @@ test("screenshot chemistry formula renders while its editable source stays intac
   assert.match(input[1], /hidden=""/);
   assert.equal(decodeText(input[2]), chemistryQuestion, "saving/editing retains the exact imported source");
   assertNoVisibleCodes(markup);
+});
+
+test("old circular-motion questions and options separate prose from vectors in every preview", () => {
+  const question = String.raw`A particle with velocity$\overrightarrow{v}$and acceleration$\vec{a}$. Which is true?`;
+  const option = String.raw`$\vec{v}$is a constant,$\overrightarrow{a}$is not a constant`;
+  for (const render of [
+    renderText, renderStudentText,
+    text => React.createElement(PYQText, { text }),
+    value => React.createElement(PaperMathText, { value }),
+  ]) {
+    const stem = renderToStaticMarkup(React.createElement(React.Fragment, null, render(question)));
+    assertNoVisibleCodes(stem);
+    assert.match(stem, /velocity <span/);
+    assert.match(stem, /<\/span> and acceleration <span/);
+    assert.match(stem, /<\/span>\. Which is true\?/);
+    const answer = renderToStaticMarkup(React.createElement(MathTextField, {
+      value: option, multiline: false, renderText: render, onChange() {},
+    }));
+    assert.equal(decodeText(answer.match(/<input\b[^>]*\bvalue="([^"]*)"/)[1]), option);
+    assertNoVisibleCodes(answer);
+    assert.match(answer, /<\/span> is a constant, <span/);
+    assert.match(answer, /<\/span> is not a constant/);
+  }
+  assert.equal(renderPaperText(option), String.raw`$\vec{v}$ is a constant, $\overrightarrow{a}$ is not a constant`);
+});
+
+test("inline spacing preserves punctuation, scripts, units, equations, line breaks and existing gaps", () => {
+  const spaced = value => splitMathDisplay(value).join("");
+  assert.equal(spaced("Find$x$and$y$, then " + "\\(z\\)is known."), "Find $x$ and $y$, then \\(z\\) is known.");
+  assert.equal(spaced("यदि$x$है, तो$y$?"), "यदि $x$ है, तो $y$?");
+  assert.equal(spaced("is$40\\%$dissociated"), "is $40\\%$ dissociated");
+  for (const source of [
+    "H$_2$O and Na$_2$CO$_3$", "($x$), $x$-axis, $x$y, x$\\theta$ and 2$\\pi$r.",
+    "At $10\\,\\mathrm{m/s}$,  $v$ is 5 m/s.\n$x$ = $y$.", "$x$% and $40$°C",
+    "Given$$a=b$$find $a$.", "Only $100.", "The file is sample_A.csv.",
+  ]) assert.equal(spaced(source), source);
 });
 
 test("an empty required question remains visible and directly editable", () => {
