@@ -1,0 +1,536 @@
+{
+  "Class 8": {
+    "Maths": {
+      "Power Play": {
+        "assessment": "Check Edition"
+      },
+      "Algebraic Expressions": {
+        "assessment": "Check Edition"
+      }
+    }
+  },
+  "Class 9": {
+    "Maths": {
+      "Number Systems": {
+        "book": "NCERT Mathematics IX",
+        "unit": "Number Systems",
+        "number": 1
+      },
+      "Polynomials": {
+        "book": "NCERT Mathematics IX",
+        "unit": "Algebra",
+        "number": 2
+      },
+      "Coordinate Geometry": {
+        "book": "NCERT Mathematics IX",
+        "unit": "Coordinate Geometry",
+        "number": 3
+      },
+      "Linear Equations in Two Variables": {
+        "book": "NCERT Mathematics IX",
+        "unit": "Algebra",
+        "number": 4
+      },
+      "Introduction to Euclid's Geometry": {
+        "book": "NCERT Mathematics IX",
+        "unit": "Geometry",
+        "number": 5
+      },
+      "Lines and Angles": {
+        "book": "NCERT Mathematics IX",
+        "unit": "Geometry",
+        "number": 6
+      },
+      "Triangles (Congruence)": {
+        "book": "NCERT Mathematics IX",
+        "unit": "Geometry",
+        "number": 7,
+        "aliases": [
+          "Triangles"
+        ]
+      },
+      "Quadrilaterals": {
+        "book": "NCERT Mathematics IX",
+        "unit": "Geometry",
+        "number": 8
+      },
+      "Circles": {
+        "book": "NCERT Mathematics IX",
+        "unit": "Geometry",
+        "number": 9
+      },
+      "Heron's Formula": {
+        "book": "NCERT Mathematics IX",
+        "unit": "Mensuration",
+        "number": 10
+      },
+      "Surface Areas and Volumes": {
+        "book": "NCERT Mathematics IX",
+        "unit": "Mensuration",
+        "number": 11
+      },
+      "Statistics": {
+        "book": "NCERT Mathematics IX",
+        "unit": "Statistics",
+        "number": 12
+      }
+    },
+    "Science": {
+      "Matter in Our Surroundings": {
+        "book": "NCERT Science IX",
+        "unit": "Chemistry",
+        "number": 1
+      },
+      "Is Matter Around Us Pure?": {
+        "book": "NCERT Science IX",
+        "unit": "Chemistry",
+        "number": 2
+      },
+      "Atoms and Molecules": {
+        "book": "NCERT Science IX",
+        "unit": "Chemistry",
+        "number": 3
+      },
+      "Structure of the Atom": {
+        "book": "NCERT Science IX",
+        "unit": "Chemistry",
+        "number": 4
+      },
+      "The Fundamental Unit of Life (Cell)": {
+        "book": "NCERT Science IX",
+        "unit": "Biology",
+        "number": 5,
+        "aliases": [
+          "The Fundamental Unit of Life"
+        ]
+      },
+      "Tissues": {
+        "book": "NCERT Science IX",
+        "unit": "Biology",
+        "number": 6
+      },
+      "Motion": {
+        "book": "NCERT Science IX",
+        "unit": "Physics",
+        "number": 7
+      },
+      "Force and Laws of Motion": {
+        "book": "NCERT Science IX",
+        "unit": "Physics",
+        "number": 8
+      },
+      "Gravitation": {
+        "book": "NCERT Science IX",
+        "unit": "Physics",
+        "number": 9
+      },
+      "Work and Energy": {
+        "book": "NCERT Science IX",
+        "unit": "Physics",
+        "number": 10
+      },
+      "Sound": {
+        "book": "NCERT Science IX",
+        "unit": "Physics",
+        "number": 11
+      },
+      "Improvement in Food Resources": {
+        "book": "NCERT Science IX",
+        "unit": "Biology",
+        "number": 12
+      }
+    },
+    "Social Science": {
+      "The French Revolution": {
+        "book": "India & Contemporary World – I",
+        "unit": "History",
+        "number": 1
+      },
+      "Socialism in Europe and the Russian Revolution": {
+        "book": "India & Contemporary World – I",
+        "unit": "History",
+        "number": 2
+      },
+      "Nazism and the Rise of Hitler": {
+        "book": "India & Contemporary World – I",
+        "unit": "History",
+        "number": 3
+      },
+      "Forest Society and Colonialism": {
+        "book": "India & Contemporary World – I",
+        "unit": "History",
+        "number": 4,
+        "assessment": "Project/Internal"
+      },
+      "Pastoralists in the Modern World": {
+        "book": "India & Contemporary World – I",
+        "unit": "History",
+        "number": 5,
+        "assessment": "Periodic Assessment"
+      },
+      "India – Size and Location": {
+        "book": "Contemporary India – I",
+        "unit": "Geography",
+        "number": 1
+      },
+      "Physical Features of India": {
+        "book": "Contemporary India – I",
+        "unit": "Geography",
+        "number": 2
+      },
+      "Drainage": {
+        "book": "Contemporary India – I",
+        "unit": "Geography",
+        "number": 3
+      },
+      "Climate": {
+        "book": "Contemporary India – I",
+        "unit": "Geography",
+        "number": 4
+      },
+      "Natural Vegetation and Wildlife": {
+        "book": "Contemporary India – I",
+        "unit": "Geography",
+        "number": 5,
+        "assessment": "Map/Project"
+      },
+      "Population": {
+        "book": "Contemporary India – I",
+        "unit": "Geography",
+        "number": 6
+      },
+      "What is Democracy? Why Democracy?": {
+        "book": "Democratic Politics – I",
+        "unit": "Political Science",
+        "number": 1
+      },
+      "Constitutional Design": {
+        "book": "Democratic Politics – I",
+        "unit": "Political Science",
+        "number": 2
+      },
+      "Electoral Politics": {
+        "book": "Democratic Politics – I",
+        "unit": "Political Science",
+        "number": 3
+      },
+      "Working of Institutions": {
+        "book": "Democratic Politics – I",
+        "unit": "Political Science",
+        "number": 4
+      },
+      "Democratic Rights": {
+        "book": "Democratic Politics – I",
+        "unit": "Political Science",
+        "number": 5
+      },
+      "The Story of Village Palampur": {
+        "book": "Economics IX",
+        "unit": "Economics",
+        "number": 1,
+        "assessment": "Periodic Assessment"
+      },
+      "People as Resource": {
+        "book": "Economics IX",
+        "unit": "Economics",
+        "number": 2
+      },
+      "Poverty as a Challenge": {
+        "book": "Economics IX",
+        "unit": "Economics",
+        "number": 3
+      },
+      "Food Security in India": {
+        "book": "Economics IX",
+        "unit": "Economics",
+        "number": 4
+      }
+    }
+  },
+  "Class 10": {
+    "Social Science": {
+      "The Making of a Global World": {
+        "scope": "Subtopics 1–1.3",
+        "aliases": [
+          "The Making of a Global World (Subtopics 1–1.3)"
+        ]
+      },
+      "The Age of Industrialisation": {
+        "assessment": "Periodic Assessment"
+      },
+      "Lifelines of National Economy": {
+        "assessment": "Map Work Only"
+      },
+      "Consumer Rights": {
+        "assessment": "Project/Internal"
+      }
+    }
+  },
+  "Class 11": {
+    "Biology": {
+      "The Living World": {
+        "unit": "Unit I: Diversity in the Living World",
+        "number": 1,
+        "topics": "Characteristics of living organisms, taxonomy, taxonomic categories"
+      },
+      "Biological Classification": {
+        "unit": "Unit I: Diversity in the Living World",
+        "number": 2,
+        "topics": "Five-kingdom classification, Kingdom Monera, Kingdom Protista, Kingdom Fungi, Kingdom Plantae, Kingdom Animalia, Viruses, Viroids and Lichens"
+      },
+      "Plant Kingdom": {
+        "unit": "Unit I: Diversity in the Living World",
+        "number": 3,
+        "topics": "Algae, bryophytes, pteridophytes, gymnosperms, angiosperms"
+      },
+      "Animal Kingdom": {
+        "unit": "Unit I: Diversity in the Living World",
+        "number": 4,
+        "topics": "Basis of classification, Porifera, Coelenterata (Cnidaria), Ctenophora, Platyhelminthes, Aschelminthes, Annelida, Arthropoda, Mollusca, Echinodermata, Hemichordata, chordates"
+      },
+      "Morphology of Flowering Plants": {
+        "unit": "Unit II: Structural Organisation in Plants and Animals",
+        "number": 5,
+        "topics": "Root, stem, leaf, inflorescence, flower, fruit, seed, Families"
+      },
+      "Anatomy of Flowering Plants": {
+        "unit": "Unit II: Structural Organisation in Plants and Animals",
+        "number": 6,
+        "topics": "Tissue systems, internal anatomy of root, stem, and leaf"
+      },
+      "Structural Organisation in Animals": {
+        "unit": "Unit II: Structural Organisation in Plants and Animals",
+        "number": 7,
+        "topics": "Animal tissues, organs, and organ systems (frog), Cockroach"
+      },
+      "Cell: The Unit of Life": {
+        "unit": "Unit III: Cell: Structure and Function",
+        "number": 8,
+        "topics": "Cell theory, prokaryotic & eukaryotic cells, cell organelles"
+      },
+      "Biomolecules": {
+        "unit": "Unit III: Cell: Structure and Function",
+        "number": 9,
+        "topics": "Carbohydrates, proteins, lipids, nucleic acids, enzymes"
+      },
+      "Cell Cycle and Cell Division": {
+        "unit": "Unit III: Cell: Structure and Function",
+        "number": 10,
+        "topics": "Cell cycle, mitosis, meiosis"
+      },
+      "Photosynthesis in Higher Plants": {
+        "unit": "Unit IV: Plant Physiology",
+        "number": 11,
+        "topics": "What do we know?, Early Experiments, Where does photosynthesis take place, How many pigments are involved in Photosynthesis?, What is Light reaction?, The Electron Transport, Where are the ATP and NADPH used, The C4 pathway, Photorespiration, Factors affecting Photosynthesis."
+      },
+      "Respiration in Plants": {
+        "unit": "Unit IV: Plant Physiology",
+        "number": 12,
+        "topics": "Glycolysis, fermentation, Aerobic Respiration, The respiratory Balance Sheet, Amphibolic pathway, Respiration Quotient."
+      },
+      "Plant Growth and Development": {
+        "unit": "Unit IV: Plant Physiology",
+        "number": 13,
+        "topics": "Growth, differentiation, dedifferentiation and redifferentiation, plant growth regulators (phytohormones), development"
+      },
+      "Breathing and Exchange of Gases": {
+        "unit": "Unit V: Human Physiology",
+        "number": 14,
+        "topics": "Respiratory organs, mechanism of breathing, exchange of gases, transport of gases, regulation of respiration, disorders of the respiratory system"
+      },
+      "Body Fluids and Circulation": {
+        "unit": "Unit V: Human Physiology",
+        "number": 15,
+        "topics": "Blood, lymph, Circulatory Pathways, Double circulation, Regulation of Cardiac Activity, Disorders of Circulatory system"
+      },
+      "Excretory Products and their Elimination": {
+        "unit": "Unit V: Human Physiology",
+        "number": 16,
+        "topics": "Human Excretory System, Urine formation, Function of the Tubules, Mechanism of Concentration of the Filtrate, Regulation of Kidney Function, Micturition, Role of other Organs in Excretion, Disorders of the Excretory System."
+      },
+      "Locomotion and Movement": {
+        "unit": "Unit V: Human Physiology",
+        "number": 17,
+        "topics": "Types of movement, muscles, skeletal system, joints, disorders of the muscular and skeletal systems"
+      },
+      "Neural Control and Coordination": {
+        "unit": "Unit V: Human Physiology",
+        "number": 18,
+        "topics": "Neural System, Human Neural system, Neuron as structural and functional unit of neural system, central neural system"
+      },
+      "Chemical Coordination and Integration": {
+        "unit": "Unit V: Human Physiology",
+        "number": 19,
+        "topics": "Endocrine Glands and Hormones, Human Endocrine system, Hormones of Heart, Kidney and Gastrointestinal Tract, Mechanism of Hormone action"
+      }
+    },
+    "Chemistry": {
+      "Some Basic Concepts of Chemistry": {
+        "unit": "Part I",
+        "number": 1,
+        "topics": "Laws of chemical combination, Dalton's atomic theory, mole concept, stoichiometry"
+      },
+      "Structure of Atom": {
+        "unit": "Part I",
+        "number": 2,
+        "topics": "Subatomic particles, atomic models (Thomson, Rutherford, Bohr), quantum numbers, electronic configuration"
+      },
+      "Classification of Elements and Periodicity in Properties": {
+        "unit": "Part I",
+        "number": 3,
+        "topics": "Modern periodic law, periodic trends (atomic/ionic radii, ionization enthalpy, electron gain enthalpy, electronegativity)"
+      },
+      "Chemical Bonding and Molecular Structure": {
+        "unit": "Part I",
+        "number": 4,
+        "topics": "Ionic & covalent bonds, Lewis structures, VSEPR theory, hybridization, molecular orbital theory, hydrogen bonding"
+      },
+      "Thermodynamics": {
+        "unit": "Part I",
+        "number": 5,
+        "topics": "Systems & surroundings, First Law, enthalpy, Hess's law, Second & Third Laws (entropy overview)"
+      },
+      "Equilibrium": {
+        "unit": "Part I",
+        "number": 6,
+        "topics": "Physical & chemical equilibrium, Le Chatelier's principle, ionic equilibrium, pH, buffers, solubility product"
+      },
+      "Redox Reactions": {
+        "unit": "Part II",
+        "number": 7,
+        "topics": "Classical & electron transfer concepts, oxidation number, balancing redox reactions, electrode processes"
+      },
+      "Organic Chemistry: Some Basic Principles and Techniques": {
+        "unit": "Part II",
+        "number": 8,
+        "topics": "Tetravalence, IUPAC nomenclature, isomerism, reaction mechanisms (inductive, resonance, hyperconjugation), purification & analysis"
+      },
+      "Hydrocarbons": {
+        "unit": "Part II",
+        "number": 9,
+        "topics": "Alkanes (conformations), alkenes, alkynes, aromatic hydrocarbons (benzene, electrophilic substitution)"
+      }
+    }
+  },
+  "Class 12": {
+    "Biology": {
+      "Sexual Reproduction in Flowering Plants": {
+        "unit": "Unit VI: Reproduction",
+        "number": 1,
+        "topics": "Flower structure, pre-fertilization structures and events, double fertilization, post-fertilization structures and events, apomixis and polyembryony"
+      },
+      "Human Reproduction": {
+        "unit": "Unit VI: Reproduction",
+        "number": 2,
+        "topics": "The male Reproductive system, The female reproductive system, Gametogenesis, Menstrual Cycle, Fertilization and Implantation, Pregnancy and Embryonic Development, Parturition and lactation"
+      },
+      "Reproductive Health": {
+        "unit": "Unit VI: Reproduction",
+        "number": 3,
+        "topics": "Reproductive Health- Problems and Strategies, Population Explosion and Birth Control, Medical termination of Pregnancy, Sexually transmitted diseases, Infertility"
+      },
+      "Principles of Inheritance and Variation": {
+        "unit": "Unit VII: Genetics and Evolution",
+        "number": 4,
+        "topics": "Mendel's Law, Inheritance of one gene, Inheritance of two genes, Sex Determination, Mutation, Genetic Disorders"
+      },
+      "Molecular Basis of Inheritance": {
+        "unit": "Unit VII: Genetics and Evolution",
+        "number": 5,
+        "topics": "The DNA, The search for genetic material, RNA world, Replication, Transcription, Genetic Code, Translation, Regulation of gene Expression, Human Genome Project, DNA fingerprinting"
+      },
+      "Evolution": {
+        "unit": "Unit VII: Genetics and Evolution",
+        "number": 6,
+        "topics": "Origin of life, Evolution of life forms- A Theory, What are the evidences for evolution, What is adaptive radiation?, Biological Evolution, Mechanism of Evolution, Hardy-Weinberg Principles, A brief account of evolution, Origin and Evolution of Man"
+      },
+      "Human Health and Disease": {
+        "unit": "Unit VIII: Biology and Human Welfare",
+        "number": 7,
+        "topics": "Common diseases in Himan, immunity, vaccination, cancer, AIDS, drug/alcohol abuse"
+      },
+      "Microbes in Human Welfare": {
+        "unit": "Unit VIII: Biology and Human Welfare",
+        "number": 8,
+        "topics": "Microbes in Household Products, Microbes in industrial Products, Microbes in sewage treatment, Microbes in Production of Biogas, Microbes as Biocontrol Agents, Microbes as biofertilizers"
+      },
+      "Biotechnology: Principles and Processes": {
+        "unit": "Unit IX: Biotechnology and Its Applications",
+        "number": 9,
+        "topics": "Principles of Biotechnology, Tools of Recombinant DNA Technology, Processes of Recombinant DNA Technology"
+      },
+      "Biotechnology and its Applications": {
+        "unit": "Unit IX: Biotechnology and Its Applications",
+        "number": 10,
+        "topics": "GMOs, Bt cotton, gene therapy, insulin production, bioethics"
+      },
+      "Organisms and Populations": {
+        "unit": "Unit X: Ecology",
+        "number": 11,
+        "topics": "Population attributes, growth models, species interactions"
+      },
+      "Ecosystem": {
+        "unit": "Unit X: Ecology",
+        "number": 12,
+        "topics": "Ecosystem- Structure and function, Productivity, decomposition, energy flow, ecological pyramids"
+      },
+      "Biodiversity and Conservation": {
+        "unit": "Unit X: Ecology",
+        "number": 13,
+        "topics": "Biodiversity patterns, loss of biodiversity, Biodiversity conservation"
+      }
+    },
+    "Chemistry": {
+      "Solutions": {
+        "unit": "Part I",
+        "number": 1,
+        "topics": "Types of solutions, concentration terms, Raoult's law, colligative properties, Van't Hoff factor"
+      },
+      "Electrochemistry": {
+        "unit": "Part I",
+        "number": 2,
+        "topics": "Conductance, Kohlrausch's law, galvanic cells, Nernst equation, batteries, corrosion"
+      },
+      "Chemical Kinetics": {
+        "unit": "Part I",
+        "number": 3,
+        "topics": "Rate of reaction, order & molecularity, integrated rate equations (zero & first order), half-life, collision theory"
+      },
+      "The d- and f-Block Elements": {
+        "unit": "Part I",
+        "number": 4,
+        "topics": "Transition elements, electronic configuration, trends, K₂Cr₂O₇, KMnO₄, lanthanoids & actinoids"
+      },
+      "Coordination Compounds": {
+        "unit": "Part I",
+        "number": 5,
+        "topics": "Werner's theory, nomenclature, isomerism, valence bond & crystal field theories, bonding in metal carbonyls"
+      },
+      "Haloalkanes and Haloarenes": {
+        "unit": "Part II",
+        "number": 6,
+        "topics": "Classification, nomenclature, C–X bond nature, preparation, SN1/SN2 reactions, polyhalogen compounds"
+      },
+      "Alcohols, Phenols and Ethers": {
+        "unit": "Part II",
+        "number": 7,
+        "topics": "Classification, nomenclature, structures of functional groups, preparation, properties, acidic nature of phenols"
+      },
+      "Aldehydes, Ketones and Carboxylic Acids": {
+        "unit": "Part II",
+        "number": 8,
+        "topics": "Carbonyl & carboxyl groups, preparation, nucleophilic addition, α-hydrogen reactivity, acidic nature of carboxylic acids"
+      },
+      "Amines": {
+        "unit": "Part II",
+        "number": 9,
+        "topics": "Structure, classification, nomenclature, preparation, basicity, identification tests, diazonium salts"
+      },
+      "Biomolecules": {
+        "unit": "Part II",
+        "number": 10,
+        "topics": "Carbohydrates, proteins, enzymes, vitamins, nucleic acids, hormones"
+      }
+    }
+  }
+}

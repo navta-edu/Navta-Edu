@@ -18,6 +18,7 @@
 // =====================================================
 
 const schoolSyllabus = require('./ncertSchoolSyllabus.json');
+const tracker = require('./syllabusTracker.json');
 const { normalizeSubject, normalizeClass } = require('../services/schoolSubjects');
 
 const chapters = {
@@ -160,12 +161,22 @@ const chapters = {
   }
 };
 
-// Add the current school textbook series without changing senior lists or
-// rewriting any stored question/chapter records from previous editions.
+// Stable IDs below use the title's index. Keep the reviewed textbook order
+// and append only additional tracker titles, never a second Quadrilaterals.
 for (const [classLevel, subjects] of Object.entries(schoolSyllabus.classes)) {
   for (const [subject, section] of Object.entries(subjects)) {
-    (chapters[subject] ||= {})[classLevel] = section.books.flatMap(book => book.chapters);
+    (chapters[subject] ||= {})[classLevel] = [...new Set([
+      ...section.books.flatMap(book => book.chapters),
+      ...Object.keys(tracker[classLevel]?.[subject] || {}),
+    ])];
   }
+}
+
+function getTrackerEntry(subject, classLevel, chapter) {
+  const entries = tracker[normalizeClass(classLevel)]?.[normalizeSubject(subject)];
+  if (!entries || !Object.hasOwn(entries, chapter)) return undefined;
+  const { aliases, ...details } = entries[chapter];
+  return details;
 }
 
 // =====================================================
@@ -201,14 +212,19 @@ const getSyllabusMetadata = (subject = '', classLevel = '') => {
   } : null;
 };
 
-// Resolve spelling punctuation only, so existing links can keep their IDs.
-// Chapters from a different NCERT edition are never mapped by position.
+// Match punctuation and explicit tracker aliases within one class/subject.
+// Never infer equivalence by chapter number across textbook editions.
 const canonicalChapterName = (subject, classLevel, value = '') => {
-  const list = chapters[normalizeSubject(subject)]?.[normalizeClass(classLevel)] || [];
+  const grade = normalizeClass(classLevel);
+  const course = normalizeSubject(subject);
+  const list = chapters[course]?.[grade] || [];
   if (list.includes(value)) return value;
-  const key = text => String(text).normalize('NFKC').toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
+  const key = text => String(text).normalize('NFKD').replace(/\p{M}/gu, '').toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
   const incoming = key(value);
-  return incoming ? list.find(name => key(name) === incoming) || '' : '';
+  if (!incoming) return '';
+  const entries = tracker[grade]?.[course];
+  return list.find(name => key(name) === incoming ||
+    entries?.[name]?.aliases?.some(alias => key(alias) === incoming)) || '';
 };
 
 // =====================================================
@@ -478,6 +494,11 @@ Object.defineProperties(
 
     getSyllabusMetadata: {
       value: getSyllabusMetadata,
+      enumerable: false
+    },
+
+    getTrackerEntry: {
+      value: getTrackerEntry,
       enumerable: false
     },
 

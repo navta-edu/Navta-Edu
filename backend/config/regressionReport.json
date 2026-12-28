@@ -1,17 +1,17 @@
 {
-  "release": "Match the Following, editable PYQ questions, images, marks and review drafts",
-  "executedAt": "2026-12-27T05:00:29.347Z",
-  "passed": 466,
+  "release": "NCERT tracker chapters, senior key topics and readable inline variables",
+  "executedAt": "2026-12-28T14:08:49.775Z",
+  "passed": 471,
   "failed": 0,
   "environment": "Local frontend and backend tests with a disposable loopback MongoDB replica set; no production data changes or paid AI calls",
   "suites": [
     {
       "name": "Complete backend regression suite on disposable replica set",
-      "passed": 376
+      "passed": 379
     },
     {
       "name": "Complete frontend regression suite",
-      "passed": 90
+      "passed": 92
     }
   ],
   "build": "Vite production build passed",
@@ -26,7 +26,8 @@
     "Duplicate cleanup page completes a scoped preview",
     "PDF checker at 375 px has no horizontal overflow",
     "Local production preview opened Home, the exam guide, Contact, About, Privacy, Terms and password recovery without submitting a form.",
-    "Local sample scan restored a changed column, correct choice and 7 marks after reload and after removal and restore. A saved-paper draft reopened on question 2 with its unfinished text and 3.5 marks."
+    "Local sample scan restored a changed column, correct choice and 7 marks after reload and after removal and restore. A saved-paper draft reopened on question 2 with its unfinished text and 3.5 marks.",
+    "Previous production release: sample matching PDF returned the expected answer, image edits worked and temporary scan and paper drafts resumed after a reload."
   ],
   "sourceHashes": {
     "controllers/adminController.js": "728581aa35ec9f52a037d8ae79acc1d88769064f4a217c68f26533e91bbd2ee8",
@@ -35,7 +36,7 @@
     "frontend/src/components/Sidebar.jsx": "6025d2b168c4f1e863b5d5c7bdde667c5bafa228b4981e81cf36f54874cfc155",
     "frontend/src/context/AuthContext.jsx": "0bdcccd1dbd0da27252bdef88839c6bf56477175c2e590e26e21355a85a1dfd8",
     "frontend/src/pages/Login.jsx": "4a12b37099014d7534cee0a713a46c425e85bb26114dd9dff643f8cbbfdf35d5",
-    "frontend/src/pages/QuestionPaperBuilder.jsx": "41f84e006a45d5294e5d8a8c94587348ba62223396ea050c49f09bd3cf843fea",
+    "frontend/src/pages/QuestionPaperBuilder.jsx": "f5cbdeadad706fcf6898d7e6ae8c9f8f2d566936c0bf6e73aa0a522e2a8b7ad3",
     "middleware/auth.js": "85fc6357925dfcb6897453007d2196e84026f5c679afdb256275c6fe99c62b7e",
     "models/User.js": "4b0564efadff1e73e035cf1a9a48373cd2babc2743f89ad7bca8ed82ad976969",
     "server.js": "8a2d8f6f3d983ea6d90d19f4ce5dc523b5af69c5726bbd0a289471f26dd2c1dc",
@@ -75,10 +76,10 @@
     "frontend/src/components/AdminCatalog.jsx": "921e8f553226c7f87478f49226f2cb800a2757b7e85766eb8298636adfd3d8a7",
     "frontend/src/components/QuestionBankEditor.jsx": "77c082d8f7bd2e4876282862a244de9c942957004a6de07f9f8e718ce620f029",
     "frontend/src/pages/AdminDashboard.jsx": "6596373d78d45bea189c7cfe4b0b4a7cb51e843d3aaa672ae31cdcb730c02e90",
-    "frontend/src/pages/AdminNavtaTest.jsx": "2029d597b193c5930412215f5919e520603b4ffdf5c9c36ad1ed285bb2873866",
+    "frontend/src/pages/AdminNavtaTest.jsx": "0fc584e820e793b5203e6a8ac1353634006af414947f0a9db362e1950721ca14",
     "frontend/src/pages/Home.jsx": "10b30b31a88153cef3a80df92912d4b89236a33e227c05ddb0577840d606c9ea",
-    "frontend/src/pages/NavtaTestPage.jsx": "e99ac66966f79a4ab8281be01cc96ef54f662ad5c326964f0201631b7615b4af",
-    "frontend/src/pages/NotesPage.jsx": "5e5432cf846a315b857ea936732655e43f814cd37b3795471d2c14691190761c",
+    "frontend/src/pages/NavtaTestPage.jsx": "8c17a458d8a21238a338a18c1c039890e1e24b48de49bd5e584b47c652ed9494",
+    "frontend/src/pages/NotesPage.jsx": "187192be8161ec38185d58023527d994dace3081373bce5ae42c7cc08a7b97e9",
     "frontend/src/pages/Onboarding.jsx": "d89cd83d2ebdc02cf30b44841c9fd26f215889ead7a08d637949043150d33cef",
     "frontend/src/pages/Signup.jsx": "1126c57e750e66fddfb2cd9bc11a50fa388f035ec2e1b905975d0d14e2bf92bf",
     "models/NavtaQuestion.js": "948da8ea28aaa18194fa5ab8c2ead5302723ec0613412f83ecb1e2df67c97929",
@@ -87,7 +88,7 @@
     "models/PanicSession.js": "08e3f79abe81f6d0145945569301a54a8b8bf4cae35db031ed71ad0791d24e17",
     "models/Result.js": "37a24096c79e3c4383c75ab948ad5a03202ec9237380fd2597f86160b4ac426e",
     "services/navtaAIImportService.js": "31226f814ea25dc03e29a753b9a9827254d0b2568760ef6daa999bbdccc766aa",
-    "services/navtaAIQuestionService.js": "291712f10ee17d0b1a6d51920551c976cb00ae204dbc3daca1a7d28b65fa1a29",
+    "services/navtaAIQuestionService.js": "a2c943c63c5d7f3a552b6f1fe49b608001753a76c2fcbce76c24cd3c67b7727d",
     "services/navtaScoring.js": "f796b4e4f8bdfe9edbe1680ad23c049613713adea4a1f04ba3466c25240eb2f8",
     "services/navtaStandardQuestions.js": "9dd74878ae561f28a327ac1ad836d47903704035847c97d160e427351dda53f2",
     "config/classLevels.json": "b5c2ba0c2bee41695b65f794254bd87caffb8053ffed04248ad2cc0e91c13515",
@@ -106,7 +107,7 @@
     "services/navtaResponseFormats.js": "80c79112a202f77d1b2508e142aec0247b1a42ae7d42fa2de87195f1d2c6e403",
     "services/pyqPaperBank.js": "17db081efd93afbf19afbf003ff65073388b22f2b9766e15ae699281a8c8059b",
     "services/questionStructure.js": "6ad4b4e2244a53ba50b16e200f88d0da44d5f1d4da7f5bdfede38f63c8af084e",
-    "services/tochoScan.js": "22938e5a123936074e2bdc2410590e836461b3ef89872af54616899b5393c101",
+    "services/tochoScan.js": "65d089c05f61c3b9437fb1313d05ff776f3d0dacaf4701398d8c2e8a888906cc",
     "tests/paperFormats.test.js": "ef24c710f9400066ad1841b8b6822b95883a484759ff7b3fc80c60ec3f1103e1",
     "controllers/authController.js": "cad273165acd30c3d041098f29886589d4b6510f49984c639579bca396522d66",
     "controllers/contentController.js": "cdc85d7e3ac4de6056649ccb6b42441ee5064c334f4f77f88f61db9e7d1c640f",
@@ -162,8 +163,8 @@
     "frontend/src/pages/PYQPage.jsx": "7bbecbc25efc06b4dd52d4e2bbae3abfe46b163618469c5a4d8cbab3299d1aca",
     "frontend/src/utils/pdfQuestionCrop.js": "d13fb2eb943c1a074ca97d472ba6764eb1617776fc5b42b23780e749261d894a",
     "frontend/src/utils/preparationScope.js": "72add9f4e4f3a6ae064878e383dc81642bc18704a2e96f75972ae09f7176fcdc",
-    "frontend/tests/mathTextField.test.js": "f6221424f6a1b7a05b5dd96b5efcef96eab0d4b87f70d4229e9ae5f2c71afa36",
-    "routes/contentRoutes.js": "cfafa8028693516a54d0979002f2e6467c7b59db01114459d73c793d99049a39",
+    "frontend/tests/mathTextField.test.js": "e71aaf324defd5440b51c10e705f285237f318905cdcfa32e7025799637de008",
+    "routes/contentRoutes.js": "e9b14fe4c7ed86bc7af7280a45d1125619e90efe72fc97076fd183420a23d2cd",
     "routes/institutionAuthoringRoutes.js": "960dbec14011b159cfe487750da7cd47689762c1efde7bb4eec032f9b17d7207",
     "services/navtaPdfVisualService.js": "e32f0afb1d05c441ee601a9a721c9b055471e0fc079239713f4f89148866d4c4",
     "services/navtaPdfWatermark.js": "1694ce70999b347f57984bdd9e74412e07d64c54e13b90550d766c523b0db43f",
@@ -202,9 +203,9 @@
     "tests/pyqFileImport.integration.test.js": "07049168dad05619af7abe5c64674a5bb09d4f7a3e1085dafc7199ff80b40a21",
     "tests/teamChat.integration.test.js": "dd4470ece89643ec7efe26808e2a92349e640300ba1c5a79de1e58ba003656eb",
     "tests/teamChat.test.js": "2a74de11dfab6ee575326287880f783667248c37e49bc1d7d79691cd896df523",
-    "frontend/src/components/PYQQuestions.jsx": "c71352c3e0b6a3be7a01c85f37f7def6d151da888063dea2faae1076b937d940",
+    "frontend/src/components/PYQQuestions.jsx": "3ba10c5f768823deefed77b14add3f30821940d9a94839a2cb0e85a8f164de91",
     "frontend/src/hooks/useImportCooldown.js": "fe2598b50172358d7d1b2ff540e132c3dc06b3184f2817f4f95e9bee2661cdc2",
-    "frontend/src/utils/mathDisplay.js": "d6d2c11808b91c16335999dfa9cd8fecc09e3ad13649e87bec707ca94f5715b2",
+    "frontend/src/utils/mathDisplay.js": "a9b1b4e3e5857ed77189d0cd55ea95a7ec5ee77bb0e2eb1077e12cadd1f7df8e",
     "frontend/src/utils/navtaImport.js": "94c035c57e1e43d26467fa726a1a24aea4052e83e6bb8bc4a2f6e75edebf7af6",
     "frontend/tests/navtaImport.test.js": "11c965b171c4d904461e4ba599118d33278cbda4c0ffd5dd3dc741fbeca73170",
     "services/navtaAITransport.js": "407c2c99da3b0d7de85a68d3ec61aeb7e11fa772707b3506cee84526206c4c8b",
@@ -223,8 +224,8 @@
     "services/chapterRevisionImport.js": "e4f46e769eaa7d2e3b5297eeed069be8e25c168aa21de5042d56da2e0ec4dcce",
     "tests/chapterRevision.integration.test.js": "f059443db3cedf9d4342edd70ec3a0f96a61585e740f9e6c2fc843cdb4475a9e",
     "tests/chapterRevisionImport.test.js": "817f6ccbadf3c6cbf5005bde065b02588839545bd84a492f2cb8050549cbfc66",
-    "tests/navtaAIQuotaPartial.test.js": "e2f8901f5ce05467138d55fdba8d53064c0a1bfa9f0d9fdc51951926b83fb628",
-    "config/navtaChapters.js": "91267f9517477367e535a38577e567d3d7d9e2717c6eae67c71e510321427ae1",
+    "tests/navtaAIQuotaPartial.test.js": "dd30ef80143d22a4c16f4526b93781d6728ae49feab5c9ba0d9b2d63a61701a8",
+    "config/navtaChapters.js": "0b30b67f1fa36b1749e81a2df80b7aae041b8cbafc8fa5e952099dbe28ee5857",
     "config/ncertSchoolSyllabus.json": "255fa7fe0813b5030861ecebb12eb4756760ff9d6bc43d2e878d59b3fba8e605",
     "controllers/questionDuplicateController.js": "1668dc3beaae58ba0380e64141af1825d2a36eb04cd82204fb48515ac3659e50",
     "frontend/src/components/PdfScanCheck.jsx": "1db57204830ef667c71787919d147d569294f6e12876fd238eeab112bb10ae85",
@@ -236,9 +237,9 @@
     "frontend/src/pdfPreflight.css": "bff21ef628c63408951bba3078cbb52604c0c4f943d27fb6d0e87f14fc087e9b",
     "frontend/src/utils/pdfPreflight.js": "652f90213135424b54c46f9061ea8d9dd9104527803e22c2112e4425b199ec8b",
     "frontend/src/utils/pdfPreflightHandoff.js": "c2e346122242917e3acd1c85e01e9dfe2558d2594c4d0f2e9fc56836f649653b",
-    "frontend/src/utils/schoolSyllabus.js": "1904606bada7d8b0ee016a2f12821ce0e3393105a5e68bd021e2c813249d3f4e",
+    "frontend/src/utils/schoolSyllabus.js": "54ff9efca9776ba965ab14054cd9c585414414bceb4706cd7051c7e12e3835de",
     "frontend/tests/pdfPreflight.test.js": "79662a3e4df80de27359f50f03f2be9cb53b64fe38b3d2234b82bbe85d491fbb",
-    "frontend/tests/schoolSyllabus.test.js": "5d2273aaa9256b9980fc51db86fb3abd4aefccc91dcd4b7669d834ff15bc08a9",
+    "frontend/tests/schoolSyllabus.test.js": "eba3004dfef5f8b34a28c5719abca9d239af68edbedd1d885c4c53c674242fad",
     "models/QuestionDuplicateCleanup.js": "742ad2b116a174b8230f31a7c79bb19306f02afd74e040bdb5de8a5c8894ca9d",
     "routes/questionDuplicateRoutes.js": "708eb898c7249c7ff593fe6a1bbf52b2172257dec9e844aa9253c91e610c2321",
     "services/navtaQuestionBankService.js": "9d6897aa09195fa491f979ad1be3cdb868b52c336791052f035ce6125916dd53",
@@ -249,7 +250,7 @@
     "services/tochoBooks.js": "77ee77b8a7d02b8bdc1efe5628a09552297e7310aba66522c9b47d1dd0ba20db",
     "tests/questionDeduplication.integration.test.js": "11991f7c530a17e01436b5936e601fbe6f1b0a42824183063d65daf28a58e57d",
     "tests/questionDeduplication.test.js": "f4635f0a70d5acc36d15d11779c5dee0b08627df54f0ef59ba7bc34a459c8cc2",
-    "tests/schoolSyllabus.test.js": "e2baf94e8c5ced8e84ec3d92a9bfd7c47c7c731227bb39da1593f94c8c9ee588",
+    "tests/schoolSyllabus.test.js": "a21c19ed4ff96b016469de7b0605e1bb4e8b2245e79df929c048a7dab648e252",
     "frontend/tests/questionStudioScope.test.js": "fe0b4242d6fb7205ff980ee1110c48424f546db63672b82c23820efca812be08",
     "frontend/src/components/NotificationBell.css": "a017771d3bba7bbae08e9bc23c418c63aa8a2af945f33fc800d31eeee442b4f3",
     "frontend/src/components/NotificationBell.jsx": "4a93a42c0b7c924fbf064efe544f9bb6776858e59dd2150e71452fe527e0f0d2",
@@ -294,7 +295,8 @@
     "services/navtaMatching.js": "9fc025ae4a155f2ecd7b17563b617146ab5317c8eb6facbdbb215e59b9da6bc8",
     "services/navtaQuestionAttachments.js": "6ab955392cf932f24e07ff33dbbce7fd981713b2c491cba9bbf22ea31eaca68a",
     "tests/pyqReview.test.js": "6b715ec251bbe9c81ddf84db2c1dab39d7f9d3a121e0575ba41be559c538fb06",
-    "tests/questionStudioScan.test.js": "95ed6a4a37c11cf7ba29106565dbe9aa60c3699007065da5411dcf0fc2520946"
+    "tests/questionStudioScan.test.js": "95ed6a4a37c11cf7ba29106565dbe9aa60c3699007065da5411dcf0fc2520946",
+    "config/syllabusTracker.json": "86a88bbfba05e11d939b89e784cf7a96c818d37159621765a3fa89151d09cad1"
   },
   "dashboardEntryValidation": {
     "verifiedAt": "2026-12-05T12:58:18.795Z",
@@ -492,8 +494,7 @@
   "pendingBrowserChecks": [
     "Live institution-scoped question creation and duplicate preview after follow-up deployment",
     "Check home chat shortcut and staff release note after deployment",
-    "Check the live PYQ catalogue after deployment with an authorized admin account.",
-    "After deployment, check a real matching PDF and diagram crop with an authorized reviewer."
+    "Check the live PYQ catalogue after deployment with an authorized admin account."
   ],
   "revisionPdfRelease": {
     "passed": 122,
@@ -587,6 +588,13 @@
       "Matching columns, four mapping choices, incomplete table handling, image replacement and removal, custom scoring and exact duplicate protection.",
       "PYQ changes preserve original files and saved IDs and reject stale versions. Browser drafts are scoped by account, institution and review.",
       "Used fixtures for AI extraction and cloud image storage. No production account or content changes."
+    ]
+  },
+  "syllabusTracker": {
+    "baseline": "10920e074abfa191c99e3089943925e210c151d0",
+    "localChecks": [
+      "Matched 209 school tracker rows and 51 senior chapters to 262 unique class, subject and title combinations. Preserved textbook IDs.",
+      "Verified inline variable spacing, punctuation, source preservation, and vector options in admin, student, PYQ and paper rendering tests."
     ]
   }
 }
