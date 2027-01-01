@@ -66,6 +66,17 @@ function response() {
   };
 }
 
+test('Auto Detect subject cannot queue a junior NEET or JEE scan', async t => {
+  const create = t.mock.method(Job, 'create', async () => { throw new Error('Invalid inputs must not queue a job'); });
+  for (const exam of ['NEET', 'JEE']) {
+    const res = response();
+    await importQuestionsWithAI({ body: { exam, classLevel: 'VIII' }, file: { originalname: 'junior.pdf' } }, res);
+    assert.equal(res.statusCode, 400);
+    assert.match(res.body.message, /Boards/);
+  }
+  assert.equal(create.mock.callCount(), 0);
+});
+
 test('async import acknowledges upload before analysis and persists actionable provider failure', async t => {
   const res = response();
   const writes = [];

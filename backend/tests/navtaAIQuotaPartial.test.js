@@ -168,6 +168,44 @@ test('ordinary completed scans keep their existing result contract', async () =>
   assert.equal(result.verificationIncomplete, undefined);
 });
 
+test('PDF scanner sends class-specific chapter titles for school hints, Auto Detect and entrance subjects', async () => {
+  const prompts = [];
+  const service = loadService(path.join(__dirname, '../services/navtaAIImportService.js'), {
+    './navtaPdfVisualService': { renderPdfPages: async () => ({
+      pages: pages.slice(0, 1), totalPages: 1, renderedPages: 1, startPage: 1, endPage: 1, failedPages: [], truncated: false,
+    }) },
+    './navtaAIQuestionService': pageService(async input => {
+      prompts.push(input.parts[0].text.split('ADMIN HINTS:').at(-1));
+      return questionResponse(1, { subject: 'Biology', classLevel: 'Class 9', exam: 'NEET',
+        questionType: 'mcq', options: ['First', 'Second', 'Third', 'Fourth'], correctAnswer: 0,
+        chapter: 'The Fundamental Unit of Life' });
+    }),
+  });
+  const file = { originalname: 'school.pdf', buffer: Buffer.from('%PDF- synthetic source bytes') };
+  const scan = hints => service.analyseNavtaImport({ file, ...hints });
+  const fixed = await scan({ subject: 'Biology', classLevel: 'IX', chapter: 'The Fundamental Unit of Life' });
+  const item = fixed.acceptedQuestions[0];
+  assert.equal(item.subject, 'Science');
+  assert.equal(item.exam, 'Boards');
+  assert.equal(item.chapter, 'The Fundamental Unit of Life (Cell)');
+  assert.match(prompts[0], /Subject:\s*Science\s*Exam:\s*Boards\s*Class:\s*Class 9/);
+  assert.doesNotMatch(prompts[0], /Class 11|Polynomials/);
+  const byClass = await scan({ classLevel: 'Class 9' });
+  assert.equal(byClass.acceptedQuestions[0].subject, 'Science');
+  for (const subject of ['Science', 'Social Science', 'Maths']) assert.ok(prompts[1].includes(`[Class 9 / ${subject}]`));
+  assert.doesNotMatch(prompts[1], /Class 8|Class 10/);
+  const bySubject = await scan({ subject: 'Biology', exam: 'Boards' });
+  assert.equal(bySubject.acceptedQuestions[0].subject, 'Science');
+  assert.match(prompts[2], /\[Class 9 \/ Science\]/);
+  assert.match(prompts[2], /\[Class 11 \/ Biology\]/);
+  await scan({ subject: 'Biology', exam: 'NEET' });
+  assert.match(prompts[3], /\[Class 12 \/ Biology\]/);
+  assert.doesNotMatch(prompts[3], /\/ Science\]/);
+  assert.doesNotMatch(prompts.join('\n'), /\[object Object\]/);
+  await assert.rejects(scan({ classLevel: 'Class 9', exam: 'JEE' }), /preparation/);
+  assert.equal(prompts.length, 4, 'invalid hints must not consume AI quota');
+});
+
 test('PDF import propagates partial diagnostics and verification warning without claiming unread pages', async () => {
   const interruption = { code: 'NAVTA_AI_QUOTA', statusCode: 429, retryable: false, message: 'The AI daily quota was reached.', quota: { window: 'day', resource: 'requests', limit: 20 } };
   const warnings = [];
