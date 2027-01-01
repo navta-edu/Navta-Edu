@@ -29,7 +29,10 @@ import useImportCooldown from "../hooks/useImportCooldown";
 import usePdfScanCheck from '../hooks/usePdfScanCheck';
 import usePreparedPdf from '../hooks/usePreparedPdf';
 import PdfScanCheck from '../components/PdfScanCheck';
-import { SCHOOL_CHAPTERS, SCHOOL_SUBJECT_EXAMS, classesForPreparation, examsForPreparation } from '../utils/schoolSyllabus';
+import {
+  SCHOOL_CHAPTERS, SCHOOL_SUBJECT_EXAMS, authoringClasses, authoringExams, authoringSubjects,
+  changeAuthoringScope, normalizeAuthoringScope,
+} from '../utils/schoolSyllabus';
 import QuestionAttachments, { getQuestionAttachments, questionAttachmentRequest } from "../components/QuestionAttachments";
 
 const questionStatusLabels = {
@@ -1657,10 +1660,10 @@ export default function AdminNavtaTest() {
     onRestore: saved => {
       setImportFile(saved.importFile);
       setImportJobId(saved.importJobId);
-      setImportHints(saved.importHints);
+      setImportHints(normalizeAuthoringScope(saved.importHints));
       setPdfImportRange(saved.pdfImportRange);
       setImportDocumentInfo(saved.importDocumentInfo);
-      setAcceptedQuestions(saved.acceptedQuestions);
+      setAcceptedQuestions(saved.acceptedQuestions.map(normalizeAuthoringScope));
       setDroppedQuestions(saved.droppedQuestions);
       setActiveImportTab(saved.activeImportTab);
       setImportSummary(saved.importSummary);
@@ -1681,7 +1684,7 @@ export default function AdminNavtaTest() {
 
   function addReviewQuestion(format, droppedIndex) {
     const dropped = droppedQuestions[droppedIndex];
-    const fresh = newScanQuestion(importHints, acceptedQuestions.at(-1), format);
+    const fresh = normalizeAuthoringScope(newScanQuestion(importHints, acceptedQuestions.at(-1), format));
     const row = dropped ? {
       ...fresh, ...dropped, _importReviewId: fresh._importReviewId, drop: false, dropReason: '', needsReview: true
     } : fresh;
@@ -2217,34 +2220,15 @@ export default function AdminNavtaTest() {
       }
     };
 
-  const updateQuestionFilter =
-    (
-      field,
-      value
-    ) => {
-      setQuestionFilters(
-        (previous) => ({
-          ...previous,
-          [field]:
-            value,
-          ...(field ===
-          "subject"
-            ? {
-                exam: "",
-                classLevel:
-                  "",
-                chapter: "",
-              }
-            : {}),
-          ...(field ===
-          "classLevel"
-            ? {
-                chapter: "",
-              }
-            : {}),
-        })
-      );
-    };
+  const updateQuestionFilter = (field, value) => {
+    setQuestionFilters(previous => {
+      if (!['subject', 'classLevel', 'exam'].includes(field)) return { ...previous, [field]: value };
+      const next = changeAuthoringScope(previous, field, value);
+      // Empty filters mean all matches, including older questions without an exam tag.
+      if (field === 'exam' ? !value : !previous.exam) next.exam = '';
+      return next;
+    });
+  };
 
   const clearQuestionFilters =
     () => {
@@ -2312,40 +2296,22 @@ export default function AdminNavtaTest() {
     }));
   };
 
-  const handleSubjectChange = (
-    value
-  ) => {
-    setForm((previous) => ({
-      ...previous,
-      subject: value,
-      exam: "",
-      classLevel: "",
-      chapter: "",
+  const handleSubjectChange = (value) => {
+    setForm(previous => ({
+      ...changeAuthoringScope(previous, 'subject', value),
       questionType: "mcq", responseFormat: "mcq",
     }));
 
     setMessage("");
   };
 
-  const handleClassChange = (
-    value
-  ) => {
-    setForm((previous) => ({
-      ...previous,
-      classLevel: value,
-      chapter: "",
-      exam: examsForPreparation(previous.subject, value).includes(previous.exam) ? previous.exam : '',
-    }));
+  const handleClassChange = (value) => {
+    setForm(previous => changeAuthoringScope(previous, 'classLevel', value));
   };
 
-  const handleExamChange = (
-    value
-  ) => {
-    setForm((previous) => ({
-      ...previous,
-      exam: value,
-      classLevel: classesForPreparation(previous.subject, value).includes(previous.classLevel) ? previous.classLevel : '',
-      chapter: classesForPreparation(previous.subject, value).includes(previous.classLevel) ? previous.chapter : '',
+  const handleExamChange = (value) => {
+    setForm(previous => ({
+      ...changeAuthoringScope(previous, 'exam', value),
       questionType: "mcq", responseFormat: "mcq",
       optionA: "",
       optionB: "",
@@ -2361,7 +2327,7 @@ export default function AdminNavtaTest() {
   };
 
   const availableExams =
-    form.subject ? examsForPreparation(form.subject, form.classLevel) : [];
+    authoringExams(form.subject, form.classLevel);
 
   const availableChapters =
     form.subject &&
@@ -2554,51 +2520,11 @@ export default function AdminNavtaTest() {
   // AI IMPORT HELPERS
   // ===================================================
 
-  const updateImportHint = (
-    field,
-    value
-  ) => {
-    setImportHints(
-      (previous) => {
-        if (
-          field ===
-          "subject"
-        ) {
-          return {
-            ...previous,
-            subject:
-              value,
-            exam: "",
-            classLevel: "",
-            chapter: "",
-          };
-        }
-
-        if (
-          field ===
-          "classLevel"
-        ) {
-          return {
-            ...previous,
-            classLevel:
-              value,
-            chapter: "",
-            exam: examsForPreparation(previous.subject, value).includes(previous.exam) ? previous.exam : '',
-          };
-        }
-
-        return {
-          ...previous,
-          [field]:
-            value,
-        };
-      }
-    );
+  const updateImportHint = (field, value) => {
+    setImportHints(previous => changeAuthoringScope(previous, field, value));
   };
 
-  const availableImportExams =
-    importHints.subject ? examsForPreparation(importHints.subject, importHints.classLevel) : [];
-
+  const availableImportExams = authoringExams(importHints.subject, importHints.classLevel);
   const availableImportChapters =
     importHints.subject &&
     importHints.classLevel
@@ -2667,19 +2593,11 @@ export default function AdminNavtaTest() {
   };
 
   const normaliseAcceptedImportQuestion = (question = {}) => {
-    const subject =
-      importHints.subject ||
-      question.subject ||
-      "";
-
-    const exam = ["short", "long"].includes(question.questionType)
-      ? "Boards"
-      : importHints.exam || question.exam || "";
-
-    const classLevel =
-      importHints.classLevel ||
-      question.classLevel ||
-      "";
+    const { subject, exam, classLevel } = normalizeAuthoringScope({
+      subject: importHints.subject || question.subject,
+      exam: ["short", "long"].includes(question.questionType) ? "Boards" : importHints.exam || question.exam,
+      classLevel: importHints.classLevel || question.classLevel,
+    });
 
     const allowedChapters =
       subject && classLevel
@@ -2807,7 +2725,8 @@ export default function AdminNavtaTest() {
     }
     setImportFile(file); setImportJobId(''); setImportRetryable(false); clearImportReview();
     setPdfImportRange(metadata.range || emptyPdfImportRange);
-    setImportHints({ ...emptyImportHints, ...Object.fromEntries(['subject', 'classLevel', 'exam', 'chapter'].filter(key => typeof metadata[key] === 'string').map(key => [key, metadata[key]])) });
+    const { subject, classLevel, exam, chapter } = metadata;
+    setImportHints(normalizeAuthoringScope({ subject, classLevel, exam, chapter }));
   });
 
   const chooseImportFile = (event) => {
@@ -3328,58 +3247,23 @@ export default function AdminNavtaTest() {
                 return question;
               }
 
-              let updated = field === 'format'
-                ? changeScanFormat(question, value)
-                : { ...question, [field]: value };
+              let updated = { ...question, [field]: value };
+              if (field === 'format') updated = changeScanFormat(question, value);
+              if (['subject', 'classLevel', 'exam'].includes(field)) {
+                updated = changeAuthoringScope(question, field, value);
+              }
               if (field === 'maxMarks') {
                 updated.marksEstimated = false;
                 updated.customMarks = updated.questionType === 'mcq' && value !== '';
               }
-              if (field === 'exam' && value !== 'Boards' && updated.questionType !== 'mcq') {
+              if (field === 'exam' && updated.exam !== 'Boards' && updated.questionType !== 'mcq') {
                 updated = changeScanFormat(updated, 'mcq');
               }
               updated.importValidationError = '';
-
-              if (
-                field ===
-                "subject"
-              ) {
-                updated = {
-                  ...updated,
-                  exam: "",
-                  classLevel:
-                    "",
-                  chapter: "",
-                };
+              if (field === 'exam' && updated.exam !== 'Boards') {
+                updated.modelAnswer = '';
+                updated.keyPoints = [];
               }
-
-              if (
-                field ===
-                "classLevel"
-              ) {
-                updated = {
-                  ...updated,
-                  chapter: "",
-                };
-              }
-
-              if (
-                field ===
-                  "exam" &&
-                value !==
-                  "Boards"
-              ) {
-                updated = {
-                  ...updated,
-                  questionType:
-                    "mcq",
-                  modelAnswer:
-                    "",
-                  keyPoints:
-                    [],
-                };
-              }
-
               return updated;
             }
           )
@@ -5335,162 +5219,35 @@ export default function AdminNavtaTest() {
               </fieldset>
             )}
 
-            <div
-              className="admin-navta-grid four"
-              style={{
-                marginTop: "18px",
-              }}
-            >
-
-              <div className="admin-navta-field">
-                <label className="admin-navta-label">
-                  Subject Hint
-                </label>
-
-                <select
-                  className="admin-navta-select"
-                  disabled={importBusy || Boolean(importJobId)}
-                  value={
-                    importHints.subject
-                  }
-                  onChange={(event) =>
-                    updateImportHint(
-                      "subject",
-                      event.target.value
-                    )
-                  }
-                >
-                  <option value="">
-                    Auto Detect
-                  </option>
-
-                  {Object.keys(
-                    SUBJECT_EXAMS
-                  ).map(
-                    (subject) => (
-                      <option
-                        key={subject}
-                        value={subject}
-                      >
-                        {subject}
-                      </option>
-                    )
-                  )}
-                </select>
-              </div>
-
-              <div className="admin-navta-field">
-                <label className="admin-navta-label">
-                  Preparation Hint
-                </label>
-
-                <select
-                  className="admin-navta-select"
-                  value={
-                    importHints.exam
-                  }
-                  onChange={(event) =>
-                    updateImportHint(
-                      "exam",
-                      event.target.value
-                    )
-                  }
-                  disabled={
-                    importBusy || Boolean(importJobId) || !importHints.subject
-                  }
-                >
-                  <option value="">
-                    Auto Detect
-                  </option>
-
-                  {availableImportExams.map(
-                    (exam) => (
-                      <option
-                        key={exam}
-                        value={exam}
-                      >
-                        {exam}
-                      </option>
-                    )
-                  )}
-                </select>
-              </div>
-
-              <div className="admin-navta-field">
-                <label className="admin-navta-label">
-                  Class Hint
-                </label>
-
-                <select
-                  className="admin-navta-select"
-                  value={
-                    importHints.classLevel
-                  }
-                  onChange={(event) =>
-                    updateImportHint(
-                      "classLevel",
-                      event.target.value
-                    )
-                  }
-                  disabled={
-                    importBusy || Boolean(importJobId) || !importHints.subject
-                  }
-                >
-                  <option value="">
-                    Auto Detect
-                  </option>
-
-                  {classesForPreparation(importHints.subject, importHints.exam).map(
-                    (item) => (
-                      <option
-                        key={item}
-                        value={item}
-                      >
-                        {item}
-                      </option>
-                    )
-                  )}
-                </select>
-              </div>
-
-              <div className="admin-navta-field">
-                <label className="admin-navta-label">
-                  Chapter Hint
-                </label>
-
-                <select
-                  className="admin-navta-select"
-                  value={
-                    importHints.chapter
-                  }
-                  onChange={(event) =>
-                    updateImportHint(
-                      "chapter",
-                      event.target.value
-                    )
-                  }
-                  disabled={
-                    importBusy || Boolean(importJobId) || !importHints.subject ||
-                    !importHints.classLevel
-                  }
-                >
-                  <option value="">
-                    Auto Detect
-                  </option>
-
-                  {availableImportChapters.map(
-                    (chapter) => (
-                      <option
-                        key={chapter}
-                        value={chapter}
-                      >
-                        {chapter}
-                      </option>
-                    )
-                  )}
-                </select>
-              </div>
-
+            <p className="mt-4 text-sm" id="navta-grade-help">
+              Classes 6–10 use Boards. Choose Science for Biology, Chemistry or Physics.
+            </p>
+            <div className="admin-navta-grid four mt-2">
+              {[
+                ['classLevel', 'Class Hint', authoringClasses(importHints.subject, importHints.exam)],
+                ['subject', 'Subject Hint', authoringSubjects(importHints.classLevel)],
+                ['exam', 'Preparation Hint', availableImportExams],
+                ['chapter', 'Chapter Hint', availableImportChapters],
+              ].map(([field, label, choices]) => {
+                const boardsOnly = field === 'exam' && importHints.classLevel && choices.length === 1;
+                return (
+                  <div className="admin-navta-field" key={field}>
+                    <label htmlFor={'navta-hint-' + field} className="admin-navta-label">{label}</label>
+                    <select
+                      id={'navta-hint-' + field}
+                      className="admin-navta-select"
+                      aria-describedby={field === 'subject' ? 'navta-grade-help' : undefined}
+                      value={importHints[field]}
+                      onChange={event => updateImportHint(field, event.target.value)}
+                      disabled={importBusy || Boolean(importJobId) || Boolean(boardsOnly) ||
+                        (field === 'chapter' && !choices.length)}
+                    >
+                      {!boardsOnly && <option value="">Auto Detect</option>}
+                      {choices.map(choice => <option key={choice} value={choice}>{choice}</option>)}
+                    </select>
+                  </div>
+                );
+              })}
             </div>
 
             <PdfScanCheck file={importFile} target="question-studio" subject={importHints.subject} check={importPdfCheck}
@@ -5675,7 +5432,7 @@ export default function AdminNavtaTest() {
                             question,
                             index
                           ) => {
-                            const questionExams = question.subject ? examsForPreparation(question.subject, question.classLevel) : [];
+                            const questionExams = authoringExams(question.subject, question.classLevel);
 
                             const questionChapters =
                               question.subject &&
@@ -5753,7 +5510,7 @@ export default function AdminNavtaTest() {
                                     </label>
 
                                     <select
-                                      className="admin-navta-select"
+                                      className="admin-navta-select" aria-label={'Question ' + (index + 1) + ' subject'}
                                       value={
                                         question.subject ||
                                         ""
@@ -5770,9 +5527,7 @@ export default function AdminNavtaTest() {
                                         Select Subject
                                       </option>
 
-                                      {Object.keys(
-                                        SUBJECT_EXAMS
-                                      ).map(
+                                      {authoringSubjects(question.classLevel).map(
                                         (
                                           subject
                                         ) => (
@@ -5799,7 +5554,7 @@ export default function AdminNavtaTest() {
                                     </label>
 
                                     <select
-                                      className="admin-navta-select"
+                                      className="admin-navta-select" aria-label={'Question ' + (index + 1) + ' preparation'}
                                       value={
                                         question.exam ||
                                         ""
@@ -5811,9 +5566,7 @@ export default function AdminNavtaTest() {
                                           event.target.value
                                         )
                                       }
-                                      disabled={
-                                        !question.subject
-                                      }
+                                      disabled={Boolean(question.classLevel) && questionExams.length === 1}
                                     >
                                       <option value="">
                                         Select Preparation
@@ -5846,7 +5599,7 @@ export default function AdminNavtaTest() {
                                     </label>
 
                                     <select
-                                      className="admin-navta-select"
+                                      className="admin-navta-select" aria-label={'Question ' + (index + 1) + ' class'}
                                       value={
                                         question.classLevel ||
                                         ""
@@ -5863,7 +5616,7 @@ export default function AdminNavtaTest() {
                                         Select Class
                                       </option>
 
-                                      {classesForPreparation(question.subject, question.exam).map(
+                                      {authoringClasses(question.subject, question.exam).map(
                                         (
                                           item
                                         ) => (
@@ -5890,7 +5643,7 @@ export default function AdminNavtaTest() {
                                     </label>
 
                                     <select
-                                      className="admin-navta-select"
+                                      className="admin-navta-select" aria-label={'Question ' + (index + 1) + ' chapter'}
                                       value={
                                         question.chapter ||
                                         ""
@@ -6439,7 +6192,7 @@ export default function AdminNavtaTest() {
                   {Object.entries(questionStatusLabels).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
                 </select>
                 <select
-                  className="admin-navta-select"
+                  className="admin-navta-select" aria-label="Filter by subject"
                   value={questionFilters.subject}
                   onChange={(event) =>
                     updateQuestionFilter(
@@ -6452,9 +6205,7 @@ export default function AdminNavtaTest() {
                     All Subjects
                   </option>
 
-                  {Object.keys(
-                    SUBJECT_EXAMS
-                  ).map(
+                  {authoringSubjects(questionFilters.classLevel).map(
                     (subject) => (
                       <option
                         key={subject}
@@ -6467,7 +6218,7 @@ export default function AdminNavtaTest() {
                 </select>
 
                 <select
-                  className="admin-navta-select"
+                  className="admin-navta-select" aria-label="Filter by preparation"
                   value={questionFilters.exam}
                   onChange={(event) =>
                     updateQuestionFilter(
@@ -6475,15 +6226,12 @@ export default function AdminNavtaTest() {
                       event.target.value
                     )
                   }
-                  disabled={
-                    !questionFilters.subject
-                  }
                 >
                   <option value="">
                     All Preparations
                   </option>
 
-                  {(questionFilters.subject ? examsForPreparation(questionFilters.subject, questionFilters.classLevel) : []).map(
+                  {authoringExams(questionFilters.subject, questionFilters.classLevel).map(
                     (exam) => (
                       <option
                         key={exam}
@@ -6496,7 +6244,7 @@ export default function AdminNavtaTest() {
                 </select>
 
                 <select
-                  className="admin-navta-select"
+                  className="admin-navta-select" aria-label="Filter by class"
                   value={questionFilters.classLevel}
                   onChange={(event) =>
                     updateQuestionFilter(
@@ -6509,7 +6257,7 @@ export default function AdminNavtaTest() {
                     All Classes
                   </option>
 
-                  {(questionFilters.subject ? classesForPreparation(questionFilters.subject, questionFilters.exam) : CLASSES).map(
+                  {authoringClasses(questionFilters.subject, questionFilters.exam).map(
                     (item) => (
                       <option
                         key={item}
@@ -6522,7 +6270,7 @@ export default function AdminNavtaTest() {
                 </select>
 
                 <select
-                  className="admin-navta-select"
+                  className="admin-navta-select" aria-label="Filter by chapter"
                   value={questionFilters.chapter}
                   onChange={(event) =>
                     updateQuestionFilter(
@@ -6860,8 +6608,6 @@ export default function AdminNavtaTest() {
 
           <div hidden={studioView !== 'advanced'}><AdvancedQuestionAuthoring
             renderText={renderNavtaContent}
-            subjects={SUBJECT_EXAMS}
-            classes={CLASSES}
             chapters={CHAPTERS}
             difficulties={DIFFICULTIES}
             buildHeaders={buildAdminHeaders}
@@ -6890,7 +6636,7 @@ export default function AdminNavtaTest() {
                     </label>
 
                     <select
-                      className="admin-navta-select"
+                      className="admin-navta-select" aria-label="Manual question subject"
                       value={
                         form.subject
                       }
@@ -6905,9 +6651,7 @@ export default function AdminNavtaTest() {
                         Select Subject
                       </option>
 
-                      {Object.keys(
-                        SUBJECT_EXAMS
-                      ).map(
+                      {authoringSubjects(form.classLevel).map(
                         (
                           subject
                         ) => (
@@ -6934,7 +6678,7 @@ export default function AdminNavtaTest() {
                     </label>
 
                     <select
-                      className="admin-navta-select"
+                      className="admin-navta-select" aria-label="Manual question preparation"
                       value={
                         form.exam
                       }
@@ -6943,9 +6687,7 @@ export default function AdminNavtaTest() {
                           event.target.value
                         )
                       }
-                      disabled={
-                        !form.subject
-                      }
+                      disabled={Boolean(form.classLevel) && availableExams.length === 1}
                       required
                     >
                       <option value="">
@@ -6979,7 +6721,7 @@ export default function AdminNavtaTest() {
                     </label>
 
                     <select
-                      className="admin-navta-select"
+                      className="admin-navta-select" aria-label="Manual question class"
                       value={
                         form.classLevel
                       }
@@ -6988,16 +6730,13 @@ export default function AdminNavtaTest() {
                           event.target.value
                         )
                       }
-                      disabled={
-                        !form.subject
-                      }
                       required
                     >
                       <option value="">
                         Select Class
                       </option>
 
-                      {classesForPreparation(form.subject, form.exam).map(
+                      {authoringClasses(form.subject, form.exam).map(
                         (
                           item
                         ) => (
@@ -7024,7 +6763,7 @@ export default function AdminNavtaTest() {
                     </label>
 
                     <select
-                      className="admin-navta-select"
+                      className="admin-navta-select" aria-label="Manual question chapter"
                       value={
                         form.chapter
                       }

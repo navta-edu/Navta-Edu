@@ -26,9 +26,10 @@ import { appendCropAnswer, cropDefaultMarks } from '../utils/cropQuestionSubmiss
 import { questionImageTypes, validateImages } from '../utils/questionImageEdits';
 import PdfScanCheck from '../components/PdfScanCheck';
 import { PDF_DEVICE_LIMITS } from '../utils/pdfPreflight';
-import { classesForPreparation, examsForPreparation } from '../utils/schoolSyllabus';
 import {
-  SUBJECT_EXAMS,
+  authoringClasses, authoringExams, authoringSubjects, changeAuthoringScope, normalizeAuthoringScope,
+} from '../utils/schoolSyllabus';
+import {
   DIFFICULTIES,
   CHAPTERS,
 } from "./AdminNavtaTest";
@@ -39,6 +40,12 @@ import {
 
 function buildAdminHeaders(extraHeaders = {}) {
   return getAuthenticatedHeaders(extraHeaders);
+}
+
+function cropScope({ subject = "", exam = "", classLevel = "", chapter = "" }) {
+  const scope = normalizeAuthoringScope({ subject, exam, classLevel, chapter });
+  if (!CHAPTERS[scope.subject]?.[scope.classLevel]?.includes(scope.chapter)) return { ...scope, chapter: "" };
+  return scope;
 }
 
 const fieldClass =
@@ -114,10 +121,10 @@ function ScopedCropper({ ownerId, institutionId }) {
   const [removeFaintWatermark, setRemoveFaintWatermark] = useState(true);
   const [watermarkStrength, setWatermarkStrength] = useState(10);
 
-  const [subject, setSubject] = useState("");
-  const [exam, setExam] = useState("");
-  const [classLevel, setClassLevel] = useState("");
-  const [chapter, setChapter] = useState("");
+  const [scope, setScope] = useState({ subject: "", exam: "", classLevel: "", chapter: "" });
+  const { subject, exam, classLevel, chapter } = scope;
+  const availableExams = authoringExams(subject, classLevel);
+  const boardsOnly = Boolean(classLevel) && availableExams.length === 1;
   const [difficulty, setDifficulty] = useState("");
   const [questionType, setQuestionType] = useState("mcq");
   const [correctAnswer, setCorrectAnswer] = useState("");
@@ -140,10 +147,11 @@ function ScopedCropper({ ownerId, institutionId }) {
     setAnswerDetails(emptyAnswerDetails);
   };
 
-  const availableExams = useMemo(
-    () => (subject ? examsForPreparation(subject, classLevel) : []),
-    [subject, classLevel]
-  );
+  function updateScope(field, value) {
+    const next = changeAuthoringScope(scope, field, value);
+    setScope(next);
+    if (isWritten && next.exam !== "Boards") setQuestionType("mcq");
+  }
 
   const availableChapters = useMemo(
     () =>
@@ -302,10 +310,7 @@ function ScopedCropper({ ownerId, institutionId }) {
     onRestore: async saved => {
       const opened = await handlePdfFile({ target: { files: [saved.pdfFile] } }, saved.pageNumber);
       if (!opened) throw new Error("Could not reopen the draft PDF. Its saved copy is still available.");
-      setSubject(saved.subject);
-      setExam(saved.exam);
-      setClassLevel(saved.classLevel);
-      setChapter(saved.chapter);
+      setScope(cropScope(saved));
       setDifficulty(saved.difficulty);
       setQuestionType(saved.questionType);
       setAnswerDetails(saved.answerDetails);
@@ -326,11 +331,11 @@ function ScopedCropper({ ownerId, institutionId }) {
 
   const preparedMessage = usePreparedPdf('cropper', async (file, metadata) => {
     if (saving || readingImage || pdfLoading || hasDraft) throw new Error('Save or clear the current crop before loading another PDF.');
-    for (const [key, setter] of Object.entries({ subject: setSubject, exam: setExam, classLevel: setClassLevel, chapter: setChapter })) {
-      if (typeof metadata[key] === 'string') setter(metadata[key]);
-    }
     const loaded = await handlePdfFile({ target: { files: [file], value: '' } }, metadata.range?.startPage);
     if (!loaded) throw new Error('The PDF could not open in the cropper. Its prepared copy is kept; retry loading it.');
+    const next = cropScope(metadata);
+    setScope(next);
+    if (isWritten && next.exam !== "Boards") setQuestionType("mcq");
   }, { enabled: draft.ready && !draft.pending });
 
   async function replacePreview(file) {
@@ -954,23 +959,20 @@ function ScopedCropper({ ownerId, institutionId }) {
             <h2 className="font-extrabold text-slate-900 dark:text-white">
               3. Question Classification
             </h2>
+            <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
+              For Classes 6–10, use Boards. Physics, Chemistry and Biology are grouped under Science.
+            </p>
 
             <div className="mt-5 space-y-4">
               <div>
                 <label className={labelClass}>Subject</label>
                 <select
                   value={subject}
-                  onChange={(event) => {
-                    setSubject(event.target.value);
-                    setExam("");
-                    if (isWritten) setQuestionType("mcq");
-                    setClassLevel("");
-                    setChapter("");
-                  }}
+                  onChange={(event) => updateScope("subject", event.target.value)}
                   className={fieldClass}
                 >
                   <option value="">Select subject</option>
-                  {Object.keys(SUBJECT_EXAMS).map((item) => (
+                  {authoringSubjects(classLevel).map((item) => (
                     <option key={item} value={item}>
                       {item}
                     </option>
@@ -982,15 +984,11 @@ function ScopedCropper({ ownerId, institutionId }) {
                 <label className={labelClass}>Preparation</label>
                 <select
                   value={exam}
-                  disabled={!subject}
-                  onChange={(event) => {
-                    const nextExam = event.target.value;
-                    setExam(nextExam);
-                    if (nextExam !== "Boards" && isWritten) setQuestionType("mcq");
-                  }}
+                  disabled={!subject || boardsOnly}
+                  onChange={(event) => updateScope("exam", event.target.value)}
                   className={`${fieldClass} disabled:opacity-50`}
                 >
-                  <option value="">Select preparation</option>
+                  {!boardsOnly && <option value="">Select preparation</option>}
                   {availableExams.map((item) => (
                     <option key={item} value={item}>
                       {item}
@@ -1003,15 +1001,11 @@ function ScopedCropper({ ownerId, institutionId }) {
                 <label className={labelClass}>Class</label>
                 <select
                   value={classLevel}
-                  disabled={!subject}
-                  onChange={(event) => {
-                    setClassLevel(event.target.value);
-                    setChapter("");
-                  }}
-                  className={`${fieldClass} disabled:opacity-50`}
+                  onChange={(event) => updateScope("classLevel", event.target.value)}
+                  className={fieldClass}
                 >
                   <option value="">Select class</option>
-                  {classesForPreparation(subject, exam).map((item) => (
+                  {authoringClasses(subject, exam).map((item) => (
                     <option key={item} value={item}>
                       {item}
                     </option>
@@ -1024,7 +1018,7 @@ function ScopedCropper({ ownerId, institutionId }) {
                 <select
                   value={chapter}
                   disabled={!subject || !classLevel}
-                  onChange={(event) => setChapter(event.target.value)}
+                  onChange={(event) => updateScope("chapter", event.target.value)}
                   className={`${fieldClass} disabled:opacity-50`}
                 >
                   <option value="">Select chapter</option>

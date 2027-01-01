@@ -4,7 +4,9 @@ import { getAuthenticatedHeaders } from "../utils/portalTest";
 import usePdfScanCheck from '../hooks/usePdfScanCheck';
 import usePreparedPdf from '../hooks/usePreparedPdf';
 import PdfScanCheck from '../components/PdfScanCheck';
-import { classesForPreparation, examsForPreparation } from '../utils/schoolSyllabus';
+import {
+  authoringClasses, authoringExams, authoringSubjects, changeAuthoringScope, normalizeAuthoringScope,
+} from '../utils/schoolSyllabus';
 
 const active = new Set(["scanning", "routing"]);
 const labels = { uploading: "Uploading", scanning: "Scanning", routing: "Sorting content", failed: "Needs attention", complete: "Complete" };
@@ -52,7 +54,8 @@ export default function Tocho() {
     if (uploadStatus || starting || isActive) throw new Error('Finish the current book import before loading a prepared PDF.');
     setFile(preparedFile);
     setTitle(String(metadata.title || preparedFile.name.replace(/\.pdf$/i, '')).slice(0, 160));
-    setHints(value => ({ ...value, ...Object.fromEntries(['subject', 'classLevel', 'exam'].filter(key => typeof metadata[key] === 'string').map(key => [key, metadata[key]])) }));
+    const { subject = "", classLevel = "", exam = "" } = metadata;
+    setHints(normalizeAuthoringScope({ subject, classLevel, exam }));
   });
   const setJob = current => setJobs(previous => [current, ...previous.filter(item => item._id !== current._id)]);
 
@@ -143,6 +146,12 @@ export default function Tocho() {
   }
 
   const scannedLabel = job?.format === "pdf" ? "pages" : "text sections";
+  const choices = {
+    subject: authoringSubjects(hints.classLevel).filter(value => config?.subjects.includes(value)),
+    classLevel: authoringClasses(hints.subject, hints.exam).filter(value => config?.classes.includes(value)),
+    exam: authoringExams(hints.subject, hints.classLevel).filter(value => config?.exams.includes(value)),
+  };
+  const boardsOnly = Boolean(hints.classLevel) && choices.exam.length === 1;
   return (
     <main className="mx-auto max-w-6xl space-y-6 p-4 text-slate-900 dark:text-slate-100 sm:p-6">
       <header>
@@ -168,16 +177,15 @@ export default function Tocho() {
             </label>
             <fieldset className="grid gap-2 sm:grid-cols-3">
               <legend className="mb-2 text-sm font-semibold">Curriculum hints (optional)</legend>
-              {Object.entries({ subject: config?.subjects, classLevel: config?.classes, exam: config?.exams }).map(([key, values]) => (
+              <p className="text-xs text-slate-600 dark:text-slate-300 sm:col-span-3">
+                For Classes 6–10, use Boards. Physics, Chemistry and Biology are grouped under Science.
+              </p>
+              {Object.entries(choices).map(([key, values]) => (
                 <label className="space-y-1 text-sm" key={key}><span>{fields[key]}</span>
-                  <select className={input} value={hints[key]} onChange={event => setHints(previous => {
-                    const next = { ...previous, [key]: event.target.value };
-                    if (next.subject && !classesForPreparation(next.subject, next.exam).includes(next.classLevel)) next.classLevel = '';
-                    if (next.subject && !examsForPreparation(next.subject, next.classLevel).includes(next.exam)) next.exam = '';
-                    return next;
-                  })}>
-                    <option value="">Auto detect</option>
-                    {(key === 'classLevel' && hints.subject ? classesForPreparation(hints.subject, hints.exam) : key === 'exam' && hints.subject ? examsForPreparation(hints.subject, hints.classLevel) : values || []).map(value => <option key={value}>{value}</option>)}
+                  <select className={input} value={hints[key]} disabled={key === 'exam' && boardsOnly}
+                    onChange={event => setHints(changeAuthoringScope(hints, key, event.target.value))}>
+                    {!(key === 'exam' && boardsOnly) && <option value="">Auto detect</option>}
+                    {values.map(value => <option key={value}>{value}</option>)}
                   </select>
                 </label>
               ))}
