@@ -1,6 +1,9 @@
 const path = require("path");
 const chapterCatalog = require("../config/navtaChapters");
-const { SUBJECTS, CLASS_LEVELS, normalizeSubject: normalizeSchoolSubject, normalizeClass, isPreparationSubject } = require("./schoolSubjects");
+const {
+  SUBJECTS, CLASS_LEVELS, normalizeSubject: normalizeSchoolSubject, normalizeClass,
+  isPreparationSubject, subjectsForClass, normalizeScanSubject, isSchoolClass,
+} = require("./schoolSubjects");
 
 const {
   renderPdfPages,
@@ -50,6 +53,25 @@ const VALID_QUESTION_TYPES = new Set([
 // =====================================================
 
 const getAllowedChapters = (subject, classLevel) => chapterCatalog.getChaptersForSubject(subject, classLevel);
+
+function scanChapterList({ subject, classLevel, exam }) {
+  if (!subject && !classLevel) return [];
+
+  // Auto Detect may cover several classes or subjects. Always query one class
+  // at a time so the AI receives chapter titles instead of catalog objects.
+  const chapters = [];
+  for (const level of classLevel ? [classLevel] : CLASS_LEVELS) {
+    const selected = normalizeScanSubject(subject, level);
+    for (const course of subjectsForClass(level, exam || "Boards")) {
+      if (selected && selected !== course) continue;
+      const titles = getAllowedChapters(course, level);
+      if (classLevel && subject) return titles;
+      if (titles.length) chapters.push(`[${level} / ${course}]`, ...titles);
+    }
+  }
+  if (chapters.length) chapters.unshift("Use the bracketed class and subject for each group. Return only the title in chapter.");
+  return chapters;
+}
 
 // =====================================================
 // SETTINGS
@@ -774,6 +796,10 @@ const validateDetectedQuestion = (
       hints?.classLevel
     );
 
+  const classLevel = hintedClassLevel || normalizeClassLevel(rawQuestion?.classLevel);
+  const subject = normalizeScanSubject(hintedSubject || rawQuestion?.subject, classLevel);
+  const exam = hintedExam || (isSchoolClass(hintedClassLevel) ? "Boards" : normalizeExam(rawQuestion?.exam));
+
   const hintedChapter =
     cleanString(
       hints?.chapter
@@ -826,23 +852,9 @@ const validateDetectedQuestion = (
         rawQuestion?.question
       ),
 
-    subject:
-      hintedSubject ||
-      normalizeSubject(
-        rawQuestion?.subject
-      ),
-
-    exam:
-      hintedExam ||
-      normalizeExam(
-        rawQuestion?.exam
-      ),
-
-    classLevel:
-      hintedClassLevel ||
-      normalizeClassLevel(
-        rawQuestion?.classLevel
-      ),
+    subject,
+    exam: exam || (isSchoolClass(classLevel) ? "Boards" : ""),
+    classLevel,
 
     chapter:
       hintedChapter ||
@@ -996,7 +1008,8 @@ const validateDetectedQuestion = (
     [];
 
   if (question.questionType === "short" || question.questionType === "long") {
-    question.exam = "Boards";
+    // Keep an incompatible junior entrance selection visible to validation.
+    if (!isSchoolClass(classLevel)) question.exam = "Boards";
     question.options = [];
     question.correctAnswer = null;
     question.needsReview = true;
@@ -2320,50 +2333,31 @@ const analyseNavtaImport =
     // NORMALIZE ADMIN SELECTIONS
     // =================================================
 
+    const level = normalizeClassLevel(classLevel);
     const hints = {
-      subject:
-        normalizeSubject(
-          subject
-        ),
-
-      exam:
-        normalizeExam(
-          exam
-        ),
-
-      classLevel:
-        normalizeClassLevel(
-          classLevel
-        ),
-
-      chapter:
-        cleanString(
-          chapter
-        ),
+      subject: normalizeScanSubject(subject, level),
+      exam: normalizeExam(exam) || (isSchoolClass(level) ? "Boards" : ""),
+      classLevel: level,
+      chapter: cleanString(chapter),
     };
 
     // =================================================
     // GET CHAPTER WHITELIST
     // =================================================
 
-    hints.allowedChapters =
-      getAllowedChapters(
-        hints.subject,
-        hints.classLevel
-      );
+    hints.allowedChapters = scanChapterList(hints);
+    if ((hints.subject || level) && !hints.allowedChapters.length) {
+      throw new Error("Choose a subject and preparation available for this class.");
+    }
 
     // =================================================
     // VALIDATE SELECTED CHAPTER
     // =================================================
 
-    if (
-      hints.chapter &&
-      hints.allowedChapters.length >
-        0 &&
-      !hints.allowedChapters.includes(
-        hints.chapter
-      )
-    ) {
+    if (hints.chapter && hints.subject && level) {
+      hints.chapter = chapterCatalog.canonicalChapterName(hints.subject, level, hints.chapter) || hints.chapter;
+    }
+    if (hints.chapter && hints.allowedChapters.length && !hints.allowedChapters.includes(hints.chapter)) {
       throw new Error(
         `Invalid chapter "${hints.chapter}" for ${hints.subject} ${hints.classLevel}.`
       );
