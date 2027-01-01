@@ -3,7 +3,7 @@ const NavtaAIImportJob = require("../models/NavtaAIImportJob");
 const { saveUniqueQuestion, saveUniqueQuestions } = require('../services/questionDeduplication');
 const { matchingFields } = require('../services/navtaMatching');
 const { customObjectiveMarks } = require('../services/navtaScoring');
-const { normalizeSubject: canonicalSubject, normalizeClass: canonicalClass, isPreparationSubject } = require('../services/schoolSubjects');
+const { normalizeSubject: canonicalSubject, normalizeClass: canonicalClass, isPreparationSubject, isSchoolClass } = require('../services/schoolSubjects');
 const { publicQuotaMetadata } = require("../services/navtaAITransport");
 const Result = require("../models/Result");
 const Student = require("../models/Student");
@@ -2132,6 +2132,11 @@ exports.importQuestionsWithAI = async (req, res) => {
       startPage,
       endPage,
     } = req.body || {};
+
+    // Auto Detect may leave the subject blank, so check the class before queueing too.
+    if (isEntrancePreparation(exam) && isSchoolClass(classLevel)) {
+      return res.status(400).json({ success: false, message: "Choose Boards for Classes 6–10. NEET and JEE are for Classes 11–12." });
+    }
 
     const fileType = String(req.file.originalname || "").split(".").pop().toLowerCase();
     const readPage = (value) => {
