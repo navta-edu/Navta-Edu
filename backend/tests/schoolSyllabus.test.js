@@ -143,6 +143,77 @@ test('question scanning accepts school aliases/current chapters and rejects a di
   assert.equal(science.question.chapter, 'Nature’s Treasures', 'punctuation aliases preserve the current chapter identity');
 });
 
+test('junior scans use the selected class and its Science chapters even when the model predicts a senior exam', () => {
+  const raw = { question: 'Which statement is correct?', classLevel: 'XI', exam: 'NEET',
+    questionType: 'mcq', options: ['First','Second','Third','Fourth'], correctAnswer: 1 };
+  for (const classLevel of chapters.getClassesForSubject('Science')) {
+    const chapter = chapters.getChaptersForSubject('Science', classLevel)[0];
+    for (const subject of ['Biology', 'Chemistry', 'Physics']) {
+      assert.equal(subjects.isPreparationSubject(subject, classLevel, 'Boards'), true, 'legacy records remain readable');
+      for (const hints of [{ classLevel }, { classLevel, subject, exam: 'Boards' }]) {
+        const result = validateDetectedQuestion({ ...raw, subject, chapter }, hints);
+        assert.equal(result.valid, true, result.reasons.join(', '));
+        assert.equal(result.question.subject, 'Science');
+        assert.equal(result.question.classLevel, classLevel);
+        assert.equal(result.question.exam, 'Boards');
+        assert.equal(result.question.chapter, chapter);
+      }
+    }
+  }
+  const junior = { ...raw, subject: 'Biology', classLevel: 'IX', chapter: 'The Fundamental Unit of Life', exam: 'Boards' };
+  const auto = validateDetectedQuestion(junior);
+  assert.equal(auto.valid, true);
+  assert.equal(auto.question.subject, 'Science');
+  assert.equal(auto.question.chapter, 'The Fundamental Unit of Life (Cell)');
+  assert.equal(validateDetectedQuestion({ ...junior, chapter: 'Atoms' }).valid, false);
+  for (const exam of ['NEET', 'JEE']) {
+    for (const questionType of ['mcq', 'short']) {
+      assert.equal(validateDetectedQuestion({ ...junior, questionType }, { exam, classLevel: 'IX' }).valid, false);
+    }
+  }
+  for (const [subject, chapter, exam] of [['Biology', 'Biomolecules', 'NEET'], ['Physics', 'Units and Measurements', 'JEE']]) {
+    const result = validateDetectedQuestion({ ...raw, subject, chapter, exam });
+    assert.equal(result.valid, true, result.reasons.join(', '));
+    assert.equal(result.question.subject, subject);
+    assert.equal(result.question.exam, exam);
+  }
+});
+
+test('Tocho classifies all three junior subjects and rejects invalid school exam hints', () => {
+  const { classifyQuestion } = require('../services/tochoScan');
+  for (const subject of ['Science', 'Social Science', 'Maths']) {
+    const chapter = chapters.getChaptersForSubject(subject, 'Class 8')[0];
+    const item = { subject: subject === 'Science' ? 'Physics' : subject, classLevel: 'Class 12', exam: 'JEE',
+      questionType: 'mcq', options: ['First','Second','Third','Fourth'], chapter };
+    const school = classifyQuestion(item, { classLevel: 'Class 8' });
+    assert.equal(school.subject, subject);
+    assert.equal(school.exam, 'Boards');
+    assert.equal(school.classLevel, 'Class 8');
+    assert.equal(school.chapter, chapter);
+    assert.equal(classifyQuestion(item, { classLevel: 'Class 8', exam: 'NEET' }), null);
+    assert.equal(classifyQuestion({ ...item, questionType: 'short' }, { classLevel: 'Class 8', exam: 'JEE' }), null);
+  }
+});
+
+test('Tocho checks school hints before starting a book upload and stores the combined Science subject', async t => {
+  const { admin } = require('../routes/tochoRoutes');
+  const books = require('../services/tochoBooks');
+  const create = t.mock.method(books, 'createJob', async ({ hints }) => ({ hints }));
+  const handler = admin.stack.find(layer => layer.route?.path === '/jobs' && layer.route.methods.post).route.stack[0].handle;
+  async function upload(hints) {
+    const res = { status(code) { this.code = code; return this; }, json(data) { this.data = data; } };
+    await handler({ user: { _id: 'admin' }, body: { fileName: 'book.pdf', size: 200, fingerprint: 'a'.repeat(64), hints } }, res, assert.fail);
+    return res;
+  }
+  const chapter = chapters.getChaptersForSubject('Science', 'Class 10')[0];
+  const result = await upload({ classLevel: 'Class 10', subject: 'Biology', chapter });
+  assert.equal(result.code, 201);
+  assert.deepEqual(result.data.job.hints, { subject: 'Science', classLevel: 'Class 10', exam: 'Boards', chapter });
+  assert.equal((await upload({ classLevel: 'Class 6', exam: 'JEE' })).code, 400);
+  assert.equal((await upload({ subject: 'Social Science', exam: 'NEET' })).code, 400);
+  assert.equal(create.mock.callCount(), 1);
+});
+
 test('manual and PDF revision identities support school chapters only for Boards', () => {
   for (const subject of ['Maths','Science','Social Science']) {
     const key = { subject, classLevel:'Class 9', exam:'Boards', chapter:chapters.getChaptersForSubject(subject,'Class 9')[0] };

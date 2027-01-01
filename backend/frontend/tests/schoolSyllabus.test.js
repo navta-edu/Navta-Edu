@@ -26,6 +26,46 @@ test('student school pickers show NCERT subjects with Boards and valid class ran
   assert.equal(syllabus.classesForPreparation('Maths','Boards').length, 7);
 });
 
+test('question authors can start with any school grade or a separate science subject', () => {
+  const { authoringClasses, authoringExams, authoringSubjects, changeAuthoringScope: select } = syllabus;
+  const grades = ['Class 6','Class 7','Class 8','Class 9','Class 10'];
+  assert.deepEqual(authoringClasses('', ''), [...grades, 'Class 11', 'Class 12']);
+  for (const level of grades) {
+    const scope = select({}, 'classLevel', level);
+    assert.deepEqual(authoringExams('', level), ['Boards']);
+    assert.equal(scope.exam, 'Boards');
+    assert.deepEqual(authoringSubjects(level), ['Science', 'Maths', 'Social Science']);
+    for (const subject of authoringSubjects(level)) {
+      const choice = select(scope, 'subject', subject);
+      const chapter = syllabus.SCHOOL_CHAPTERS[subject][level][0];
+      assert.ok(chapter);
+      assert.deepEqual(select(choice, 'chapter', chapter), { classLevel: level, subject, exam: 'Boards', chapter });
+    }
+    for (const subject of ['Biology', 'Physics', 'Chemistry']) {
+      const previous = { subject, chapter: 'Senior topic', exam: 'Boards', classLevel: 'Class 12', question: 'Keep this text' };
+      assert.ok(authoringClasses(subject, 'Boards').includes(level));
+      assert.deepEqual(select(previous, 'classLevel', level), {
+        classLevel: level, subject: 'Science', exam: 'Boards', chapter: '', question: previous.question
+      });
+    }
+  }
+});
+
+test('prepared PDFs and scan reviews keep valid school chapters and reset stale ones', () => {
+  const { normalizeAuthoringScope, changeAuthoringScope: select, authoringClasses } = syllabus;
+  const saved = normalizeAuthoringScope({ subject:'Biology', classLevel:'IX', chapter:'Tissues', exam:'NEET' });
+  assert.deepEqual(saved, { subject:'Science', classLevel:'Class 9', chapter:'Tissues', exam:'Boards' });
+  assert.equal(select(saved, 'classLevel', 'Class 7').chapter, '');
+  assert.equal(select(saved, 'subject', 'Maths').chapter, '');
+  const senior = select(saved, 'classLevel', 'Class 11');
+  assert.equal(senior.subject, '');
+  assert.equal(senior.chapter, '');
+  assert.equal(select(senior, 'subject', 'Biology').classLevel, 'Class 11');
+  assert.equal(normalizeAuthoringScope({ ...saved, chapter:'Stale' }).chapter, '');
+  assert.deepEqual(authoringClasses('Biology', 'NEET'), ['Class 11', 'Class 12']);
+  assert.deepEqual(authoringClasses('Maths', 'JEE'), ['Class 11', 'Class 12']);
+});
+
 test('senior entrance pickers keep both classes and exclude unsupported subjects', () => {
   for (const classLevel of ['Class 11','Class 12','Class 11 + Class 12']) {
     assert.deepEqual(syllabus.subjectsForPreparation(classLevel,'NEET'), ['Physics','Chemistry','Biology']);

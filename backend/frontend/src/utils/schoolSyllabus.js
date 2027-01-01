@@ -70,3 +70,39 @@ export function normalizeSchoolClass(value = '') {
   const number = roman[compact] || (/^(?:[6-9]|1[0-2])$/.test(compact) ? Number(compact) : 0);
   return number ? `Class ${number}` : '';
 }
+
+// Authors can choose the grade first or change it after picking a subject.
+// Student pickers keep their stricter, subject-specific catalogue above.
+const juniorClasses = Object.keys(SCHOOL_CHAPTERS.Science);
+const seniorClasses = ['Class 11', 'Class 12'];
+export function authoringClasses(_subject, exam) {
+  return ['NEET', 'JEE'].includes(exam) ? seniorClasses : [...juniorClasses, ...seniorClasses];
+}
+
+export function authoringSubjects(classLevel) {
+  return subjectsForPreparation(classLevel, 'Boards');
+}
+
+export function authoringExams(subject, classLevel) {
+  if (juniorClasses.includes(classLevel)) return ['Boards'];
+  return subject ? examsForPreparation(subject, classLevel) : ['Boards', 'NEET', 'JEE'];
+}
+
+export function normalizeAuthoringScope(scope = {}) {
+  const classLevel = normalizeSchoolClass(scope.classLevel);
+  const junior = juniorClasses.includes(classLevel);
+  let subject = normalizeSchoolSubject(scope.subject);
+  if (junior && ['Physics', 'Chemistry', 'Biology'].includes(subject)) subject = 'Science';
+  if (!authoringSubjects(classLevel).includes(subject)) subject = '';
+  const exams = authoringExams(subject, classLevel);
+  const exam = junior ? 'Boards' : exams.includes(scope.exam) ? scope.exam : '';
+  const chapter = subject && classLevel && (!junior || SCHOOL_CHAPTERS[subject]?.[classLevel]?.includes(scope.chapter))
+    ? scope.chapter || '' : '';
+  return { ...scope, subject, classLevel, exam, chapter };
+}
+
+export function changeAuthoringScope(previous, field, value) {
+  const next = { ...previous, [field]: value };
+  if (['subject', 'classLevel'].includes(field) && previous[field] !== value) next.chapter = '';
+  return normalizeAuthoringScope(next);
+}

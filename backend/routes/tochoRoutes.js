@@ -4,6 +4,7 @@ const { Readable } = require("node:stream");
 const { pipeline } = require("node:stream/promises");
 const { protect, authorizeRoles } = require("../middleware/auth");
 const { subjects, classes, exams } = require("../services/tochoScan");
+const { normalizeScanSubject, isSchoolClass, subjectsForClass } = require("../services/schoolSubjects");
 const chapterConfig = require("../config/navtaChapters");
 const books = require("../services/tochoBooks");
 
@@ -32,8 +33,15 @@ admin.post("/jobs", asyncRoute(async (req, res) => {
   }
   const title = String(req.body.title || fileName.replace(/\.(pdf|docx)$/i, "")).trim();
   if (!title || title.length > 160 || /[\u0000-\u001f]/.test(title)) return res.status(400).json({ message: "Enter a book title up to 160 characters." });
-  const { subject = "", classLevel = "", exam = "", chapter = "" } = input || {};
-  if ((subject && !subjects.includes(subject)) || (classLevel && !classes.includes(classLevel)) ||
+  const { subject: selected = "", classLevel = "", exam: preparation = "", chapter = "" } = input || {};
+  const subject = normalizeScanSubject(selected, classLevel);
+  const exam = preparation || (isSchoolClass(classLevel) ? "Boards" : "");
+  const validScope = classes.some(level => {
+    if (classLevel && classLevel !== level) return false;
+    const available = subjectsForClass(level, exam || "Boards");
+    return selected ? available.includes(subject) : available.length > 0;
+  });
+  if (!validScope ||
       (exam && !exams.includes(exam)) || (chapter && !chapterConfig.getChaptersForSubject(subject, classLevel).includes(chapter))) {
     return res.status(400).json({ message: "Choose a valid curriculum hint." });
   }

@@ -4,6 +4,7 @@ const SUBJECTS = Object.freeze(['Physics', 'Chemistry', 'Maths', 'Biology', 'Sci
 const SCHOOL_SUBJECTS = Object.freeze(['Science', 'Maths', 'Social Science']);
 const SENIOR_SUBJECTS = Object.freeze(['Physics', 'Chemistry', 'Maths', 'Biology']);
 const CLASS_LEVELS = Object.freeze(require('../config/classLevels.json'));
+const { SENIOR_CLASSES } = require('./preparationScope');
 const aliases = Object.freeze({
   physics: 'Physics', chemistry: 'Chemistry', maths: 'Maths', math: 'Maths', mathematics: 'Maths',
   biology: 'Biology', bio: 'Biology', science: 'Science', generalscience: 'Science',
@@ -20,18 +21,28 @@ function normalizeClass(value = '') {
   const number = roman[clean] || (/^(?:[6-9]|1[0-2])$/.test(clean) ? Number(clean) : 0);
   return number ? 'Class ' + number : '';
 }
+function isSchoolClass(value) {
+  const level = normalizeClass(value);
+  return Boolean(level && !SENIOR_CLASSES.includes(level));
+}
+// New scans use the combined school Science syllabus. Keep legacy subject
+// names intact when reading questions that were saved under individual branches.
+function normalizeScanSubject(subject, classLevel) {
+  const name = normalizeSubject(subject);
+  return isSchoolClass(classLevel) && ['Physics', 'Chemistry', 'Biology'].includes(name) ? 'Science' : name;
+}
 function isPreparationSubject(subject, classLevel, exam) {
   const name = normalizeSubject(subject);
   const schoolClass = normalizeClass(classLevel);
   if (!name || !schoolClass || !['Boards', 'NEET', 'JEE'].includes(exam)) return false;
-  if (!['Class 11', 'Class 12'].includes(schoolClass)) return exam === 'Boards';
+  if (!SENIOR_CLASSES.includes(schoolClass)) return exam === 'Boards';
   if (!SENIOR_SUBJECTS.includes(name)) return false;
   return exam === 'Boards' || exam === 'NEET' && name !== 'Maths' || exam === 'JEE' && name !== 'Biology';
 }
 function subjectsForClass(classLevel = '', exam = 'Boards') {
   const schoolClass = normalizeClass(classLevel);
   if (!schoolClass) return [...SUBJECTS];
-  const names = ['Class 11', 'Class 12'].includes(schoolClass) ? SENIOR_SUBJECTS : SCHOOL_SUBJECTS;
+  const names = SENIOR_CLASSES.includes(schoolClass) ? SENIOR_SUBJECTS : SCHOOL_SUBJECTS;
   return names.filter(subject => isPreparationSubject(subject, schoolClass, exam));
 }
-module.exports = { SUBJECTS, SCHOOL_SUBJECTS, SENIOR_SUBJECTS, CLASS_LEVELS, normalizeSubject, normalizeClass, isPreparationSubject, subjectsForClass };
+module.exports = { SUBJECTS, SCHOOL_SUBJECTS, SENIOR_SUBJECTS, CLASS_LEVELS, normalizeSubject, normalizeClass, isPreparationSubject, subjectsForClass, isSchoolClass, normalizeScanSubject };
