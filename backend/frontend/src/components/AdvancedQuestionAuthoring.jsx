@@ -1,6 +1,6 @@
 import { useState } from "react";
 import MathTextField from "./MathTextField";
-import { classesForPreparation, examsForPreparation } from '../utils/schoolSyllabus';
+import { authoringClasses, authoringExams, authoringSubjects, changeAuthoringScope } from '../utils/schoolSyllabus';
 
 let nextQuestionId = 0;
 const newQuestion = () => ({
@@ -158,8 +158,6 @@ const prepareQuestion = (item) => ({
 });
 
 export default function AdvancedQuestionAuthoring({
-  subjects,
-  classes,
   chapters,
   difficulties,
   buildHeaders,
@@ -177,7 +175,8 @@ export default function AdvancedQuestionAuthoring({
   const [notice, setNotice] = useState(null);
   const isCaseStudy = format === "case-study";
 
-  const updateClassification = (patch) => setClassification((previous) => ({ ...previous, ...patch }));
+  const updateClassification = field => value => setClassification(previous => changeAuthoringScope(previous, field, value));
+  const examChoices = authoringExams(classification.subject, classification.classLevel);
   const updateItem = (id, patch) => {
     setQuestions((previous) => previous.map((item) => item.id === id ? { ...item, ...patch } : item));
   };
@@ -226,17 +225,17 @@ export default function AdvancedQuestionAuthoring({
       <form onSubmit={save}>
         <fieldset className="min-w-0 space-y-5" disabled={saving}>
           <div className="admin-navta-grid">
-            <SelectField label="Subject" value={classification.subject} options={Object.keys(subjects)}
-              onChange={(subject) => updateClassification({ subject, exam: "", classLevel: "", chapter: "" })} />
-            <SelectField label="Preparation" value={classification.exam} options={examsForPreparation(classification.subject, classification.classLevel)}
-              onChange={(exam) => updateClassification({ exam })} disabled={!classification.subject} />
-            <SelectField label="Class" value={classification.classLevel} options={classes.filter(level => classesForPreparation(classification.subject, classification.exam).includes(level))}
-              onChange={(classLevel) => updateClassification({ classLevel, chapter: "" })} disabled={!classification.subject} />
+            <SelectField label="Class" value={classification.classLevel} options={authoringClasses(classification.subject, classification.exam)}
+              onChange={updateClassification('classLevel')} />
+            <SelectField label="Subject" value={classification.subject} options={authoringSubjects(classification.classLevel)}
+              onChange={updateClassification('subject')} />
+            <SelectField label="Preparation" value={classification.exam} options={examChoices}
+              onChange={updateClassification('exam')} disabled={Boolean(classification.classLevel) && examChoices.length === 1} />
             <SelectField label="Chapter" value={classification.chapter}
               options={chapters[classification.subject]?.[classification.classLevel] || []}
-              onChange={(chapter) => updateClassification({ chapter })} disabled={!classification.classLevel} />
+              onChange={updateClassification('chapter')} disabled={!classification.subject || !classification.classLevel} />
             <SelectField label="Difficulty" value={classification.difficulty} options={difficulties}
-              onChange={(difficulty) => updateClassification({ difficulty })} />
+              onChange={updateClassification('difficulty')} />
             <label className="admin-navta-field">
               <span className="admin-navta-label">Format</span>
               <select className="admin-navta-select" value={format} onChange={(event) => setFormat(event.target.value)}>
